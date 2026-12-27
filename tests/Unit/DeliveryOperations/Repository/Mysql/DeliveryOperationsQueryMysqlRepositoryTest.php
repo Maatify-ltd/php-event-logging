@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\Tests\Unit\DeliveryOperations\Repository\Mysql;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsQueryDTO;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsQueryMysqlRepository;
@@ -25,7 +26,7 @@ class DeliveryOperationsQueryMysqlRepositoryTest extends TestCase
 
         $this->assertNotNull($pdo->lastStatement);
         $this->assertEquals(
-            'SELECT * FROM maa_event_logging_delivery_operations  ORDER BY occurred_at DESC, id DESC LIMIT 50',
+            'SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations ORDER BY occurred_at DESC, id DESC LIMIT 50',
             $pdo->lastStatement->queryString,
         );
         $this->assertEmpty($pdo->lastStatement->executedParams);

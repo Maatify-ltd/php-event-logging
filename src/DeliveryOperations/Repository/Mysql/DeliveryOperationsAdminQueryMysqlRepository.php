@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\DeliveryOperations\Repository\Mysql;
 
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\DeliveryOperations\Builder\DeliveryOperationsAdminQueryDescriptorBuilder;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsAdminPageResultDTO;
@@ -22,18 +23,19 @@ use Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException;
 use Maatify\PhpPersistence\Pagination\Repository\PdoPaginator;
 use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 
-/** Reads admin pages from the MySQL table `maa_event_logging_delivery_operations`. */
+/** Reads admin pages from the MySQL table `maa_event_logging_delivery_operations`, and from its archive table if the host wants it. */
 final class DeliveryOperationsAdminQueryMysqlRepository implements DeliveryOperationsAdminQueryInterface
 {
     private PdoPaginator $paginator;
     private DeliveryOperationsRowMapper $mapper;
     private DeliveryOperationsAdminQueryDescriptorBuilder $descriptorBuilder;
 
-    public function __construct(private readonly \PDO $pdo)
+    /** @param bool $includeArchive Whether to read the archive table as well, which must then exist. */
+    public function __construct(private readonly \PDO $pdo, bool $includeArchive = false)
     {
         $this->paginator = new PdoPaginator();
         $this->mapper = new DeliveryOperationsRowMapper();
-        $this->descriptorBuilder = new DeliveryOperationsAdminQueryDescriptorBuilder();
+        $this->descriptorBuilder = new DeliveryOperationsAdminQueryDescriptorBuilder($includeArchive);
     }
 
     /**
@@ -54,9 +56,9 @@ final class DeliveryOperationsAdminQueryMysqlRepository implements DeliveryOpera
                 defaultSortDirection: SortDirectionEnum::Desc,
                 tieBreakerSortBy: 'id',
                 tieBreakerDirection: SortDirectionEnum::Desc,
-                defaultPerPage: 20,
+                defaultPerPage: EventTables::DEFAULT_PER_PAGE,
                 minPerPage: 1,
-                maxPerPage: 200,
+                maxPerPage: EventTables::MAX_PER_PAGE,
             );
 
             $pageRequest = new PageRequest(

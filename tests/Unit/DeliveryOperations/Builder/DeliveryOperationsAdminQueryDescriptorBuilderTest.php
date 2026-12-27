@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\DeliveryOperations\Builder;
 
 use DateTimeImmutable;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\Builder\DeliveryOperationsAdminQueryDescriptorBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,7 +31,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
         $this->assertEquals('SELECT COUNT(*) FROM maa_event_logging_delivery_operations', $descriptor->filteredCountSql);
         $this->assertEquals([], $descriptor->filteredCountParams);
 
-        $this->assertEquals('SELECT id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at FROM maa_event_logging_delivery_operations', $descriptor->dataSql);
+        $this->assertEquals('SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations', $descriptor->dataSql);
         $this->assertEquals([], $descriptor->dataParams);
     }
 
@@ -105,7 +106,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
 
         $this->assertEquals('SELECT COUNT(*) FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->filteredCountSql);
         $this->assertEquals($expectedParams, $descriptor->filteredCountParams);
-        $this->assertEquals('SELECT id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->dataSql);
+        $this->assertEquals('SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->dataSql);
         $this->assertEquals($expectedParams, $descriptor->dataParams);
     }
 

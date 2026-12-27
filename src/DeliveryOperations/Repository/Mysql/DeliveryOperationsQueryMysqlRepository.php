@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\DeliveryOperations\Repository\Mysql;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Common\Repository\Mysql\StatementExecutor;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsQueryDTO;
@@ -16,16 +17,20 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 use PDO;
 use PDOException;
 
-/** Reads delivery operations from the MySQL table `maa_event_logging_delivery_operations`. */
+/**
+ * Reads delivery operations from the MySQL table `maa_event_logging_delivery_operations`, and from its archive table if the
+ * host wants it.
+ */
 final class DeliveryOperationsQueryMysqlRepository implements DeliveryOperationsQueryInterface
 {
-    private const TABLE_NAME = 'maa_event_logging_delivery_operations';
-
     private readonly DeliveryOperationsRowMapper $mapper;
+    private readonly EventTables $tables;
 
-    public function __construct(private readonly PDO $pdo)
+    /** @param bool $includeArchive Whether to read the archive table as well, which must then exist. */
+    public function __construct(private readonly PDO $pdo, bool $includeArchive = false)
     {
         $this->mapper = new DeliveryOperationsRowMapper();
+        $this->tables = new EventTables('maa_event_logging_delivery_operations', $includeArchive, 'metadata');
     }
 
     /**
@@ -100,9 +105,9 @@ final class DeliveryOperationsQueryMysqlRepository implements DeliveryOperations
             $params['cursor_id'] = $query->cursorId;
         }
 
-        $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
         $limit = max(1, $query->limit);
-        $sql = sprintf('SELECT * FROM %s %s ORDER BY occurred_at DESC, id DESC LIMIT %d', self::TABLE_NAME, $where, $limit);
+        [$sql, $params] = $this->tables->select(DeliveryOperationsRowMapper::COLUMNS, $where, $params, " ORDER BY occurred_at DESC, id DESC LIMIT $limit");
 
         try {
             $stmt = StatementExecutor::execute($this->pdo, $sql, $params);
@@ -123,21 +128,17 @@ final class DeliveryOperationsQueryMysqlRepository implements DeliveryOperations
      */
     public function read(?DeliveryOperationsCursorDTO $cursor, int $limit = 100): iterable
     {
-        $sql = sprintf(
-            'SELECT * FROM %s WHERE 1=1',
-            self::TABLE_NAME,
-        );
-
+        $where = '';
         $params = [];
 
         if ($cursor) {
-            $sql .= ' AND (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))';
+            $where = ' WHERE (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))';
             $params[':last_occurred_at'] = DateTimeFormat::toUtcStorage($cursor->lastOccurredAt);
             $params[':last_occurred_at_eq'] = DateTimeFormat::toUtcStorage($cursor->lastOccurredAt);
             $params[':last_id'] = $cursor->lastId;
         }
 
-        $sql .= ' ORDER BY occurred_at ASC, id ASC LIMIT ' . max(1, $limit);
+        [$sql, $params] = $this->tables->select(DeliveryOperationsRowMapper::COLUMNS, $where, $params, ' ORDER BY occurred_at ASC, id ASC LIMIT ' . max(1, $limit));
 
         foreach ($this->readRows($sql, $params) as $row) {
             yield $this->mapRow($row);

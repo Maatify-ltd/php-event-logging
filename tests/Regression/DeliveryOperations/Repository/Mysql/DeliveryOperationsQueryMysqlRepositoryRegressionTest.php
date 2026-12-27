@@ -7,6 +7,7 @@ namespace Maatify\EventLogging\Tests\Regression\DeliveryOperations\Repository\My
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsQueryDTO;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsQueryMysqlRepository;
@@ -37,7 +38,7 @@ final class DeliveryOperationsQueryMysqlRepositoryRegressionTest extends TestCas
         $this->pdo->expects($this->once())
             ->method('prepare')
             ->with($this->callback(function (string $sql) {
-                return str_contains($sql, 'SELECT * FROM maa_event_logging_delivery_operations')
+                return str_contains($sql, 'SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations')
                     && str_contains($sql, 'WHERE actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND channel = :channel AND operation_type = :operation_type AND status = :status AND request_id = :request_id AND correlation_id = :correlation_id AND occurred_at >= :after AND occurred_at <= :before AND (occurred_at < :cursor_at_before OR (occurred_at = :cursor_at_equal AND id < :cursor_id))')
                     && str_contains($sql, 'ORDER BY occurred_at DESC, id DESC LIMIT 500');
             }))

@@ -15,7 +15,7 @@ final readonly class DeliveryOperationsAdminPageResultDTO implements \JsonSerial
      * @param list<DeliveryOperationsViewDTO> $items
      * @param int $page Page that was returned, after normalization.
      * @param int $perPage Page size that was used, after normalization.
-     * @param int $total All events in the table, without filters.
+     * @param int $total All events in the table, without filters. With the archive, those of both tables.
      * @param int $filtered Events that match the filters.
      * @param int $totalPages Pages of matching events.
      */
