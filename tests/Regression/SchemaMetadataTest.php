@@ -14,6 +14,7 @@ final class SchemaMetadataTest extends TestCase
             __DIR__ . '/../../schema/schema.maa_event_logging_audit_trail.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_audit_trail_archive.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_authoritative_audit.sql',
+            __DIR__ . '/../../schema/schema.maa_event_logging_authoritative_audit_log_archive.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_behavior_trace.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_behavior_trace_archive.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_delivery_operations.sql',
@@ -22,7 +23,7 @@ final class SchemaMetadataTest extends TestCase
             __DIR__ . '/../../schema/schema.maa_event_logging_security_signals_archive.sql',
         ];
 
-        $this->assertCount(9, $schemaFiles);
+        $this->assertCount(10, $schemaFiles);
 
         $columnCount = 0;
         foreach ($schemaFiles as $schemaFile) {
@@ -57,7 +58,7 @@ final class SchemaMetadataTest extends TestCase
     {
         $files = glob(__DIR__ . '/../../schema/*.sql');
         $this->assertIsArray($files);
-        $this->assertCount(9, $files);
+        $this->assertCount(10, $files);
 
         foreach ($files as $file) {
             $sql = (string) file_get_contents($file);
@@ -121,6 +122,13 @@ final class SchemaMetadataTest extends TestCase
                 'set_aside_at, next_attempt_at, id',
             ],
             'authoritative_audit_log' => [
+                'occurred_at, id',
+                'actor_type, actor_id, occurred_at',
+                'target_type, target_id, occurred_at',
+                'correlation_id, occurred_at',
+                'action, occurred_at',
+            ],
+            'authoritative_audit_log_archive' => [
                 'occurred_at, id',
                 'actor_type, actor_id, occurred_at',
                 'target_type, target_id, occurred_at',

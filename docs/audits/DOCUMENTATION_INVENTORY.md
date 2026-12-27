@@ -19,7 +19,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./TESTING_STRATEGY.md` | Current | Gates, and what the tests must prove |
 | `./docs/architecture/LOGGING_ARCHITECTURE.md` | Current | Responsibilities, construction, isolation, and where a failure stops |
 | `./docs/architecture/LOGGING_DOMAIN_RULES.md` | Current | How to choose a domain, and what an event may contain |
-| `./docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md` | Current | The outbox, the log, and the worker between them |
+| `./docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md` | Current | The outbox, the log, the worker between them, and the archive of the log |
 | `./docs/architecture/STORAGE_AND_SCHEMA.md` | Current | Design rules for storage |
 | `./docs/architecture/PRIMITIVE_READ_QUERY_SUPPORT_DESIGN.md` | Current | Design of cursor reads |
 | `./docs/architecture/ADMIN_QUERY_API_ARCHITECTURE.md` | Current | Design of Admin Query and of the reports, and the Owner decisions about Admin Query |

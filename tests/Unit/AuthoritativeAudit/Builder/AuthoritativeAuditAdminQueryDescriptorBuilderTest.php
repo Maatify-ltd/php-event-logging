@@ -15,6 +15,8 @@ use ReflectionClass;
 #[CoversClass(AuthoritativeAuditAdminQueryDescriptorBuilder::class)]
 final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
 {
+    private const string SELECT = 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ', (SELECT large.changes FROM maa_event_logging_authoritative_audit_log large WHERE large.id = maa_event_logging_authoritative_audit_log.id) AS changes FROM maa_event_logging_authoritative_audit_log';
+
     private AuthoritativeAuditAdminQueryDescriptorBuilder $builder;
 
     protected function setUp(): void
@@ -45,7 +47,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
         $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log', $descriptor->filteredCountSql);
         $this->assertSame([], $descriptor->filteredCountParams);
 
-        $this->assertSame(AuthoritativeAuditRowMapper::SELECT, $descriptor->dataSql);
+        $this->assertSame(self::SELECT, $descriptor->dataSql);
         $this->assertSame([], $descriptor->dataParams);
     }
 
@@ -74,7 +76,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
         $this->assertSame([], $descriptor->totalParams);
 
         $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $expectedWhereSql, $descriptor->filteredCountSql);
-        $this->assertSame(AuthoritativeAuditRowMapper::SELECT . $expectedWhereSql, $descriptor->dataSql);
+        $this->assertSame(self::SELECT . $expectedWhereSql, $descriptor->dataSql);
 
         $expectedParams = [
             'event_id' => 'event-1',
@@ -102,7 +104,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
         $expectedWhereSql = ' WHERE occurred_at >= :after AND occurred_at <= :before';
 
         $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $expectedWhereSql, $descriptor->filteredCountSql);
-        $this->assertSame(AuthoritativeAuditRowMapper::SELECT . $expectedWhereSql, $descriptor->dataSql);
+        $this->assertSame(self::SELECT . $expectedWhereSql, $descriptor->dataSql);
 
         $expectedParams = [
             'after' => '2023-01-01 10:00:00.000000',
@@ -141,7 +143,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
             $expectedWhereSql = ' WHERE ' . $expectedCondition;
             $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $expectedWhereSql, $descriptor->filteredCountSql, "Failed on field: $field");
             $this->assertSame($expectedParams, $descriptor->filteredCountParams, "Failed on field: $field");
-            $this->assertSame(AuthoritativeAuditRowMapper::SELECT . $expectedWhereSql, $descriptor->dataSql, "Failed on field: $field");
+            $this->assertSame(self::SELECT . $expectedWhereSql, $descriptor->dataSql, "Failed on field: $field");
             $this->assertSame($expectedParams, $descriptor->dataParams, "Failed on field: $field");
         }
 
@@ -152,7 +154,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
         $descriptorAfter = $this->builder->build($requestAfter);
         $expectedWhereSqlAfter = ' WHERE occurred_at >= :after';
         $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $expectedWhereSqlAfter, $descriptorAfter->filteredCountSql);
-        $this->assertSame(AuthoritativeAuditRowMapper::SELECT . $expectedWhereSqlAfter, $descriptorAfter->dataSql);
+        $this->assertSame(self::SELECT . $expectedWhereSqlAfter, $descriptorAfter->dataSql);
         $this->assertSame(['after' => '2023-01-01 10:00:00.000000'], $descriptorAfter->filteredCountParams);
         $this->assertSame(['after' => '2023-01-01 10:00:00.000000'], $descriptorAfter->dataParams);
 
@@ -160,7 +162,7 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
         $descriptorBefore = $this->builder->build($requestBefore);
         $expectedWhereSqlBefore = ' WHERE occurred_at <= :before';
         $this->assertSame('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $expectedWhereSqlBefore, $descriptorBefore->filteredCountSql);
-        $this->assertSame(AuthoritativeAuditRowMapper::SELECT . $expectedWhereSqlBefore, $descriptorBefore->dataSql);
+        $this->assertSame(self::SELECT . $expectedWhereSqlBefore, $descriptorBefore->dataSql);
         $this->assertSame(['before' => '2023-01-01 10:00:00.000000'], $descriptorBefore->filteredCountParams);
         $this->assertSame(['before' => '2023-01-01 10:00:00.000000'], $descriptorBefore->dataParams);
     }

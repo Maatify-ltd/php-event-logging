@@ -8,6 +8,7 @@ const HARNESS_TABLES = [
     'maa_event_logging_audit_trail',
     'maa_event_logging_audit_trail_archive',
     'maa_event_logging_authoritative_audit_log',
+    'maa_event_logging_authoritative_audit_log_archive',
     'maa_event_logging_authoritative_audit_outbox',
     'maa_event_logging_authoritative_audit_pending',
     'maa_event_logging_behavior_trace',
@@ -46,7 +47,7 @@ function harnessPdo(): PDO
 function harnessInstallSchema(PDO $pdo): void
 {
     $files = glob(__DIR__ . '/vendor/maatify/php-event-logging/schema/schema.*.sql');
-    harnessExpect(9, is_array($files) ? count($files) : 0, 'installed schema files');
+    harnessExpect(10, is_array($files) ? count($files) : 0, 'installed schema files');
 
     foreach ($files ?: [] as $file) {
         $pdo->exec((string) file_get_contents($file));

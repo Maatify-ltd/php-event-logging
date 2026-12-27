@@ -12,7 +12,7 @@ use Maatify\EventLogging\AuditTrail\Service\AuditTrailArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
 use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
-use Maatify\EventLogging\Tests\Integration\Support\ArchiverTestCase;
+use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(AuditTrailArchiveMysqlRepository::class)]
 #[CoversClass(EventArchive::class)]
 #[CoversClass(OwnTransaction::class)]
-final class AuditTrailArchiverTest extends ArchiverTestCase
+final class AuditTrailArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string
     {

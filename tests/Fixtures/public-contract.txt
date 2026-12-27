@@ -231,13 +231,15 @@ final class AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentExcept
     static incompleteCursor(): AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException
     static invalidId(string $field): AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException
     static dateOutOfRange(string $field): AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException
+    static invalidAge(int $max): AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException
 
 final class AuthoritativeAudit\Exception\AuthoritativeAuditStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class AuthoritativeAudit\Factory\AuthoritativeAuditFactory
     static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null): AuthoritativeAudit\Service\AuthoritativeAuditRecorder
-    static createReader(PDO $pdo): AuthoritativeAudit\Service\AuthoritativeAuditReader
+    static createReader(PDO $pdo, bool $includeArchive = false): AuthoritativeAudit\Service\AuthoritativeAuditReader
     static createOutboxWorker(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10): AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker
+    static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): AuthoritativeAudit\Service\AuthoritativeAuditArchiver
 
 interface AuthoritativeAudit\Repository\AuthoritativeAuditAdminQueryInterface
     paginate(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request): AuthoritativeAudit\DTO\AuthoritativeAuditAdminPageResultDTO
@@ -254,7 +256,7 @@ interface AuthoritativeAudit\Repository\AuthoritativeAuditReportInterface
     trend(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 final class AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditAdminQueryMysqlRepository : AuthoritativeAudit\Repository\AuthoritativeAuditAdminQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     paginate(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request): AuthoritativeAudit\DTO\AuthoritativeAuditAdminPageResultDTO
 
 final class AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditOutboxWriterMysqlRepository : AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface
@@ -262,14 +264,18 @@ final class AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditOutboxWriterMy
     write(AuthoritativeAudit\DTO\AuthoritativeAuditOutboxWriteDTO $dto): void
 
 final class AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditQueryMysqlRepository : AuthoritativeAudit\Repository\AuthoritativeAuditQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     find(AuthoritativeAudit\Criteria\AuthoritativeAuditQueryDTO $query): array
     read(?AuthoritativeAudit\Criteria\AuthoritativeAuditCursorDTO $cursor, int $limit = 100): iterable
 
 final class AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditReportMysqlRepository : AuthoritativeAudit\Repository\AuthoritativeAuditReportInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     summarize(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request, int $top = 10): AuthoritativeAudit\DTO\AuthoritativeAuditSummaryDTO
     trend(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
+
+final readonly class AuthoritativeAudit\Service\AuthoritativeAuditArchiver
+    __construct(AuthoritativeAudit\Repository\AuthoritativeAuditArchiveInterface $archive, Maatify\SharedCommon\Contracts\ClockInterface $clock)
+    archive(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
 
 class AuthoritativeAudit\Service\AuthoritativeAuditDefaultPolicy : AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface
     normalizeActorType(AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType): string

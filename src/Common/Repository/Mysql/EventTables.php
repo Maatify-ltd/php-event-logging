@@ -18,7 +18,12 @@ final readonly class EventTables
     public const int DEFAULT_PER_PAGE = 20;
     public const int MAX_PER_PAGE = 200;
 
-    public function __construct(private string $table, private bool $includeArchive) {}
+    /**
+     * @param string|null $largeColumn A column whose values can be larger than the sort buffer of the server, 256 KB by
+     *     default. `select()` and `page()` return it after the other columns, but keep it out of the sort. MySQL sorts with
+     *     every other selected column, and one such value would make the query fail for every event.
+     */
+    public function __construct(private string $table, private bool $includeArchive, private ?string $largeColumn = null) {}
 
     /**
      * Selects rows. With an archive, `$end` applies to each table first, so that the server merges only rows that the
@@ -32,13 +37,24 @@ final readonly class EventTables
      */
     public function select(string $columns, string $where, array $params, string $end = ''): array
     {
-        $sql = "SELECT $columns FROM {$this->table}$where$end";
         if (! $this->includeArchive) {
-            return [$sql, $params];
+            return ["SELECT $columns{$this->largeColumnSql()} FROM {$this->table}$where$end", $params];
         }
 
+        [$sql, $params] = $this->both($columns, $where, $params, $end);
+
+        return [$this->largeColumn === null ? $sql : "SELECT $columns{$this->largeColumnSql()} FROM ($sql) AS all_events$end", $params];
+    }
+
+    /**
+     * @param array<string, int|string> $params
+     *
+     * @return array{string, array<string, int|string>} The rows of both tables without the large column.
+     */
+    private function both(string $columns, string $where, array $params, string $end = ''): array
+    {
         return [
-            "($sql) UNION ALL (SELECT $columns FROM " . $this->table . self::ARCHIVE_SUFFIX . self::renamed($where) . "$end)$end",
+            "(SELECT $columns FROM {$this->table}$where$end) UNION ALL (SELECT $columns FROM " . $this->table . self::ARCHIVE_SUFFIX . self::renamed($where) . "$end)$end",
             self::forBoth($params),
         ];
     }
@@ -81,7 +97,7 @@ final readonly class EventTables
             return ["SELECT $select FROM {$this->table}$where$end", $params];
         }
 
-        [$rows, $params] = $this->select($columns, $where, $params);
+        [$rows, $params] = $this->both($columns, $where, $params);
 
         return ["SELECT $select FROM ($rows) AS all_events$end", $params];
     }
@@ -108,9 +124,26 @@ final readonly class EventTables
         $rows = min(self::MAX_PER_PAGE, max(self::DEFAULT_PER_PAGE, (int) trim((string) $perPage)));
         $last = $rows * min(intdiv(PHP_INT_MAX, $rows), max(1, (int) trim((string) $page)));
         $order = $direction === 'ASC' ? 'ASC' : 'DESC';
-        [$sql, $params] = $this->select($columns, $where, $params, " ORDER BY occurred_at $order, id DESC LIMIT $last");
+        [$sql, $params] = $this->both($columns, $where, $params, " ORDER BY occurred_at $order, id DESC LIMIT $last");
 
-        return ["SELECT $columns FROM ($sql) AS all_events", $params];
+        return ["SELECT $columns{$this->largeColumnSql()} FROM ($sql) AS all_events", $params];
+    }
+
+    /** Looks the value up for each row of the result. With the archive, the event ID finds it in the table that has it. */
+    private function largeColumnSql(): string
+    {
+        if ($this->largeColumn === null) {
+            return '';
+        }
+
+        $value = "SELECT large.{$this->largeColumn} FROM {$this->table}";
+        if (! $this->includeArchive) {
+            return ", ($value large WHERE large.id = {$this->table}.id) AS {$this->largeColumn}";
+        }
+
+        $sameEvent = 'large WHERE large.event_id = all_events.event_id';
+
+        return ", COALESCE(($value $sameEvent), ($value" . self::ARCHIVE_SUFFIX . " $sameEvent)) AS {$this->largeColumn}";
     }
 
     private static function renamed(string $where): string

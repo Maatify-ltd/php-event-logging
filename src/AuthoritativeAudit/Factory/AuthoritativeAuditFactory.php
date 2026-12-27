@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\AuthoritativeAudit\Factory;
 
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditAdminQueryMysqlRepository;
+use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditArchiveMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditQueryMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditReportMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditOutboxQueueMysqlRepository;
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditArchiver;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditReader;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface;
@@ -17,7 +19,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
-/** Builds the authoritative audit recorder, reader and outbox worker with their MySQL storage. */
+/** Builds the authoritative audit recorder, reader, outbox worker and archiver with their MySQL storage. */
 final class AuthoritativeAuditFactory
 {
     /**
@@ -36,13 +38,18 @@ final class AuthoritativeAuditFactory
         );
     }
 
-    /** @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica. */
-    public static function createReader(PDO $pdo): AuthoritativeAuditReader
+    /**
+     * @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica.
+     * @param bool $includeArchive Whether to read the archive table as well, which must then exist. Every method then
+     *     returns and counts the events of both tables as if they were in one. An event that the worker copied to the log
+     *     again after it was archived counts twice until `archive()` has removed it from there.
+     */
+    public static function createReader(PDO $pdo, bool $includeArchive = false): AuthoritativeAuditReader
     {
         return new AuthoritativeAuditReader(
-            new AuthoritativeAuditAdminQueryMysqlRepository($pdo),
-            new AuthoritativeAuditQueryMysqlRepository($pdo),
-            new AuthoritativeAuditReportMysqlRepository($pdo),
+            new AuthoritativeAuditAdminQueryMysqlRepository($pdo, $includeArchive),
+            new AuthoritativeAuditQueryMysqlRepository($pdo, $includeArchive),
+            new AuthoritativeAuditReportMysqlRepository($pdo, $includeArchive),
         );
     }
 
@@ -66,5 +73,11 @@ final class AuthoritativeAuditFactory
             $clock,
             $maxAttempts,
         );
+    }
+
+    /** @param PDO $pdo Connection in autocommit mode to the database that has the log. */
+    public static function createArchiver(PDO $pdo, ClockInterface $clock): AuthoritativeAuditArchiver
+    {
+        return new AuthoritativeAuditArchiver(new AuthoritativeAuditArchiveMysqlRepository($pdo), $clock);
     }
 }

@@ -26,10 +26,15 @@ final readonly class EventArchive
     /** @param string $table Trusted name of the event table. */
     public function __construct(private PDO $pdo, private string $table) {}
 
-    /** @throws PDOException|RowHydrationException */
-    public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO
+    /**
+     * @param bool $keepArchived Whether a row whose event the archive already has only leaves the event table. Otherwise
+     *     such a row makes the run fail.
+     *
+     * @throws PDOException|RowHydrationException
+     */
+    public function move(DateTimeImmutable $before, int $limit, bool $keepArchived = false): RetentionRunResultDTO
     {
-        return $this->run($this->table, $before, $limit, $this->table . EventTables::ARCHIVE_SUFFIX);
+        return $this->run($this->table, $before, $limit, $this->table . EventTables::ARCHIVE_SUFFIX, $keepArchived);
     }
 
     /** @throws PDOException|RowHydrationException */
@@ -49,7 +54,7 @@ final readonly class EventArchive
      *
      * @throws PDOException|RowHydrationException
      */
-    private function run(string $source, DateTimeImmutable $before, int $limit, ?string $target = null): RetentionRunResultDTO
+    private function run(string $source, DateTimeImmutable $before, int $limit, ?string $target = null, bool $keepArchived = false): RetentionRunResultDTO
     {
         if (! OwnTransaction::isPossible($this->pdo)) {
             throw new PDOException('Moving or deleting old events needs a connection in autocommit mode without an open transaction.');
@@ -65,7 +70,7 @@ final readonly class EventArchive
             // This applies only to the next transaction.
             StatementExecutor::execute($this->pdo, 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             $size = min(self::BATCH, $limit - $events);
-            $count = OwnTransaction::run($this->pdo, fn(): int => $this->batch($source, $params, $size, $target, $columns));
+            $count = OwnTransaction::run($this->pdo, fn(): int => $this->batch($source, $params, $size, $target, $columns, $keepArchived));
             $events += $count;
         } while ($count > 0 && $events < $limit);
 
@@ -77,7 +82,7 @@ final readonly class EventArchive
      *
      * @throws PDOException|RowHydrationException
      */
-    private function batch(string $source, array $params, int $size, ?string $target, string $columns): int
+    private function batch(string $source, array $params, int $size, ?string $target, string $columns, bool $keepArchived): int
     {
         // A skip scan of another index, which MySQL likes when that index has few values, would lock every old row to sort
         // them. In the order of the time index, only the chosen rows are locked.
@@ -91,7 +96,8 @@ final readonly class EventArchive
 
         $list = implode(', ', $ids);
         if ($target !== null) {
-            StatementExecutor::execute($this->pdo, "INSERT INTO $target ($columns) SELECT $columns FROM $source WHERE id IN ($list)", []);
+            $new = $keepArchived ? " AND NOT EXISTS (SELECT 1 FROM $target AS kept WHERE kept.event_id = $source.event_id)" : '';
+            StatementExecutor::execute($this->pdo, "INSERT INTO $target ($columns) SELECT $columns FROM $source WHERE id IN ($list)$new", []);
         }
 
         // With `WHERE id IN (...)`, MySQL can scan the table instead of using the primary key, even with FORCE INDEX.

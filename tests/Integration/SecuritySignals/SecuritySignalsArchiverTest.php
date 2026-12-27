@@ -12,7 +12,7 @@ use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
 use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
-use Maatify\EventLogging\Tests\Integration\Support\ArchiverTestCase;
+use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 #[CoversClass(SecuritySignalsArchiveMysqlRepository::class)]
 #[CoversClass(EventArchive::class)]
 #[CoversClass(OwnTransaction::class)]
-final class SecuritySignalsArchiverTest extends ArchiverTestCase
+final class SecuritySignalsArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string
     {

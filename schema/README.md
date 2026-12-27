@@ -14,13 +14,14 @@ This directory holds one SQL file per logging domain, and one for each optional 
 | BehaviorTrace | [`schema.maa_event_logging_behavior_trace.sql`](schema.maa_event_logging_behavior_trace.sql) | `maa_event_logging_behavior_trace` |
 | DiagnosticsTelemetry | [`schema.maa_event_logging_diagnostics_telemetry.sql`](schema.maa_event_logging_diagnostics_telemetry.sql) | `maa_event_logging_diagnostics_telemetry` |
 | DeliveryOperations | [`schema.maa_event_logging_delivery_operations.sql`](schema.maa_event_logging_delivery_operations.sql) | `maa_event_logging_delivery_operations` |
+| AuthoritativeAudit log archive, optional | [`schema.maa_event_logging_authoritative_audit_log_archive.sql`](schema.maa_event_logging_authoritative_audit_log_archive.sql) | `maa_event_logging_authoritative_audit_log_archive` |
 | AuditTrail archive, optional | [`schema.maa_event_logging_audit_trail_archive.sql`](schema.maa_event_logging_audit_trail_archive.sql) | `maa_event_logging_audit_trail_archive` |
 | SecuritySignals archive, optional | [`schema.maa_event_logging_security_signals_archive.sql`](schema.maa_event_logging_security_signals_archive.sql) | `maa_event_logging_security_signals_archive` |
 | BehaviorTrace archive, optional | [`schema.maa_event_logging_behavior_trace_archive.sql`](schema.maa_event_logging_behavior_trace_archive.sql) | `maa_event_logging_behavior_trace_archive` |
 
 ## Applying the schema
 
-The package does not run migrations. Apply the files of the domains you use with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. AuthoritativeAudit needs all three of its tables. If its log is in another database, create the whole file there as well, or only the log table.
+The package does not run migrations. Apply the files of the domains you use with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. AuthoritativeAudit needs the three tables of its first file. If its log is in another database, create that whole file there as well, or only the log table. The archive table then belongs there too.
 
 ## Ownership
 

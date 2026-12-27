@@ -16,6 +16,8 @@ use PHPUnit\Framework\TestCase;
 
 class AuthoritativeAuditQueryMysqlRepositoryTest extends TestCase
 {
+    private const string SELECT = 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ', (SELECT large.changes FROM maa_event_logging_authoritative_audit_log large WHERE large.id = maa_event_logging_authoritative_audit_log.id) AS changes FROM maa_event_logging_authoritative_audit_log';
+
     public function testFindWithNoFiltersReturnsDefaultQuery(): void
     {
         $pdo = new FakePdo();
@@ -26,7 +28,7 @@ class AuthoritativeAuditQueryMysqlRepositoryTest extends TestCase
 
         $this->assertNotNull($pdo->lastStatement);
         $this->assertEquals(
-            AuthoritativeAuditRowMapper::SELECT . '  ORDER BY occurred_at DESC, id DESC LIMIT 50',
+            self::SELECT . ' ORDER BY occurred_at DESC, id DESC LIMIT 50',
             $pdo->lastStatement->queryString,
         );
         $this->assertEmpty($pdo->lastStatement->executedParams);

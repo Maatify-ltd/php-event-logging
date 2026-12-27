@@ -11,19 +11,26 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditQueryInterface;
 use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Common\Repository\Mysql\StatementExecutor;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use PDO;
 use PDOException;
 
-/** Reads authoritative audit events from the MySQL table `maa_event_logging_authoritative_audit_log`. */
+/**
+ * Reads authoritative audit events from the MySQL table `maa_event_logging_authoritative_audit_log`, and from its archive table if the
+ * host wants it.
+ */
 final class AuthoritativeAuditQueryMysqlRepository implements AuthoritativeAuditQueryInterface
 {
     private readonly AuthoritativeAuditRowMapper $mapper;
+    private readonly EventTables $tables;
 
-    public function __construct(private readonly PDO $pdo)
+    /** @param bool $includeArchive Whether to read the archive table as well, which must then exist. */
+    public function __construct(private readonly PDO $pdo, bool $includeArchive = false)
     {
         $this->mapper = new AuthoritativeAuditRowMapper();
+        $this->tables = new EventTables('maa_event_logging_authoritative_audit_log', $includeArchive, 'changes');
     }
 
     /**
@@ -83,9 +90,9 @@ final class AuthoritativeAuditQueryMysqlRepository implements AuthoritativeAudit
             $params['cursor_id'] = $query->cursorId;
         }
 
-        $where = $conditions === [] ? '' : 'WHERE ' . implode(' AND ', $conditions);
+        $where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
         $limit = max(1, $query->limit);
-        $sql = sprintf('%s %s ORDER BY occurred_at DESC, id DESC LIMIT %d', AuthoritativeAuditRowMapper::SELECT, $where, $limit);
+        [$sql, $params] = $this->tables->select(AuthoritativeAuditRowMapper::COLUMNS, $where, $params, " ORDER BY occurred_at DESC, id DESC LIMIT $limit");
 
         try {
             $stmt = StatementExecutor::execute($this->pdo, $sql, $params);
@@ -106,18 +113,17 @@ final class AuthoritativeAuditQueryMysqlRepository implements AuthoritativeAudit
      */
     public function read(?AuthoritativeAuditCursorDTO $cursor, int $limit = 100): iterable
     {
-        $sql = AuthoritativeAuditRowMapper::SELECT . ' WHERE 1=1';
-
+        $where = '';
         $params = [];
 
         if ($cursor) {
-            $sql .= ' AND (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))';
+            $where = ' WHERE (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))';
             $params[':last_occurred_at'] = DateTimeFormat::toUtcStorage($cursor->lastOccurredAt);
             $params[':last_occurred_at_eq'] = DateTimeFormat::toUtcStorage($cursor->lastOccurredAt);
             $params[':last_id'] = $cursor->lastId;
         }
 
-        $sql .= ' ORDER BY occurred_at ASC, id ASC LIMIT ' . max(1, $limit);
+        [$sql, $params] = $this->tables->select(AuthoritativeAuditRowMapper::COLUMNS, $where, $params, ' ORDER BY occurred_at ASC, id ASC LIMIT ' . max(1, $limit));
 
         foreach ($this->readRows($sql, $params) as $row) {
             yield $this->mapRow($row);

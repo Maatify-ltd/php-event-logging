@@ -17,13 +17,19 @@ use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /**
- * Moves and deletes old events of one domain on a real server. Each domain runs all of these tests with its own archiver
- * and tables.
+ * Moves old events of one domain on a real server. Each domain runs all of these tests with its own archiver and tables.
+ * A domain that can also delete events extends DeletingArchiverTestCase.
  */
 abstract class ArchiverTestCase extends TestCase
 {
     /** The original table. The archive table has the same name with `_archive`. */
     abstract protected static function table(): string;
+
+    /** The name in the schema file that creates the original table. */
+    protected static function schemaOfTheTable(): string
+    {
+        return static::table();
+    }
 
     /** @return array<string, string> SQL values of the required columns, except `id`, `event_id` and `occurred_at`. */
     abstract protected static function requiredValues(): array;
@@ -40,18 +46,18 @@ abstract class ArchiverTestCase extends TestCase
     /** @return non-empty-string The start of the message of every storage failure. */
     abstract protected static function failureMessage(): string;
 
-    /** @param string $method `archive`, `deleteArchived` or `deleteWithoutArchiving` */
+    /** @param string $method The method of a case of `methods()`. */
     abstract protected function callArchiver(PDO $pdo, FixedClock $clock, string $method, int $olderThanDays, ?int $limit): RetentionRunResultDTO;
 
-    private PDO $pdo;
+    protected PDO $pdo;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->pdo = MysqlTestDatabase::connect();
         MysqlTestDatabase::dropTables($this->pdo);
-        foreach ([static::table(), self::archiveTable()] as $table) {
-            $this->pdo->exec((string) file_get_contents(__DIR__ . "/../../../schema/schema.$table.sql"));
+        foreach ([static::schemaOfTheTable(), self::archiveTable()] as $schema) {
+            $this->pdo->exec((string) file_get_contents(__DIR__ . "/../../../schema/schema.$schema.sql"));
         }
     }
 
@@ -92,30 +98,6 @@ abstract class ArchiverTestCase extends TestCase
         yield 'emulated statements' => [[PDO::ATTR_EMULATE_PREPARES => true]];
         yield 'numbers as text' => [[PDO::ATTR_STRINGIFY_FETCHES => true]];
         yield 'silent errors' => [[PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]];
-    }
-
-    public function testDeletingArchivedEventsLeavesTheOthers(): void
-    {
-        $this->insert(1, '2025-01-01 10:00:00', self::archiveTable());
-        $this->insert(2, '2025-01-08 10:00:00', self::archiveTable());
-        $this->insert(3, '2025-01-01 10:00:00');
-
-        $result = $this->runArchiver('deleteArchived', 2);
-
-        $this->assertSame([1, false], [$result->events, $result->hasMore]);
-        $this->assertSame([[3], [2]], [$this->ids(static::table()), $this->ids(self::archiveTable())]);
-    }
-
-    public function testDeletingWithoutArchivingNeedsNoArchiveTable(): void
-    {
-        $this->pdo->exec('DROP TABLE ' . self::archiveTable());
-        $this->insert(1, '2025-01-01 10:00:00');
-        $this->insert(2, '2025-01-08 10:00:00');
-
-        $result = $this->runArchiver('deleteWithoutArchiving', 2);
-
-        $this->assertSame([1, false], [$result->events, $result->hasMore]);
-        $this->assertSame([2], $this->ids(static::table()));
     }
 
     public function testALimitTakesTheOldestEventsFirst(): void
@@ -191,7 +173,7 @@ abstract class ArchiverTestCase extends TestCase
         yield 'missing' => ['DROP TABLE ' . self::archiveTable()];
         yield 'shorter column' => ['ALTER TABLE ' . self::archiveTable() . ' MODIFY ' . static::nameColumn() . ' VARCHAR(20) NOT NULL'];
         yield 'other collation' => ['ALTER TABLE ' . self::archiveTable() . ' MODIFY actor_id VARCHAR(64) NULL'];
-        yield 'required column' => ['ALTER TABLE ' . self::archiveTable() . ' MODIFY route_name VARCHAR(255) NOT NULL'];
+        yield 'required column' => ['ALTER TABLE ' . self::archiveTable() . ' MODIFY correlation_id CHAR(36) NOT NULL'];
         yield 'column only in the original' => ['ALTER TABLE ' . static::table() . ' ADD host_note INT NULL'];
         yield 'column only in the archive' => ['ALTER TABLE ' . self::archiveTable() . ' ADD host_note INT NULL'];
     }
@@ -229,7 +211,7 @@ abstract class ArchiverTestCase extends TestCase
         $pdo = MysqlTestDatabase::connect();
         $prepare($pdo);
 
-        foreach (['archive', 'deleteArchived', 'deleteWithoutArchiving'] as $method) {
+        foreach (static::methods() as [$method]) {
             $this->assertStringContainsString('needs a connection in autocommit mode without an open transaction', $this->failureOf($method, $pdo)->getMessage());
         }
         $this->assertSame([[1], [2]], [$this->ids(static::table()), $this->ids(self::archiveTable())]);
@@ -335,12 +317,10 @@ abstract class ArchiverTestCase extends TestCase
         $this->assertSame($method === 'archive' ? range(1, 2500) : [], $this->ids(self::archiveTable()));
     }
 
-    /** @return iterable<string, array{string, string}> */
+    /** @return iterable<string, array{string, string}> Each method of the archiver, with the table that it takes events from. */
     public static function methods(): iterable
     {
         yield 'archive' => ['archive', static::table()];
-        yield 'delete archived events' => ['deleteArchived', self::archiveTable()];
-        yield 'delete without archiving' => ['deleteWithoutArchiving', static::table()];
     }
 
     /** @param list<string> $queries Receives every prepared query. */
@@ -399,18 +379,18 @@ abstract class ArchiverTestCase extends TestCase
         $statement->fetchAll();
     }
 
-    private static function archiveTable(): string
+    protected static function archiveTable(): string
     {
         return static::table() . '_archive';
     }
 
-    private function runArchiver(string $method, int $olderThanDays, ?int $limit = null, ?PDO $pdo = null): RetentionRunResultDTO
+    protected function runArchiver(string $method, int $olderThanDays, ?int $limit = null, ?PDO $pdo = null): RetentionRunResultDTO
     {
         return $this->callArchiver($pdo ?? $this->pdo, new FixedClock(new DateTimeImmutable('2025-01-10T12:00:00+02:00')), $method, $olderThanDays, $limit);
     }
 
     /** Runs the archiver, which must throw the storage exception of the domain. */
-    private function failureOf(string $method, ?PDO $pdo = null): Throwable
+    protected function failureOf(string $method, ?PDO $pdo = null): Throwable
     {
         try {
             $this->runArchiver($method, 2, null, $pdo);
@@ -423,7 +403,7 @@ abstract class ArchiverTestCase extends TestCase
         $this->fail("$method() reported success.");
     }
 
-    private function insert(int $id, string $occurredAt, ?string $table = null, ?PDO $pdo = null): void
+    protected function insert(int $id, string $occurredAt, ?string $table = null, ?PDO $pdo = null): void
     {
         $table ??= static::table();
         ($pdo ?? $this->pdo)->exec("INSERT INTO $table (id, event_id, occurred_at, " . implode(', ', array_keys(static::requiredValues())) . ')'
@@ -431,7 +411,7 @@ abstract class ArchiverTestCase extends TestCase
     }
 
     /** @return list<int> */
-    private function ids(string $table): array
+    protected function ids(string $table): array
     {
         return array_map(static function (array $row): int {
             self::assertIsInt($row['id']);
@@ -441,7 +421,7 @@ abstract class ArchiverTestCase extends TestCase
     }
 
     /** @return list<array<string, mixed>> */
-    private function rows(string $table): array
+    protected function rows(string $table): array
     {
         $statement = $this->pdo->query("SELECT * FROM $table ORDER BY id");
         $this->assertNotFalse($statement);

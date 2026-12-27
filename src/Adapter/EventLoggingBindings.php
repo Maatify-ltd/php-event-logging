@@ -21,6 +21,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditA
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditQueryMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditReportMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditArchiver;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditReader;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
@@ -72,8 +73,8 @@ final class EventLoggingBindings
 {
     /**
      * Returns one plain closure per service: the two providers, the six recorders, the six readers, the
-     * authoritative audit outbox worker, the archivers of audit trail, security signals and behavior trace, and the
-     * cursor query, Admin Query and report interfaces of the six domains.
+     * authoritative audit outbox worker, the archivers of authoritative audit, audit trail, security signals and
+     * behavior trace, and the cursor query, Admin Query and report interfaces of the six domains.
      *
      * The container must provide `PDO` and `ClockInterface`. Recording and reading use the same connection. The readers do
      * not include archived events. A host that wants them replaces the reader with that of the domain's factory.
@@ -147,6 +148,7 @@ final class EventLoggingBindings
                 self::service($container, DeliveryOperationsReportInterface::class),
             ),
             AuthoritativeAuditOutboxWorker::class => static fn($container): AuthoritativeAuditOutboxWorker => AuthoritativeAuditFactory::createOutboxWorker(self::pdo($container), self::clock($container)),
+            AuthoritativeAuditArchiver::class => static fn($container): AuthoritativeAuditArchiver => AuthoritativeAuditFactory::createArchiver(self::pdo($container), self::clock($container)),
             AuditTrailArchiver::class => static fn($container): AuditTrailArchiver => AuditTrailFactory::createArchiver(self::pdo($container), self::clock($container)),
             SecuritySignalsArchiver::class => static fn($container): SecuritySignalsArchiver => SecuritySignalsFactory::createArchiver(self::pdo($container), self::clock($container)),
             BehaviorTraceArchiver::class => static fn($container): BehaviorTraceArchiver => BehaviorTraceFactory::createArchiver(self::pdo($container), self::clock($container)),
