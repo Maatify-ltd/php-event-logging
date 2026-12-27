@@ -84,7 +84,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
 
         $this->assertSame([
             'after', 'before', 'actorType', 'actorId', 'targetType', 'targetId',
-            'channel', 'operationType', 'status', 'requestId', 'correlationId',
+            'channel', 'operationType', 'status', 'deliveryId', 'requestId', 'correlationId',
             'cursorOccurredAt', 'cursorId', 'limit',
         ], $paramNames);
 
@@ -98,6 +98,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             'channel' => 'string',
             'operationType' => 'string',
             'status' => 'string',
+            'deliveryId' => 'string|int|null',
             'requestId' => 'string',
             'correlationId' => 'string',
             'cursorOccurredAt' => 'DateTimeImmutable',
@@ -415,6 +416,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             operationType: DeliveryOperationTypeEnum::NOTIFICATION,
             status: DeliveryStatusEnum::SENT,
             attemptNo: 1,
+            deliveryId: null,
             actorType: 'SYSTEM',
             targetType: 'USER',
             targetId: 1,
@@ -445,6 +447,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             operationType: DeliveryOperationTypeEnum::NOTIFICATION,
             status: DeliveryStatusEnum::SENT,
             attemptNo: 1,
+            deliveryId: null,
             actorType: 'SYSTEM',
             targetType: 'USER',
             targetId: 1,
@@ -476,6 +479,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             operationType: DeliveryOperationTypeEnum::NOTIFICATION,
             status: DeliveryStatusEnum::SENT,
             attemptNo: 1,
+            deliveryId: null,
             actorType: 'SYSTEM',
             targetType: 'USER',
             targetId: 1,
@@ -499,6 +503,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             operationType: DeliveryOperationTypeEnum::NOTIFICATION,
             status: DeliveryStatusEnum::SENT,
             attemptNo: 1,
+            deliveryId: null,
             actorType: 'SYSTEM',
             targetType: 'USER',
             targetId: 1,
@@ -619,7 +624,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
         // Validate required columns exist
         $requiredColumns = [
             'id', 'event_id', 'channel', 'operation_type', 'actor_type', 'actor_id',
-            'target_type', 'target_id', 'status', 'attempt_no', 'scheduled_at',
+            'target_type', 'target_id', 'status', 'attempt_no', 'delivery_id', 'scheduled_at',
             'completed_at', 'correlation_id', 'request_id', 'provider', 'provider_message_id',
             'error_code', 'error_message', 'metadata', 'occurred_at',
         ];
@@ -639,12 +644,12 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
         $this->assertStringContainsString('occurred_at', $schema);
     }
 
-    public function testDeliveryOperationsViewDtoHasAllTwentyFields(): void
+    public function testDeliveryOperationsViewDtoHasAllFields(): void
     {
         $ref = new \ReflectionClass(DeliveryOperationsViewDTO::class);
         $constructor = $ref->getConstructor();
         $this->assertNotNull($constructor);
-        $this->assertCount(20, $constructor->getParameters());
+        $this->assertCount(21, $constructor->getParameters());
     }
 
     public function testAdminQueryResultDtoHasTenFields(): void
@@ -702,6 +707,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
             targetId: '2',
             status: 'SENT',
             attemptNo: 1,
+            deliveryId: null,
             scheduledAt: null,
             completedAt: null,
             correlationId: null,
@@ -743,6 +749,7 @@ final class DeliveryOperationsAdminQueryRegressionGateTest extends TestCase
                 targetId: null,
                 status: 'SENT',
                 attemptNo: 1,
+                deliveryId: null,
                 scheduledAt: null,
                 completedAt: null,
                 correlationId: null,

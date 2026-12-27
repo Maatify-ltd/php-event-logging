@@ -1,0 +1,445 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\Tests\Integration\DeliveryOperations;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
+use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
+use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
+use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
+use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
+use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsRetryMysqlRepository;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
+use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
+use Maatify\SharedCommon\Contracts\ClockInterface;
+use PDO;
+use PDOException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+#[CoversClass(DeliveryOperationsRetries::class)]
+#[CoversClass(DeliveryOperationsRetryMysqlRepository::class)]
+final class DeliveryOperationsRetriesTest extends TestCase
+{
+    private const string TABLE = 'maa_event_logging_delivery_operations';
+
+    private PDO $pdo;
+    private MovingClock $clock;
+
+    protected function setUp(): void
+    {
+        $this->pdo = MysqlTestDatabase::connect();
+        MysqlTestDatabase::dropTables($this->pdo);
+        $schema = file_get_contents(__DIR__ . '/../../../schema/schema.' . self::TABLE . '.sql');
+        $this->assertIsString($schema);
+        $this->pdo->exec($schema);
+        $this->clock = new MovingClock();
+    }
+
+    protected function tearDown(): void
+    {
+        MysqlTestDatabase::dropTables($this->pdo);
+    }
+
+    /** @param array<int, mixed> $options */
+    #[DataProvider('connections')]
+    public function testADeliveryThatAlwaysFailsGetsFiveAttemptsAndThenFailsPermanently(array $options): void
+    {
+        $pdo = MysqlTestDatabase::connect($options);
+        $retries = DeliveryOperationsFactory::createRetries($pdo, $this->clock);
+        $recorder = DeliveryOperationsFactory::create($pdo, $this->clock);
+
+        $attempt = 1;
+        foreach ([60, 300, 900, 3600] as $wait) {
+            $retry = $retries->afterFailure($attempt);
+            $recorder->record('EMAIL', 'NOTIFICATION', $retry->status, $attempt, deliveryId: 'mail-1', scheduledAt: $retry->scheduledAt, errorCode: 'TIMEOUT');
+
+            $this->clock->add($wait - 1);
+            $this->assertSame([], [...$retries->claimDue()]);
+            $this->clock->add(1);
+            $due = [...$retries->claimDue()];
+            $this->assertCount(1, $due);
+            $this->assertSame(++$attempt, $due[0]->attemptNo);
+        }
+        $retry = $retries->afterFailure($attempt);
+        $recorder->record('EMAIL', 'NOTIFICATION', $retry->status, $attempt, deliveryId: 'mail-1', scheduledAt: $retry->scheduledAt, errorCode: 'TIMEOUT');
+        $this->clock->add(31_536_000);
+
+        $this->assertSame([], [...$retries->claimDue()]);
+        $this->assertSame([5], array_column($retries->failedPermanently(), 'attemptNo'));
+        $this->assertSame([
+            'RETRYING 1', 'SENDING 2', 'RETRYING 2', 'SENDING 3', 'RETRYING 3', 'SENDING 4', 'RETRYING 4', 'SENDING 5', 'FAILED_PERMANENT 5',
+        ], $this->steps('mail-1'));
+    }
+
+    /** @return iterable<string, array{array<int, mixed>}> */
+    public static function connections(): iterable
+    {
+        yield 'native prepares' => [[]];
+        yield 'emulated prepares' => [[PDO::ATTR_EMULATE_PREPARES => true]];
+        yield 'silent errors' => [[PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]];
+    }
+
+    public function testAClaimIsANewEventWithTheDetailsOfTheLastOne(): void
+    {
+        $this->pdo->exec('INSERT INTO ' . self::TABLE . <<<'SQL'
+             (event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, delivery_id, scheduled_at,
+             completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at)
+            VALUES ('first', 'sms', 'إرسال 🙂', 'user', 'Ab', 'customer', 'aB', 'RETRYING', 1, 'dE-1', '2025-01-01 09:00:00',
+             '2025-01-01 08:30:00', 'corr', 'req', 'provider', 'message', 'E1', 'خطأ', '{"a": [1, 2.50, null], "ب": {}}', '2025-01-01 08:00:00')
+            SQL);
+        $before = $this->rows();
+
+        $claimed = [...$this->retries()->claimDue(claimSeconds: 90)];
+
+        $rows = $this->rows();
+        $this->assertCount(2, $rows);
+        $this->assertSame($before[0], $rows[0]);
+        $this->assertMatchesRegularExpression('/^[0-9a-f-]{36}$/', self::text($rows[1]['event_id']));
+        $this->assertSame(array_replace($before[0], [
+            'id' => 2, 'event_id' => $rows[1]['event_id'], 'status' => 'SENDING', 'attempt_no' => 2, 'scheduled_at' => '2025-01-01 10:01:30.000000',
+            'completed_at' => null, 'provider_message_id' => null, 'error_code' => null, 'error_message' => null, 'occurred_at' => '2025-01-01 10:00:00.000000',
+        ]), $rows[1]);
+        $this->assertEquals(DeliveryOperationsFactory::createReader($this->pdo)->paginate(new DeliveryOperationsAdminQueryRequestDTO(id: 2))->items, $claimed);
+    }
+
+    public function testAClaimWithoutAResultEndsAndCountsAsAnAttempt(): void
+    {
+        $this->failed('mail-1');
+        $retries = $this->retries([1, 2]);
+        $this->clock->add(60);
+
+        $this->assertSame([2], self::attempts($retries->claimDue(claimSeconds: 30)));
+        $this->clock->add(29);
+        $this->assertSame([], self::attempts($retries->claimDue(claimSeconds: 30)));
+        $this->clock->add(1);
+        $this->assertSame([3], self::attempts($retries->claimDue(claimSeconds: 30)));
+        $this->clock->add(30);
+        $this->assertSame([], self::attempts($retries->claimDue(claimSeconds: 30)));
+
+        $this->assertSame(['RETRYING 1', 'SENDING 2', 'SENDING 3', 'FAILED_PERMANENT 3'], $this->steps('mail-1'));
+        $failed = $retries->failedPermanently();
+        $this->assertSame(['No result of the last attempt was recorded.'], array_column($failed, 'errorMessage'));
+        $this->assertNull($failed[0]->scheduledAt);
+        $this->clock->add(3600);
+        $this->assertSame([], self::attempts($retries->claimDue()));
+    }
+
+    public function testTheHostCanQueueTheFirstAttempt(): void
+    {
+        $this->failed('mail-1', wait: 0, attempt: 0);
+
+        $claimed = [...$this->retries()->claimDue()];
+        $this->assertSame([1], array_column($claimed, 'attemptNo'));
+        // A claim lasts 10 minutes by default.
+        $this->assertEquals([new DateTimeImmutable('2025-01-01T10:10:00Z')], array_column($claimed, 'scheduledAt'));
+    }
+
+    public function testLargeEventsAreClaimedAndRead(): void
+    {
+        // Larger than the sort buffer of MySQL, 256 KB by default. The package limits neither for a custom writer.
+        $metadata = ['text' => str_repeat('x', 300_000)];
+        $insert = $this->pdo->prepare('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, status, attempt_no, delivery_id, scheduled_at, error_message, metadata, occurred_at)'
+            . " VALUES (?, 'EMAIL', 'NOTIFICATION', ?, 5, ?, '2025-01-01 09:00:00', ?, ?, '2025-01-01 09:00:00')");
+        foreach (['RETRYING', 'FAILED_PERMANENT'] as $status) {
+            foreach ([1, 2, 3] as $number) {
+                $insert->execute(["$status-$number", $status, "$status-$number", str_repeat('🙂', 16_383), json_encode($metadata)]);
+            }
+        }
+
+        $claimed = [...$this->retries([1, 2, 3, 4, 5])->claimDue()];
+        $failed = $this->retries()->failedPermanently();
+        $this->assertSame([[6, 6, 6], [5, 5, 5]], [array_column($claimed, 'attemptNo'), array_column($failed, 'attemptNo')]);
+        foreach ([...$claimed, ...$failed] as $event) {
+            $this->assertSame($metadata, $event->metadata);
+        }
+    }
+
+    public function testADeliveryWithMoreAttemptsThanAllowedKeepsItsError(): void
+    {
+        $this->failed('mail-1', attempt: 3, errorCode: 'E3', errorMessage: 'third');
+        $this->clock->add(60);
+
+        $this->assertSame([], self::attempts($this->retries([1, 2])->claimDue()));
+        $failed = $this->retries()->failedPermanently();
+        $this->assertSame([['E3', 'third', 3]], array_map(static fn(DeliveryOperationsViewDTO $event): array => [$event->errorCode, $event->errorMessage, $event->attemptNo], $failed));
+    }
+
+    public function testOnlyTheLastEventOfADeliveryCounts(): void
+    {
+        $recorder = DeliveryOperationsFactory::create($this->pdo, $this->clock);
+        $now = $this->clock->now();
+        foreach (['SENT', 'DELIVERED', 'FAILED', 'FAILED_PERMANENT', 'QUEUED'] as $status) {
+            $this->failed("then-$status");
+            $recorder->record('EMAIL', 'NOTIFICATION', $status, 2, deliveryId: "then-$status", scheduledAt: $now);
+        }
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::RETRYING, 1, scheduledAt: $now);
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::RETRYING, 1, deliveryId: 'without-a-time');
+        // The ID is compared exactly, so the event of `mail-a` does not belong to `mail-A`.
+        $this->failed('mail-A');
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::SENT, 2, deliveryId: 'mail-a');
+        $this->clock->add(60);
+
+        $this->assertSame(['mail-A'], array_column([...$this->retries()->claimDue()], 'deliveryId'));
+    }
+
+    public function testTheLongestWaitingDeliveriesComeFirst(): void
+    {
+        foreach (['b' => 30, 'c' => 40, 'a' => 20, 'd' => 40, 'later' => 61] as $delivery => $wait) {
+            $this->failed($delivery, wait: $wait);
+        }
+        $this->clock->add(60);
+        $retries = $this->retries();
+
+        $this->assertSame(['a', 'b'], array_column([...$retries->claimDue(limit: 2)], 'deliveryId'));
+        $this->assertSame(['c'], array_column([...$retries->claimDue(limit: 0)], 'deliveryId'));
+        $this->assertSame(['d'], array_column([...$retries->claimDue()], 'deliveryId'));
+    }
+
+    public function testADeliveryIsClaimedOnlyWhenItIsReached(): void
+    {
+        $this->failed('a', wait: 1);
+        $this->failed('b', wait: 2);
+        $this->clock->add(60);
+        $retries = $this->retries();
+
+        $due = $retries->claimDue(claimSeconds: 10);
+        $this->assertSame(2, $this->stored());
+        foreach ($due as $delivery) {
+            // The claim starts when the delivery is reached, not when the run starts.
+            $this->assertEquals($this->clock->now()->modify('+10 seconds'), $delivery->scheduledAt);
+            $this->assertSame($delivery->deliveryId === 'a' ? 3 : 4, $this->stored());
+            $this->clock->add(100);
+        }
+    }
+
+    public function testSeveralRunsNeverGetTheSameDelivery(): void
+    {
+        foreach (['a', 'b', 'c'] as $index => $delivery) {
+            $this->failed($delivery, wait: $index + 1);
+        }
+        $this->clock->add(60);
+        $other = MysqlTestDatabase::connect();
+        $otherRun = DeliveryOperationsFactory::createRetries($other, $this->clock);
+
+        $mine = [];
+        foreach ($this->retries()->claimDue() as $delivery) {
+            $mine[] = $delivery->deliveryId;
+            if ($delivery->deliveryId === 'a') {
+                // This run already knows that all three are due. The other run claims the second one, and holds the third.
+                $this->assertSame(['b'], array_column([...$otherRun->claimDue(limit: 1)], 'deliveryId'));
+                $other->beginTransaction();
+                $lock = $other->prepare('SELECT id FROM ' . self::TABLE . " WHERE delivery_id = 'c' FOR UPDATE");
+                $lock->execute();
+                $this->assertCount(1, $lock->fetchAll());
+            }
+        }
+        $other->rollBack();
+
+        $this->assertSame(['a'], $mine);
+        $this->assertSame(['c'], array_column([...$otherRun->claimDue()], 'deliveryId'));
+        foreach (['a', 'b', 'c'] as $delivery) {
+            $this->assertSame(['RETRYING 1', 'SENDING 2'], $this->steps($delivery));
+        }
+    }
+
+    public function testADeliveryWhoseClaimCannotBeStoredIsNotReturned(): void
+    {
+        $this->failed('mail-1');
+        $this->clock->add(60);
+        $this->pdo->exec('ALTER TABLE ' . self::TABLE . " ADD CONSTRAINT no_claim CHECK (status <> 'SENDING')");
+
+        $returned = 0;
+        try {
+            foreach ($this->retries()->claimDue() as $delivery) {
+                ++$returned;
+            }
+            $this->fail('Expected the storage exception.');
+        } catch (DeliveryOperationsStorageException $exception) {
+            $this->assertStringStartsWith('Failed to find or claim deliveries: ', $exception->getMessage());
+            $this->assertInstanceOf(PDOException::class, $exception->getPrevious());
+        }
+        $this->assertSame(0, $returned);
+        $this->assertFalse($this->pdo->inTransaction());
+        $this->assertSame(['RETRYING 1'], $this->steps('mail-1'));
+    }
+
+    #[DataProvider('hostTransactions')]
+    public function testClaimingNeedsItsOwnTransactions(string $statement, bool $duringTheRun): void
+    {
+        $this->failed('a', wait: 1);
+        $this->failed('b', wait: 2);
+        $this->clock->add(60);
+        $begin = fn(): int|bool => $statement === '' ? $this->pdo->beginTransaction() : $this->pdo->exec($statement);
+        if (! $duringTheRun) {
+            $begin();
+        }
+
+        $claimed = [];
+        try {
+            foreach ($this->retries()->claimDue() as $delivery) {
+                $claimed[] = $delivery->deliveryId;
+                $begin();
+            }
+            $this->fail('Expected the storage exception.');
+        } catch (DeliveryOperationsStorageException $exception) {
+            $this->assertStringContainsString('autocommit mode without an open transaction', $exception->getMessage());
+        }
+        $this->assertSame($duringTheRun ? ['a'] : [], $claimed);
+        $this->assertSame($duringTheRun ? 3 : 2, $this->stored());
+    }
+
+    /** @return iterable<string, array{string, bool}> */
+    public static function hostTransactions(): iterable
+    {
+        yield 'open transaction' => ['', false];
+        yield 'no autocommit' => ['SET autocommit = 0', false];
+        yield 'transaction opened during the run' => ['', true];
+        yield 'autocommit ended during the run' => ['SET autocommit = 0', true];
+    }
+
+    public function testAnOpenTransactionIsRejectedEvenWhenNothingIsDue(): void
+    {
+        $this->pdo->beginTransaction();
+
+        $this->expectException(DeliveryOperationsStorageException::class);
+        [...$this->retries()->claimDue()];
+    }
+
+    public function testPermanentFailuresAreReadNewestFirst(): void
+    {
+        // This index already has the right order. The query must not rely on it.
+        $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' DROP INDEX idx_delivery_ops_status_time');
+        $recorder = DeliveryOperationsFactory::create($this->pdo, $this->clock);
+        foreach (['a', 'b', 'c', 'sent-again', 'd'] as $index => $delivery) {
+            // Two events share a time, so the ID decides their order.
+            $this->clock->add($index === 2 ? 0 : 1);
+            $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 5, deliveryId: $delivery, metadata: ['of' => $delivery]);
+        }
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::SENT, 1, deliveryId: 'sent-again');
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED, 1, deliveryId: 'failed-once');
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 1, metadata: ['of' => 'no delivery ID']);
+        $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 1, metadata: ['of' => 'no delivery ID either']);
+        $retries = $this->retries();
+
+        $all = $retries->failedPermanently();
+        $this->assertSame(['no delivery ID either', 'no delivery ID', 'd', 'c', 'b', 'a'], array_map(static fn(DeliveryOperationsViewDTO $event): mixed => $event->metadata['of'] ?? null, $all));
+
+        $pages = [];
+        $cursor = null;
+        while (($page = $retries->failedPermanently(4, $cursor)) !== []) {
+            $pages[] = count($page);
+            $last = $page[count($page) - 1];
+            $this->assertEquals(array_slice($all, array_sum($pages) - count($page), 4), $page);
+            $cursor = new DeliveryOperationsCursorDTO($last->occurredAt, $last->id);
+        }
+        $this->assertSame([4, 2], $pages);
+        $this->assertCount(1, $retries->failedPermanently(0));
+    }
+
+    public function testAnUnreachableTableIsAStorageFailure(): void
+    {
+        MysqlTestDatabase::dropTables($this->pdo);
+        foreach ([fn() => [...$this->retries()->claimDue()], fn() => $this->retries()->failedPermanently()] as $read) {
+            try {
+                $read();
+                $this->fail('Expected the storage exception.');
+            } catch (DeliveryOperationsStorageException $exception) {
+                $this->assertInstanceOf(PDOException::class, $exception->getPrevious());
+            }
+        }
+    }
+
+    /** @param array<int>|null $waits */
+    private function retries(?array $waits = null): DeliveryOperationsRetries
+    {
+        return $waits === null
+            ? DeliveryOperationsFactory::createRetries($this->pdo, $this->clock)
+            : DeliveryOperationsFactory::createRetries($this->pdo, $this->clock, $waits);
+    }
+
+    private function failed(string $delivery, int $wait = 60, int $attempt = 1, ?string $errorCode = null, ?string $errorMessage = null): void
+    {
+        DeliveryOperationsFactory::create($this->pdo, $this->clock)->record(
+            'EMAIL',
+            'NOTIFICATION',
+            DeliveryStatusEnum::RETRYING,
+            $attempt,
+            deliveryId: $delivery,
+            scheduledAt: $this->clock->now()->modify("+$wait seconds"),
+            errorCode: $errorCode,
+            errorMessage: $errorMessage,
+        );
+    }
+
+    /**
+     * @param iterable<DeliveryOperationsViewDTO> $events
+     *
+     * @return list<int>
+     */
+    private static function attempts(iterable $events): array
+    {
+        return array_column([...$events], 'attemptNo');
+    }
+
+    /** @return list<string> */
+    private function steps(string $delivery): array
+    {
+        $statement = $this->pdo->prepare('SELECT CONCAT(status, \' \', attempt_no) FROM ' . self::TABLE . ' WHERE delivery_id = ? ORDER BY id');
+        $statement->execute([$delivery]);
+
+        return array_map(self::text(...), array_values($statement->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
+    private function stored(): int
+    {
+        return count($this->rows());
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function rows(): array
+    {
+        $statement = $this->pdo->query('SELECT * FROM ' . self::TABLE . ' ORDER BY id');
+        $this->assertNotFalse($statement);
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $statement->fetchAll();
+
+        return $rows;
+    }
+
+    private static function text(mixed $value): string
+    {
+        return is_string($value) ? $value : throw new RuntimeException('Expected text.');
+    }
+}
+
+final class MovingClock implements ClockInterface
+{
+    private DateTimeImmutable $now;
+
+    public function __construct()
+    {
+        $this->now = new DateTimeImmutable('2025-01-01T10:00:00Z');
+    }
+
+    public function add(int $seconds): void
+    {
+        $this->now = $this->now->modify("+$seconds seconds");
+    }
+
+    public function now(): DateTimeImmutable
+    {
+        return $this->now;
+    }
+
+    public function getTimezone(): DateTimeZone
+    {
+        return $this->now->getTimezone();
+    }
+}

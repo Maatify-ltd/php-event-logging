@@ -11,7 +11,8 @@
 --
 -- Rows and ownership:
 --   - Each recorded step is a new row. The package never updates rows, so a status change is another row with its own
---     event_id. It moves or deletes old rows only when the host runs DeliveryOperationsArchiver, and the host sets their
+--     event_id. DeliveryOperationsRetries adds a row for each attempt that it starts, and for a delivery without attempts
+--     left. The package moves or deletes old rows only when the host runs DeliveryOperationsArchiver, and the host sets their
 --     age.
 --   - Do not empty the table with TRUNCATE. It restarts the ids, which archived events still use.
 --
@@ -55,7 +56,10 @@ CREATE TABLE maa_event_logging_delivery_operations (
                                      status VARCHAR(32) NOT NULL COMMENT 'Status of the delivery operation at the time of the event.',
 
     -- Retry counter
-                                     attempt_no INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Zero-based delivery attempt count.',
+                                     attempt_no INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Number of the delivery attempt; 0 before the first one.',
+
+    -- One value for every event of the same delivery (needed for retries)
+                                     delivery_id VARCHAR(64) COLLATE utf8mb4_bin NULL COMMENT 'Optional host-provided identifier of the delivery; no foreign key.',
 
     -- Lifecycle timestamps (optional)
                                      scheduled_at DATETIME(6) NULL COMMENT 'Optional scheduled delivery timestamp.',
@@ -90,6 +94,10 @@ CREATE TABLE maa_event_logging_delivery_operations (
 
     -- Deep investigations
                                      INDEX idx_delivery_ops_target_time (target_type, target_id, occurred_at),
+
+    -- Retries: the last event of a delivery, and the deliveries that are due
+                                     INDEX idx_delivery_ops_delivery (delivery_id, id),
+                                     INDEX idx_delivery_ops_status_scheduled (status, scheduled_at),
 
     -- Correlation helpers
                                      INDEX idx_delivery_ops_correlation_time (correlation_id, occurred_at),

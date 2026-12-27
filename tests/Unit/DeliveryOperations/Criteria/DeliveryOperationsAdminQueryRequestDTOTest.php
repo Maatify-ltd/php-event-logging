@@ -41,6 +41,7 @@ final class DeliveryOperationsAdminQueryRequestDTOTest extends TestCase
             status: ' stat-1 ',
             attemptNoMin: 1,
             attemptNoMax: 3,
+            deliveryId: ' delivery-1 ',
             correlationId: ' cor-1 ',
             requestId: ' req-1 ',
             provider: ' prov-1 ',
@@ -72,6 +73,7 @@ final class DeliveryOperationsAdminQueryRequestDTOTest extends TestCase
         $this->assertEquals('stat-1', $dto->status);
         $this->assertEquals(1, $dto->attemptNoMin);
         $this->assertEquals(3, $dto->attemptNoMax);
+        $this->assertSame('delivery-1', $dto->deliveryId);
         $this->assertEquals('cor-1', $dto->correlationId);
         $this->assertEquals('req-1', $dto->requestId);
         $this->assertEquals('prov-1', $dto->provider);
@@ -85,7 +87,7 @@ final class DeliveryOperationsAdminQueryRequestDTOTest extends TestCase
         $expectedKeys = [
             'page', 'perPage', 'sortBy', 'sortDirection', 'id', 'eventId',
             'channel', 'operationType', 'actorType', 'actorId', 'targetType',
-            'targetId', 'status', 'attemptNoMin', 'attemptNoMax', 'correlationId',
+            'targetId', 'status', 'attemptNoMin', 'attemptNoMax', 'deliveryId', 'correlationId',
             'requestId', 'provider', 'providerMessageId', 'errorCode', 'errorMessageLike',
             'metadataFilters', 'scheduledAfter', 'scheduledBefore', 'completedAfter',
             'completedBefore', 'after', 'before', 'nullStateFilters',

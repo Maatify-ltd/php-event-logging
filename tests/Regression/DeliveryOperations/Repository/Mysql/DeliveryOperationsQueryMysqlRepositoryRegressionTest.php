@@ -39,7 +39,7 @@ final class DeliveryOperationsQueryMysqlRepositoryRegressionTest extends TestCas
             ->method('prepare')
             ->with($this->callback(function (string $sql) {
                 return str_contains($sql, 'SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations')
-                    && str_contains($sql, 'WHERE actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND channel = :channel AND operation_type = :operation_type AND status = :status AND request_id = :request_id AND correlation_id = :correlation_id AND occurred_at >= :after AND occurred_at <= :before AND (occurred_at < :cursor_at_before OR (occurred_at = :cursor_at_equal AND id < :cursor_id))')
+                    && str_contains($sql, 'WHERE actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND channel = :channel AND operation_type = :operation_type AND status = :status AND delivery_id = :delivery_id AND request_id = :request_id AND correlation_id = :correlation_id AND occurred_at >= :after AND occurred_at <= :before AND (occurred_at < :cursor_at_before OR (occurred_at = :cursor_at_equal AND id < :cursor_id))')
                     && str_contains($sql, 'ORDER BY occurred_at DESC, id DESC LIMIT 500');
             }))
             ->willReturn($this->statement);
@@ -54,6 +54,7 @@ final class DeliveryOperationsQueryMysqlRepositoryRegressionTest extends TestCas
                 'channel' => 'chan-1',
                 'operation_type' => 'op-1',
                 'status' => 'stat-1',
+                'delivery_id' => '44',
                 'request_id' => 'req-1',
                 'correlation_id' => 'cor-1',
                 'after' => '2023-01-01 00:00:00.000000',
@@ -76,6 +77,7 @@ final class DeliveryOperationsQueryMysqlRepositoryRegressionTest extends TestCas
             channel: 'chan-1',
             operationType: 'op-1',
             status: 'stat-1',
+            deliveryId: 44,
             correlationId: 'cor-1',
             requestId: 'req-1',
             after: new DateTimeImmutable('2023-01-01', new DateTimeZone('UTC')),
@@ -146,6 +148,7 @@ final class DeliveryOperationsQueryMysqlRepositoryRegressionTest extends TestCas
             'channel',
             'operationType',
             'status',
+            'deliveryId',
             'requestId',
             'correlationId',
             'cursorOccurredAt',

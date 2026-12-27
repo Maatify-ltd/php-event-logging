@@ -28,6 +28,7 @@ class RecordDeliveryOperationCommandTest extends TestCase
             ['foo' => 'bar'],
             'corr',
             'req',
+            789,
             $sched,
             $comp,
             'smtp',
@@ -44,6 +45,7 @@ class RecordDeliveryOperationCommandTest extends TestCase
         $this->assertSame('123', $command->actorId);
         $this->assertSame('USER', $command->targetType);
         $this->assertSame('456', $command->targetId);
+        $this->assertSame('789', $command->deliveryId);
         $this->assertSame($sched, $command->scheduledAt);
         $this->assertSame($comp, $command->completedAt);
         $this->assertSame('corr', $command->correlationId);
@@ -134,6 +136,14 @@ class RecordDeliveryOperationCommandTest extends TestCase
             'SYSTEM',
             0,
         );
+    }
+
+    public function testThrowsOnInvalidDeliveryId(): void
+    {
+        $this->expectException(DeliveryOperationsInvalidArgumentException::class);
+        $this->expectExceptionMessage('Delivery operation deliveryId must be a positive integer or 1 to 64 visible ASCII characters when provided.');
+
+        new RecordDeliveryOperationCommand('EMAIL', 'SEND', 'SENT', deliveryId: 'a b');
     }
 
     public function testThrowsOnInvalidTargetId(): void

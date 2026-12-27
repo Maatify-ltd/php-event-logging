@@ -25,6 +25,7 @@ You need:
 | `read()` of a reader, for large amounts of events | Optionally a cursor and a limit | Events one by one, oldest first | Throws while you iterate |
 | `summarize()` and `trend()` of a reader | A request with filters and a range of dates | Counts of events | Throws when the arguments are not valid or the database fails |
 | `archive()`, `deleteArchived()` and `deleteWithoutArchiving()` of an archiver, regularly | An age in days and optionally a limit | The number of moved or deleted events, and whether more are left | Throws when the database fails. Deleted events cannot be restored. AuthoritativeAudit has only `archive()` |
+| `claimDue()` of the delivery retries, regularly | Optionally a limit and the length of a claim | The deliveries to send now, one by one | Throws while you iterate. Then do not send. You send, and record the result |
 | `run()` of the outbox worker, regularly | Optionally a limit | The numbers of copied, failed and waiting events | Throws when a database cannot be reached |
 
 ## Capabilities
@@ -42,6 +43,7 @@ You need:
 | Record an operational change | [Record in the other domains](#record-in-the-other-domains) | [06-behavior-trace-record.php](../../examples/06-behavior-trace-record.php) |
 | Record a technical condition | [Record in the other domains](#record-in-the-other-domains) | [07-diagnostics-telemetry-record.php](../../examples/07-diagnostics-telemetry-record.php) |
 | Record the state of a delivery | [Record in the other domains](#record-in-the-other-domains) | [08-delivery-operation-record.php](../../examples/08-delivery-operation-record.php) |
+| Try a failed delivery again | [Retry failed deliveries](#retry-failed-deliveries) | [19-delivery-retries.php](../../examples/19-delivery-retries.php) |
 | Give the data of a request once | [Give the request data once](#give-the-request-data-once) | [15-request-context.php](../../examples/15-request-context.php) |
 | Remove secrets from a URL that I log | [Record in the other domains](#record-in-the-other-domains) | [04-audit-trail-record.php](../../examples/04-audit-trail-record.php) |
 | Notice events that were not stored | [Notice lost events](#notice-lost-events) | [13-psr-fallback-logger.php](../../examples/13-psr-fallback-logger.php) |
@@ -382,6 +384,48 @@ A cursor marks a time, and events do not always become visible in time order. A 
 - **Save the cursor after the work is done.** If the job stops in between, it processes some events again, so repeating the work must be harmless.
 
 Do not use cursor reads where every event must be processed exactly once.
+
+## Retry failed deliveries
+
+The package tells you when to try a delivery again, and you send it. Choose an ID for each delivery and record it with every event. To queue a delivery, record it as attempt 0 with the time at which it is due:
+
+```php
+use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+
+$recorder = DeliveryOperationsFactory::create($pdo, $clock, $psrLogger);
+$recorder->record('EMAIL', 'NOTIFICATION', 'RETRYING', 0, targetType: 'order', targetId: 1001, deliveryId: 'order-1001-confirmation', scheduledAt: $clock->now());
+```
+
+Then run this regularly, such as every minute from cron:
+
+```php
+$retries = DeliveryOperationsFactory::createRetries($pdo, $clock);
+
+foreach ($retries->claimDue() as $delivery) {
+    $error = $mailer->sendOrderConfirmation($delivery->targetId); // Your own code: null, or an error code
+    $next = $error === null ? null : $retries->afterFailure($delivery->attemptNo);
+
+    $recorder->record(
+        $delivery->channel,
+        $delivery->operationType,
+        $next->status ?? 'SENT',
+        $delivery->attemptNo,
+        targetType: $delivery->targetType,
+        targetId: $delivery->targetId,
+        deliveryId: $delivery->deliveryId,
+        scheduledAt: $next?->scheduledAt,
+        errorCode: $error,
+    );
+}
+```
+
+If you send the first attempt yourself, record its failure with `afterFailure(1)` in the same way, and the job takes over from there.
+
+The next attempt gets the details of the last event that you recorded. If it needs the actor, the metadata or the correlation ID, record them again as well, such as `metadata: $delivery->metadata`.
+
+**Result:** A delivery gets up to five attempts, with waits of 1, 5, 15 and 60 minutes between them. `createRetries($pdo, $clock, [30, 120])` allows three. Several jobs can run at the same time without sending the same delivery. `$retries->failedPermanently()` returns the deliveries that you should look at. If you send one of them again, use the same delivery ID, and it leaves the list.
+
+**Boundary:** Do not iterate `claimDue()` inside a transaction, and do not send anything when it throws. Sending and recording must take less time than `claimSeconds`, 10 minutes by default. After that, the attempt counts as failed, and another job can send the message again, so give your provider the delivery ID as idempotency key if it accepts one. When an error can never go away, such as an address that does not exist, record `FAILED_PERMANENT` and do not call `afterFailure()`. The message itself is not stored, so keep what you need to build it again. Keep events longer than all attempts take, because an archived event is not retried. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries) has all rules.
 
 ## Archive and delete old events
 

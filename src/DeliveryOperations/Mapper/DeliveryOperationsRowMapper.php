@@ -16,7 +16,7 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 final class DeliveryOperationsRowMapper
 {
     /** Every column that `map()` reads, except `metadata`, which can be too large to sort together with `error_message`. */
-    public const string COLUMNS = 'id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, '
+    public const string COLUMNS = 'id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, delivery_id, '
         . 'scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, occurred_at';
 
     /**
@@ -39,6 +39,7 @@ final class DeliveryOperationsRowMapper
             targetId: $reader->nullableId('target_id'),
             status: $reader->requiredString('status'),
             attemptNo: $reader->requiredInt('attempt_no'),
+            deliveryId: $reader->nullableId('delivery_id'),
             scheduledAt: $reader->nullableDate('scheduled_at'),
             completedAt: $reader->nullableDate('completed_at'),
             correlationId: $reader->nullableString('correlation_id'),

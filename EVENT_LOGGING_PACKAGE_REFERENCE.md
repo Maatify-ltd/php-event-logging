@@ -139,11 +139,11 @@ Each domain has its own namespace, `Maatify\EventLogging\{Domain}\`.
 |---|---|
 | `Factory` | `DeliveryOperationsFactory` |
 | `Command` | `RecordDeliveryOperationCommand` |
-| `Service` | `DeliveryOperationsArchiver`, `DeliveryOperationsDefaultPolicy`, `DeliveryOperationsPolicyInterface`, `DeliveryOperationsReader`, `DeliveryOperationsRecorder` |
+| `Service` | `DeliveryOperationsArchiver`, `DeliveryOperationsDefaultPolicy`, `DeliveryOperationsPolicyInterface`, `DeliveryOperationsReader`, `DeliveryOperationsRecorder`, `DeliveryOperationsRetries` |
 | `Repository` | `DeliveryOperationsAdminQueryInterface`, `DeliveryOperationsQueryInterface`, `DeliveryOperationsReportInterface`, `DeliveryOperationsWriterInterface` |
 | `Repository\Mysql` | `DeliveryOperationsAdminQueryMysqlRepository`, `DeliveryOperationsQueryMysqlRepository`, `DeliveryOperationsReportMysqlRepository`, `DeliveryOperationsWriterMysqlRepository` |
 | `Criteria` | `DeliveryOperationsAdminQueryRequestDTO`, `DeliveryOperationsCursorDTO`, `DeliveryOperationsQueryDTO` |
-| `DTO` | `DeliveryOperationRecordDTO`, `DeliveryOperationsAdminPageResultDTO`, `DeliveryOperationsChannelStatusCountDTO`, `DeliveryOperationsProviderStatusCountDTO`, `DeliveryOperationsSummaryDTO`, `DeliveryOperationsViewDTO` |
+| `DTO` | `DeliveryOperationRecordDTO`, `DeliveryOperationsAdminPageResultDTO`, `DeliveryOperationsChannelStatusCountDTO`, `DeliveryOperationsProviderStatusCountDTO`, `DeliveryOperationsRetryDTO`, `DeliveryOperationsSummaryDTO`, `DeliveryOperationsViewDTO` |
 | `Enum` | `DeliveryActorTypeInterface`, `DeliveryChannelEnum`, `DeliveryOperationTypeEnum`, `DeliveryStatusEnum` |
 | `Exception` | `DeliveryOperationsAdminQueryExecutionException`, `DeliveryOperationsAdminQueryInvalidArgumentException`, `DeliveryOperationsInvalidArgumentException`, `DeliveryOperationsStorageException` |
 
@@ -164,7 +164,7 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 ### Internal classes
 
-A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface` and every `{Domain}ArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker` and of every `{Domain}Archiver`.
+A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface`, `DeliveryOperationsRetryInterface` and every `{Domain}ArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `DeliveryOperationsRetries` and every `{Domain}Archiver`.
 
 The other MySQL classes in `Repository\Mysql` are public so that the host can construct them in its composition root. Application code should depend on the interfaces in `Repository`.
 
@@ -191,13 +191,14 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 | `{Domain}Factory::createReader(PDO $pdo, bool $includeArchive = false)` | One reader. `$includeArchive` adds the [archived events](#archiving-and-retention) |
 | `{Domain}Factory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
 | `AuthoritativeAuditFactory::createOutboxWorker(PDO $pdo, ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10)` | The [outbox worker](#outbox-worker) |
+| `DeliveryOperationsFactory::createRetries(PDO $pdo, ClockInterface $clock, array $waits = [60, 300, 900, 3600])` | The [delivery retries](#delivery-retries) |
 | `EventLoggingBindings::definitions()` | One closure per service, for a dependency injection container |
 | The constructor of the domain's MySQL writer in `Repository\Mysql`, with `PDO $pdo` as its only parameter | The writer alone, for a host that creates the recorder itself |
 | The recorder constructor | One recorder with a storage implementation chosen by the host |
 
 The accessors of both providers are `authoritativeAudit()`, `auditTrail()`, `securitySignals()`, `behaviorTrace()`, `diagnosticsTelemetry()` and `deliveryOperations()`.
 
-`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker with its default settings, the six archivers, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
+`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker and the delivery retries with their default settings, the six archivers, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
 
 ### Readers
 
@@ -227,7 +228,7 @@ Every recorder has two methods with the same behavior: `record()` takes separate
 3. the entity or target: its type, then its ID. In AuditTrail, `subjectType` and `subjectId` follow;
 4. `metadata`, or `payload` in AuthoritativeAudit;
 5. the request: `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`;
-6. the other fields of the domain: the referrer in AuditTrail, `durationMs` in DiagnosticsTelemetry, and the dates, provider and error in DeliveryOperations.
+6. the other fields of the domain: the referrer in AuditTrail, `durationMs` in DiagnosticsTelemetry, and `deliveryId`, the dates, the provider and the error in DeliveryOperations.
 
 ### Request context
 
@@ -248,7 +249,7 @@ Every recorder has two methods with the same behavior: `record()` takes separate
 
 A command constructor throws `{Domain}InvalidArgumentException` when:
 
-- an actor, entity, subject or target ID is not [valid](#host-identifiers);
+- an actor, entity, subject, target or delivery ID is not [valid](#host-identifiers);
 - a required text is blank: the action, target type and correlation ID in AuthoritativeAudit; the event key and entity type in AuditTrail; the signal type in SecuritySignals; the action in BehaviorTrace; the event key in DiagnosticsTelemetry; the channel, operation type and status in DeliveryOperations;
 - a DeliveryOperations attempt number is negative.
 
@@ -256,7 +257,7 @@ In the five fail-open domains `record()` catches this exception. Code that const
 
 ### Host identifiers
 
-The IDs of actors, entities, subjects and targets come from the host. They have no foreign keys, and these rules apply in all six domains:
+The IDs of actors, entities, subjects and targets, and the `deliveryId` of DeliveryOperations, come from the host. They have no foreign keys, and these rules apply in all six domains:
 
 - An ID is an integer from 1, or text of 1 to 64 visible ASCII characters without spaces, such as a UUID or a ULID. Another value is rejected. An ID is never cut.
 - An integer is stored as its decimal text, so `123` and `"123"` are the same ID. Text is not read as a number, so `"0123"` is another ID.
@@ -401,9 +402,9 @@ A writer is an implementation of the domain's storage interface: `AuthoritativeA
 | SecuritySignals | actor, `signalType`, `severity`, `requestId`, `correlationId` | `SecuritySignalsViewDTO` |
 | BehaviorTrace | actor, `action`, entity, `requestId`, `correlationId` | `BehaviorTraceViewDTO` |
 | DiagnosticsTelemetry | actor, `eventKey`, `severity`, `requestId`, `correlationId` | `DiagnosticsTelemetryViewDTO` |
-| DeliveryOperations | actor, target, `channel`, `operationType`, `status`, `requestId`, `correlationId` | `DeliveryOperationsViewDTO` |
+| DeliveryOperations | actor, target, `channel`, `operationType`, `status`, `deliveryId`, `requestId`, `correlationId` | `DeliveryOperationsViewDTO` |
 
-- Actor, entity, subject and target each have a type filter and an ID filter, such as `actorType` and `actorId`. The ID filter accepts an integer or text. An ID that is not [valid](#host-identifiers) throws `{Domain}InvalidArgumentException`.
+- Actor, entity, subject and target each have a type filter and an ID filter, such as `actorType` and `actorId`. An ID filter, `deliveryId` included, accepts an integer or text. An ID that is not [valid](#host-identifiers) throws `{Domain}InvalidArgumentException`.
 - Every query also accepts `after` and `before`, which are inclusive. Filters compare the whole value and are combined with AND.
 - A date or cursor time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`, because MySQL cannot compare it.
 - Other text is compared with the collation of the shipped tables, `utf8mb4_unicode_ci`. It ignores letter case, accents and spaces at the end, so `admin` finds `ADMIN`. It also treats some other different characters as equal, such as two emoji, or a full-width and an ordinary letter, and it ignores some invisible characters. A result can therefore contain a value that differs from the filter.
@@ -436,7 +437,7 @@ Cursor reads are therefore not exactly-once processing or complete incremental d
 | SecuritySignals | `actorType`, `actorId`, `signalType`, `severity`, `requestId`, `correlationId`, `after`, `before` |
 | BehaviorTrace | `actorType`, `actorId`, `action`, `entityType`, `entityId`, `requestId`, `correlationId`, `after`, `before` |
 | DiagnosticsTelemetry | `actorType`, `actorId`, `eventKey`, `severity`, `requestId`, `correlationId`, `after`, `before` |
-| DeliveryOperations | `id`, `eventId`, `channel`, `operationType`, `actorType`, `actorId`, `targetType`, `targetId`, `status`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode`, `after`, `before`, and the filters below |
+| DeliveryOperations | `id`, `eventId`, `channel`, `operationType`, `actorType`, `actorId`, `targetType`, `targetId`, `status`, `deliveryId`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode`, `after`, `before`, and the filters below |
 
 The constructor of the request throws `{Domain}AdminQueryInvalidArgumentException` for invalid filters:
 
@@ -453,7 +454,7 @@ DeliveryOperations has these additional filters:
 | `scheduledAfter`, `scheduledBefore`, `completedAfter`, `completedBefore` | Inclusive date ranges. A reversed range is rejected |
 | `errorMessageLike` | Text of up to 128 characters that the error message contains. `%` and `_` have no special meaning. Characters are compared one by one: letter case, full-width forms and an accent that is part of its character, such as `é`, are ignored. Two emoji differ, `ß` does not match `ss`, and invisible characters and separate marks count, such as Arabic diacritics |
 | `metadataFilters` | Array of up to five entries, from JSON path to the value to match |
-| `nullStateFilters` | Array from field name to `true`, which requires SQL `NULL`, or `false`, which requires a stored value. Another field or a value that is not a boolean is rejected. Fields: `actorType`, `actorId`, `targetType`, `targetId`, `scheduledAt`, `completedAt`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode`, `errorMessage` |
+| `nullStateFilters` | Array from field name to `true`, which requires SQL `NULL`, or `false`, which requires a stored value. Another field or a value that is not a boolean is rejected. Fields: `actorType`, `actorId`, `targetType`, `targetId`, `deliveryId`, `scheduledAt`, `completedAt`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode`, `errorMessage` |
 
 Rules for `metadataFilters`:
 
@@ -576,6 +577,29 @@ Reading a row follows these rules:
 - The database account of the worker needs `SELECT` on the outbox, `SELECT`, `UPDATE` and `DELETE` on the pending table, and `SELECT`, `INSERT` and `UPDATE` on the log. The recorder needs only `INSERT` on the outbox and the pending table.
 - One worker copies events in the order in which they were recorded, and those that wait for another attempt come after the others. Events that `retrySetAside()` returned take their original place again. Several workers together keep no order. An event that is copied late can lie behind the cursor of a [cursor read](#8-cursor-reads).
 
+### Delivery retries
+
+`DeliveryOperationsRetries` tells the host when to try a failed delivery again, as [EL-DEC-021](docs/decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided. The host sends, and keeps the content of the message.
+
+All events of one delivery have the same `deliveryId`, which the host chooses. The last stored event of a delivery is its state: a delivery waits while this event is `RETRYING`, and an attempt runs while it is `SENDING`. An event without a `deliveryId` is never retried.
+
+| Method | Result |
+|---|---|
+| `afterFailure(int $attemptNo)` | A `DeliveryOperationsRetryDTO` with the `status` and `scheduledAt` to record after this attempt failed: `RETRYING` with the time of the next attempt, or `FAILED_PERMANENT` without a time when no attempt is left. Nothing is stored. A number below 1 throws `DeliveryOperationsInvalidArgumentException` |
+| `claimDue(int $limit = 100, int $claimSeconds = 600)` | The deliveries whose `scheduledAt` has come, the longest waiting first, each with the number of the attempt to make now. `$limit` is the most deliveries that a call looks at, and a lower one than 1 becomes 1. `$claimSeconds` must be from 1 to 31,536,000; another value throws `DeliveryOperationsInvalidArgumentException` |
+| `failedPermanently(int $limit = 100, ?DeliveryOperationsCursorDTO $cursor = null)` | The last events of the deliveries that failed permanently, newest first. To get older ones, pass the time and ID of the last event. An event without a `deliveryId` stands for itself. A lower limit than 1 becomes 1 |
+
+- By default, a delivery has five attempts, and the waits between them are 1, 5, 15 and 60 minutes. `$waits` of the factory sets others, in seconds. There is one attempt more than there are waits. Each wait must be from 1 to 31,536,000 seconds and longer than the one before, or the factory throws `DeliveryOperationsInvalidArgumentException`.
+- `claimDue()` works while its result is iterated, which is possible only once. Before it returns a delivery, it stores an event with the status `SENDING`, the next attempt number and the end of the claim as `scheduledAt`. This event has the channel, operation type, actor, target, delivery ID, correlation ID, request ID, provider and metadata of the last one, and it is what the host gets.
+- When this event cannot be stored, `claimDue()` throws and does not return the delivery. A database that refuses writes therefore stops the attempts and does not repeat them.
+- The host records the result with `record()`. The next attempt gets the details of this event, not of earlier ones, so record again what it needs, such as the metadata. When no later event is stored within `$claimSeconds`, the attempt counts as failed and the delivery is due again. If it was the last attempt, the next `claimDue()` stores `FAILED_PERMANENT` instead, with the error of the last event or a fixed text of the package.
+- Several runs can work at the same time, and a claim goes to only one of them. A message can still be sent twice when it was sent but its result was not stored before the claim ended. Give the provider the `deliveryId` as idempotency key if it accepts one.
+- Recording fails open. When the event of a failure that the host records itself is lost, the package does not know about it. `claimDue()` can return the first attempt as well: record `RETRYING` with `attemptNo` 0 and the time at which it is due.
+- Each claim has its own transaction. The connection must be in autocommit mode without an open transaction. Otherwise `claimDue()` throws `DeliveryOperationsStorageException` while it is iterated, and claims nothing more. The connection must also reach the database that records the events, not a replica.
+- The database account needs `SELECT`, `INSERT` and `UPDATE` on `maa_event_logging_delivery_operations`. `UPDATE` is only for the lock, and no event is changed. `failedPermanently()` needs only `SELECT`.
+- Archived events are not looked at. Moving or deleting the last event of a delivery that still waits ends its retries, so archive only events that are older than all attempts of a delivery take.
+- `claimDue()` looks at all past `RETRYING` and `SENDING` events in the table, so it takes longer as they grow in number. The [archiver](#archiving-and-retention) keeps the table small.
+
 ### Archiving and retention
 
 An archiver moves old events of its domain to an archive table and deletes events that are no longer needed, as [EL-DEC-020](docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. Every domain has its own `{Domain}Archiver`. They work in the same way, but `AuthoritativeAuditArchiver` has only `archive()`, because the package never deletes an audit event. It moves events of the log and never touches the outbox. Nothing is moved or deleted until the host calls a method, such as once a day from cron.
@@ -614,11 +638,11 @@ Every domain uses separate types for the event to store and the stored event. On
 
 An event has these kinds of fields:
 
-- **Identity:** `event_id` identifies the event. The recorder assigns it, and it is unique in its table. An event in the AuthoritativeAudit log keeps the `event_id` that it has in the outbox. `id` is the key of the row in one table. An archived event keeps both.
+- **Identity:** `event_id` identifies the event. The package assigns it, and it is unique in its table. An event in the AuthoritativeAudit log keeps the `event_id` that it has in the outbox. `id` is the key of the row in one table. An archived event keeps both.
 - **Order:** `occurred_at` and then `id`. In the AuthoritativeAudit outbox, the time of the event is `created_at`.
 - **Content:** all other fields.
 
-No field is mutable, and an event has no lifecycle of its own. The package never updates an event. It moves or deletes one only when the host runs an [archiver](#archiving-and-retention). The rows of the pending table are not events. In DeliveryOperations, `status`, `attempt_no`, `scheduled_at` and `completed_at` describe the delivery at the time of the event, and a new state is a new event with its own `event_id`.
+No field is mutable, and an event has no lifecycle of its own. The package never updates an event. It moves or deletes one only when the host runs an [archiver](#archiving-and-retention). The rows of the pending table are not events. In DeliveryOperations, `delivery_id` connects the events of one delivery. `status`, `attempt_no`, `scheduled_at` and `completed_at` describe the delivery at the time of the event, and a new state is a new event with its own `event_id`.
 
 DTOs are immutable and implement `JsonSerializable`:
 
@@ -630,8 +654,8 @@ DTOs are immutable and implement `JsonSerializable`:
 
 | Exception | Raised when |
 |---|---|
-| `{Domain}InvalidArgumentException` | A command, a cursor query or the age given to an archiver is invalid. In AuthoritativeAudit also when the recorder rejects the payload, the risk level or the actor type, and when the outbox worker gets a maximum of attempts below 1 |
-| `{Domain}StorageException` | The database fails, including during pagination, a stored row is invalid, or the outbox writer cannot encode the payload. Also when the outbox worker or an archiver gets a connection with an open transaction or without autocommit, when the archive table is missing, and when `archive()` finds different columns in it |
+| `{Domain}InvalidArgumentException` | A command, a cursor query or the age given to an archiver is invalid. In AuthoritativeAudit also when the recorder rejects the payload, the risk level or the actor type, and when the outbox worker gets a maximum of attempts below 1. In DeliveryOperations also when the [retries](#delivery-retries) get invalid waits, an invalid attempt number or an invalid length of a claim |
+| `{Domain}StorageException` | The database fails, including during pagination, a stored row is invalid, or the outbox writer cannot encode the payload. Also when the outbox worker, an archiver or `claimDue()` gets a connection with an open transaction or without autocommit, when the archive table is missing, and when `archive()` finds different columns in it |
 | `{Domain}AdminQueryInvalidArgumentException` | An Admin Query request is invalid, or a [report](#reports) gets an invalid argument or a request without its dates |
 | `{Domain}AdminQueryExecutionException` | `maatify/php-persistence` rejects the pagination configuration or the query definition, before the database is involved |
 
@@ -656,7 +680,7 @@ The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the 
 | `{Domain}PolicyInterface` | All six |
 | `AuthoritativeAuditActorTypeInterface`, `BehaviorTraceActorTypeInterface`, `DiagnosticsTelemetryActorTypeInterface`, `DeliveryActorTypeInterface` | The matching domain |
 | `DiagnosticsTelemetrySeverityInterface` | DiagnosticsTelemetry |
-| The storage and query interfaces in `Repository`, except the internal queue and archive | All six |
+| The storage and query interfaces in `Repository`, except the internal queue, retries and archive | All six |
 | `AuthoritativeAuditReportInterface`, `AuditTrailReportInterface`, `SecuritySignalsReportInterface`, `BehaviorTraceReportInterface`, `DiagnosticsTelemetryReportInterface`, `DeliveryOperationsReportInterface` | The matching domain |
 | Subclasses of `{Domain}DefaultPolicy` and `{Domain}Recorder` | All six |
 
@@ -671,8 +695,8 @@ The package does not provide:
 - a generic logger, recorder, repository or table, or anything that works across domains. The exceptions are only types: a [request context](#request-context) gives several domains the same request data, the [reports](#reports) share the types of their counts and periods, and the [archivers](#archiving-and-retention) share the type of their result;
 - controllers, routes, permissions, user interfaces, exports, translated text or the names behind actor IDs;
 - dashboards, free-text search or arbitrary filters;
-- a scheduler that runs the outbox worker or an archiver, or a retention period. The host sets the period;
-- sending or retrying a delivery. [Deferred scope](docs/architecture/DEFERRED_SCOPE.md#delivery-retries) describes the support for retries that is still to come.
+- a scheduler that runs the outbox worker, the delivery retries or an archiver, or a retention period. The host sets the period;
+- sending a message. The [retries](#delivery-retries) only tell the host what to send and when.
 
 Under the engineering standards, Operational Read / Reporting is **In Scope**, because the package owns the stored events of its six domains. Its current read contracts are the [cursor reads](#8-cursor-reads), [Admin Query](#9-admin-query) and [reports](#reports) of each domain.
 

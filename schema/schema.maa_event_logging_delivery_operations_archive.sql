@@ -55,7 +55,10 @@ CREATE TABLE maa_event_logging_delivery_operations_archive (
                                      status VARCHAR(32) NOT NULL COMMENT 'Status of the delivery operation at the time of the event.',
 
     -- Retry counter
-                                     attempt_no INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Zero-based delivery attempt count.',
+                                     attempt_no INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Number of the delivery attempt; 0 before the first one.',
+
+    -- One value for every event of the same delivery (needed for retries)
+                                     delivery_id VARCHAR(64) COLLATE utf8mb4_bin NULL COMMENT 'Optional host-provided identifier of the delivery; no foreign key.',
 
     -- Lifecycle timestamps (optional)
                                      scheduled_at DATETIME(6) NULL COMMENT 'Optional scheduled delivery timestamp.',
@@ -90,6 +93,10 @@ CREATE TABLE maa_event_logging_delivery_operations_archive (
 
     -- Deep investigations
                                      INDEX idx_delivery_ops_archive_target_time (target_type, target_id, occurred_at),
+
+    -- Retries: the last event of a delivery, and the deliveries that are due
+                                     INDEX idx_delivery_ops_archive_delivery (delivery_id, id),
+                                     INDEX idx_delivery_ops_archive_status_scheduled (status, scheduled_at),
 
     -- Correlation helpers
                                      INDEX idx_delivery_ops_archive_correlation_time (correlation_id, occurred_at),

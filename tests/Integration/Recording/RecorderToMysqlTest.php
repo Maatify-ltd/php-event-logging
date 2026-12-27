@@ -465,7 +465,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
             'security_signals' => static fn(string $json) => (new SecuritySignalsWriterMysqlRepository($pdo))->write(new SecuritySignalRecordDTO('id', 'USER', '1', 'login', 'INFO', null, null, null, null, null, $json, $time)),
             'behavior_trace' => static fn(string $json) => (new BehaviorTraceWriterMysqlRepository($pdo))->write(new BehaviorTraceRecordDTO('id', 'update', null, null, 'USER', '1', null, null, null, null, null, $json, $time)),
             'diagnostics_telemetry' => static fn(string $json) => (new DiagnosticsTelemetryWriterMysqlRepository($pdo))->write(new DiagnosticsTelemetryRecordDTO('id', 'boot', 'INFO', 'USER', '1', null, null, null, null, null, null, $json, $time)),
-            'delivery_operations' => static fn(string $json) => (new DeliveryOperationsWriterMysqlRepository($pdo))->write(new DeliveryOperationRecordDTO('id', 'email', 'send', null, null, null, null, 'sent', 0, null, null, null, null, null, null, null, null, $json, $time)),
+            'delivery_operations' => static fn(string $json) => (new DeliveryOperationsWriterMysqlRepository($pdo))->write(new DeliveryOperationRecordDTO('id', 'email', 'send', null, null, null, null, 'sent', 0, null, null, null, null, null, null, null, null, null, $json, $time)),
         ];
 
         foreach ($writers as $table => $write) {

@@ -27,6 +27,7 @@ class DeliveryOperationsViewDTOTest extends TestCase
             '456',
             'SUCCESS',
             1,
+            'delivery-1',
             $sched,
             $comp,
             'corr',
@@ -50,6 +51,7 @@ class DeliveryOperationsViewDTOTest extends TestCase
             'targetId' => '456',
             'status' => 'SUCCESS',
             'attemptNo' => 1,
+            'deliveryId' => 'delivery-1',
             'scheduledAt' => $sched->format("Y-m-d\\TH:i:s.uP"),
             'completedAt' => $comp->format("Y-m-d\\TH:i:s.uP"),
             'correlationId' => 'corr',
@@ -89,6 +91,7 @@ class DeliveryOperationsViewDTOTest extends TestCase
             null,
             null,
             null,
+            null,
             $occ,
         );
 
@@ -96,6 +99,7 @@ class DeliveryOperationsViewDTOTest extends TestCase
         $this->assertNull($dto->actorId);
         $this->assertNull($dto->targetType);
         $this->assertNull($dto->targetId);
+        $this->assertNull($dto->deliveryId);
         $this->assertNull($dto->scheduledAt);
         $this->assertNull($dto->completedAt);
     }

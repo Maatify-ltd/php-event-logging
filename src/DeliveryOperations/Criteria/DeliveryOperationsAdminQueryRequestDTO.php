@@ -36,6 +36,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
     public readonly ?string $status;
     public readonly ?int $attemptNoMin;
     public readonly ?int $attemptNoMax;
+    public readonly ?string $deliveryId;
     public readonly ?string $correlationId;
     public readonly ?string $requestId;
     public readonly ?string $provider;
@@ -76,8 +77,8 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      * @param \DateTimeImmutable|null $after Earliest event time, inclusive.
      * @param \DateTimeImmutable|null $before Latest event time, inclusive.
      * @param array<string, bool>|null $nullStateFilters Field name with true to require null, or false to require a
-     *     value. The fields are `actorType`, `actorId`, `targetType`, `targetId`, `scheduledAt`, `completedAt`,
-     *     `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode` and `errorMessage`.
+     *     value. The fields are `actorType`, `actorId`, `targetType`, `targetId`, `deliveryId`, `scheduledAt`,
+     *     `completedAt`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode` and `errorMessage`.
      * @throws DeliveryOperationsAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, an attempt number is negative, a range is reversed,
      *     or a metadata or null-state filter is not supported.
@@ -98,6 +99,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
         ?string $status = null,
         ?int $attemptNoMin = null,
         ?int $attemptNoMax = null,
+        int|string|null $deliveryId = null,
         ?string $correlationId = null,
         ?string $requestId = null,
         ?string $provider = null,
@@ -173,6 +175,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
         }
         $this->attemptNoMin = $attemptNoMin;
         $this->attemptNoMax = $attemptNoMax;
+        $this->deliveryId = self::normalizeNullableId($deliveryId, 'deliveryId');
 
         $this->correlationId = self::normalizeString($correlationId, 'correlationId', 36);
         $this->requestId = self::normalizeString($requestId, 'requestId', 64);
@@ -252,7 +255,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
     {
         $allowed = [
             'actorType', 'actorId', 'targetType', 'targetId',
-            'scheduledAt', 'completedAt', 'correlationId', 'requestId',
+            'deliveryId', 'scheduledAt', 'completedAt', 'correlationId', 'requestId',
             'provider', 'providerMessageId', 'errorCode', 'errorMessage',
         ];
         foreach ($filters as $field => $isNull) {
@@ -302,6 +305,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      *     status: ?string,
      *     attemptNoMin: ?int,
      *     attemptNoMax: ?int,
+     *     deliveryId: ?string,
      *     correlationId: ?string,
      *     requestId: ?string,
      *     provider: ?string,
@@ -336,6 +340,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
             'status' => $this->status,
             'attemptNoMin' => $this->attemptNoMin,
             'attemptNoMax' => $this->attemptNoMax,
+            'deliveryId' => $this->deliveryId,
             'correlationId' => $this->correlationId,
             'requestId' => $this->requestId,
             'provider' => $this->provider,

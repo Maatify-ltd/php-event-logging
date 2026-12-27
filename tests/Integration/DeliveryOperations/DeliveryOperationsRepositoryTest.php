@@ -59,6 +59,7 @@ final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
             targetId: '100',
             status: 'sent',
             attemptNo: 1,
+            deliveryId: 'delivery-1',
             scheduledAt: null,
             completedAt: null,
             correlationId: 'corr-del',
@@ -92,6 +93,7 @@ final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
         $this->assertSame('100', $viewDto->targetId);
         $this->assertSame('sent', $viewDto->status);
         $this->assertSame(1, $viewDto->attemptNo);
+        $this->assertSame('delivery-1', $viewDto->deliveryId);
         $this->assertSame('corr-del', $viewDto->correlationId);
         $this->assertSame('smtp', $viewDto->provider);
         $this->assertSame('msg-123', $viewDto->providerMessageId);
@@ -104,9 +106,9 @@ final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
         $now1 = new DateTimeImmutable('2024-01-01 10:00:00', new DateTimeZone('UTC'));
         $now2 = new DateTimeImmutable('2024-01-01 11:00:00', new DateTimeZone('UTC'));
 
-        $dto1 = new DeliveryOperationRecordDTO('evt-1', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, '{}', $now1);
-        $dto2 = new DeliveryOperationRecordDTO('evt-2', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, '{}', $now2);
-        $dto3 = new DeliveryOperationRecordDTO('evt-3', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, '{}', $now2);
+        $dto1 = new DeliveryOperationRecordDTO('evt-1', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, null, '{}', $now1);
+        $dto2 = new DeliveryOperationRecordDTO('evt-2', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, null, '{}', $now2);
+        $dto3 = new DeliveryOperationRecordDTO('evt-3', 'email', 'op', null, null, null, null, 'queued', 0, null, null, null, null, null, null, null, null, null, '{}', $now2);
 
         $this->writer->write($dto1);
         $this->writer->write($dto2);
@@ -162,6 +164,7 @@ final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
             null,
             null,
             null,
+            null,
             '{}',
             $occurredAt,
         );
@@ -175,6 +178,7 @@ final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
             null,
             'queued',
             0,
+            null,
             null,
             null,
             null,

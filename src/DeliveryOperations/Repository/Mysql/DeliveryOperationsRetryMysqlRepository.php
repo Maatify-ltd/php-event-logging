@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\DeliveryOperations\Repository\Mysql;
+
+use DateTimeImmutable;
+use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
+use Maatify\EventLogging\Common\Repository\Mysql\RowReader;
+use Maatify\EventLogging\Common\Repository\Mysql\StatementExecutor;
+use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
+use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
+use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
+use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
+use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsRetryInterface;
+use Maatify\EventLogging\Exception\RowHydrationException;
+use PDO;
+use PDOException;
+use Ramsey\Uuid\Uuid;
+
+/**
+ * Uses the MySQL table `maa_event_logging_delivery_operations`. It only adds events and changes none.
+ *
+ * @internal
+ */
+final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryOperationsRetryInterface
+{
+    private const string TABLE = 'maa_event_logging_delivery_operations';
+    /** An event without a delivery ID has no later event. */
+    private const string IS_LAST = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id AND later.id > ' . self::TABLE . '.id)';
+
+    private DeliveryOperationsRowMapper $mapper;
+    private EventTables $tables;
+
+    public function __construct(private PDO $pdo)
+    {
+        $this->mapper = new DeliveryOperationsRowMapper();
+        $this->tables = new EventTables(self::TABLE, false, 'metadata');
+    }
+
+    public function due(DateTimeImmutable $now, int $limit): array
+    {
+        return $this->guard(function () use ($now, $limit): array {
+            $this->requireOwnTransactions();
+            $rows = $this->rows(
+                'SELECT id FROM ' . self::TABLE . ' WHERE status IN (:retrying, :sending) AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_LAST
+                . ' ORDER BY scheduled_at, id LIMIT ' . max(1, $limit),
+                [':retrying' => DeliveryStatusEnum::RETRYING->value, ':sending' => DeliveryStatusEnum::SENDING->value, ':now' => DateTimeFormat::toUtcStorage($now)],
+            );
+
+            return array_map(static fn(array $row): int => (new RowReader($row))->requiredInt('id'), $rows);
+        });
+    }
+
+    public function claim(int $id, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): ?DeliveryOperationsViewDTO
+    {
+        return $this->guard(function () use ($id, $now, $until, $maxAttempts): ?DeliveryOperationsViewDTO {
+            $this->requireOwnTransactions();
+            $eventId = Uuid::uuid4()->toString();
+            if (! OwnTransaction::run($this->pdo, fn(): bool => $this->start($id, $eventId, $now, $until, $maxAttempts))) {
+                return null;
+            }
+
+            return $this->events(' WHERE event_id = :event_id', [':event_id' => $eventId])[0]
+                ?? throw new PDOException('The claimed delivery is no longer stored.');
+        });
+    }
+
+    public function failedPermanently(int $limit, ?DeliveryOperationsCursorDTO $cursor): array
+    {
+        $where = ' WHERE status = :status AND ' . self::IS_LAST;
+        $params = [':status' => DeliveryStatusEnum::FAILED_PERMANENT->value];
+        if ($cursor !== null) {
+            $where .= ' AND (occurred_at < :before OR (occurred_at = :at AND id < :id))';
+            $at = DateTimeFormat::toUtcStorage($cursor->lastOccurredAt);
+            $params += [':before' => $at, ':at' => $at, ':id' => $cursor->lastId];
+        }
+
+        return $this->guard(fn(): array => $this->events($where, $params, ' ORDER BY occurred_at DESC, id DESC LIMIT ' . max(1, $limit)));
+    }
+
+    /**
+     * @return bool Whether an attempt starts.
+     *
+     * @throws PDOException|RowHydrationException
+     */
+    private function start(int $id, string $eventId, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): bool
+    {
+        // Two runs can have found the same event. Only the one that locks it goes on, and a later one finds the new event,
+        // because its snapshot starts with the second query.
+        $locked = $this->rows('SELECT attempt_no FROM ' . self::TABLE . ' WHERE id = :id FOR UPDATE SKIP LOCKED', [':id' => $id]);
+        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_LAST, [':id' => $id]) === []) {
+            return false;
+        }
+        $attempts = (new RowReader($locked[0]))->requiredInt('attempt_no');
+        $starts = $attempts < $maxAttempts;
+
+        $same = 'channel, operation_type, actor_type, actor_id, target_type, target_id, delivery_id, correlation_id, request_id, provider, metadata';
+        $error = $starts ? 'NULL, NULL' : "error_code, COALESCE(error_message, 'No result of the last attempt was recorded.')";
+        StatementExecutor::execute(
+            $this->pdo,
+            'INSERT INTO ' . self::TABLE . " (event_id, status, attempt_no, scheduled_at, occurred_at, error_code, error_message, $same)"
+            . " SELECT :event_id, :status, :attempt_no, :scheduled_at, :occurred_at, $error, $same FROM " . self::TABLE . ' WHERE id = :id',
+            [
+                ':event_id' => $eventId,
+                ':status' => ($starts ? DeliveryStatusEnum::SENDING : DeliveryStatusEnum::FAILED_PERMANENT)->value,
+                ':attempt_no' => $starts ? $attempts + 1 : $attempts,
+                ':scheduled_at' => $starts ? DateTimeFormat::toUtcStorage($until) : null,
+                ':occurred_at' => DateTimeFormat::toUtcStorage($now),
+                ':id' => $id,
+            ],
+        );
+
+        return $starts;
+    }
+
+    /** @throws PDOException|RowHydrationException */
+    private function requireOwnTransactions(): void
+    {
+        if (! OwnTransaction::isPossible($this->pdo)) {
+            throw new PDOException('Claiming deliveries needs a connection in autocommit mode without an open transaction.');
+        }
+    }
+
+    /**
+     * @param array<string, int|string> $params
+     *
+     * @return list<DeliveryOperationsViewDTO>
+     *
+     * @throws PDOException|RowHydrationException
+     */
+    private function events(string $where, array $params, string $end = ''): array
+    {
+        [$sql, $params] = $this->tables->select(DeliveryOperationsRowMapper::COLUMNS, $where, $params, $end);
+
+        return array_map($this->mapper->map(...), $this->rows($sql, $params));
+    }
+
+    /**
+     * @param array<string, int|string> $params
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws PDOException
+     */
+    private function rows(string $sql, array $params): array
+    {
+        return StatementExecutor::fetchAll(StatementExecutor::execute($this->pdo, $sql, $params));
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     * @throws DeliveryOperationsStorageException
+     */
+    private function guard(callable $work): mixed
+    {
+        try {
+            return $work();
+        } catch (PDOException|RowHydrationException $e) {
+            throw new DeliveryOperationsStorageException('Failed to find or claim deliveries: ' . $e->getMessage(), 0, $e);
+        }
+    }
+}

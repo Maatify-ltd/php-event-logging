@@ -8,6 +8,8 @@ namespace Maatify\EventLogging\DeliveryOperations\Enum;
 enum DeliveryStatusEnum: string
 {
     case QUEUED = 'QUEUED';
+    /** An attempt is running. The package records it when `claimDue()` returns a delivery. */
+    case SENDING = 'SENDING';
     case SENT = 'SENT';
     case DELIVERED = 'DELIVERED';
     case FAILED = 'FAILED';

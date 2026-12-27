@@ -445,7 +445,7 @@ class ArchitectureTest extends TestCase
             'metadata', 'payload',
             'correlationId', 'requestId', 'routeName', 'ipAddress', 'userAgent',
             'referrerRouteName', 'referrerPath', 'referrerHost', 'durationMs',
-            'scheduledAt', 'completedAt', 'provider', 'providerMessageId', 'errorCode', 'errorMessage',
+            'deliveryId', 'scheduledAt', 'completedAt', 'provider', 'providerMessageId', 'errorCode', 'errorMessage',
         ];
 
         foreach (RecordedEvents::all() as $domain => $event) {

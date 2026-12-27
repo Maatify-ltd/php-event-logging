@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\Tests\Unit\DeliveryOperations\Service;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsRetryDTO;
+use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
+use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
+use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
+use Maatify\EventLogging\Tests\Support\FakePdo;
+use Maatify\EventLogging\Tests\Support\FixedClock;
+use Maatify\EventLogging\Tests\Support\ThrowingPdo;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(DeliveryOperationsRetries::class)]
+#[CoversClass(DeliveryOperationsRetryDTO::class)]
+final class DeliveryOperationsRetriesTest extends TestCase
+{
+    public function testADeliveryHasFiveAttemptsWithGrowingWaitsByDefault(): void
+    {
+        $retries = DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock());
+
+        $times = ['2023-01-01T12:01:00', '2023-01-01T12:05:00', '2023-01-01T12:15:00', '2023-01-01T13:00:00'];
+        foreach ($times as $index => $time) {
+            $this->assertEquals(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::RETRYING, new DateTimeImmutable("{$time}Z")), $retries->afterFailure($index + 1));
+        }
+        foreach ([5, 6, PHP_INT_MAX] as $attempt) {
+            $this->assertEquals(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::FAILED_PERMANENT, null), $retries->afterFailure($attempt));
+        }
+    }
+
+    public function testTheHostSetsTheWaits(): void
+    {
+        $retries = DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock(), ['first' => 1, 'second' => 31_536_000]);
+
+        $this->assertEquals(new DateTimeImmutable('2023-01-01T12:00:01Z'), $retries->afterFailure(1)->scheduledAt);
+        $this->assertEquals(new DateTimeImmutable('2024-01-01T12:00:00Z'), $retries->afterFailure(2)->scheduledAt);
+        $this->assertSame(DeliveryStatusEnum::FAILED_PERMANENT, $retries->afterFailure(3)->status);
+        $this->assertSame(DeliveryStatusEnum::FAILED_PERMANENT, DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock(), [])->afterFailure(1)->status);
+    }
+
+    public function testAChangeOfTheLocalTimeDoesNotChangeTheWait(): void
+    {
+        $now = new DateTimeImmutable('2025-03-30 01:59:30', new DateTimeZone('Europe/Berlin'));
+        $scheduledAt = DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock($now))->afterFailure(4)->scheduledAt;
+
+        $this->assertSame($now->getTimestamp() + 3600, $scheduledAt?->getTimestamp());
+    }
+
+    /** @param array<int> $waits */
+    #[DataProvider('invalidWaits')]
+    public function testInvalidWaitsAreRejected(array $waits): void
+    {
+        $this->expectException(DeliveryOperationsInvalidArgumentException::class);
+        $this->expectExceptionMessage('Each wait must be a number of seconds from 1 to 31536000 and longer than the one before.');
+
+        DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock(), $waits);
+    }
+
+    /** @return iterable<string, array{array<int>}> */
+    public static function invalidWaits(): iterable
+    {
+        yield 'zero' => [[0]];
+        yield 'negative' => [[-1]];
+        yield 'too long' => [[60, 31_536_001]];
+        yield 'equal' => [[60, 60]];
+        yield 'shorter' => [[60, 300, 299]];
+    }
+
+    public function testTheFirstAttemptIsOne(): void
+    {
+        $this->expectException(DeliveryOperationsInvalidArgumentException::class);
+        $this->expectExceptionMessage('The number of a failed attempt must be 1 or greater.');
+
+        DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock())->afterFailure(0);
+    }
+
+    #[DataProvider('invalidClaims')]
+    public function testAnInvalidClaimIsRejectedAtOnce(int $seconds): void
+    {
+        $this->expectException(DeliveryOperationsInvalidArgumentException::class);
+        $this->expectExceptionMessage('claimSeconds must be from 1 to 31536000');
+
+        // The result is not iterated.
+        DeliveryOperationsFactory::createRetries(new ThrowingPdo(), new FixedClock())->claimDue(claimSeconds: $seconds);
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function invalidClaims(): iterable
+    {
+        yield 'zero' => [0];
+        yield 'too long' => [31_536_001];
+    }
+
+    public function testTheResultIsSerializable(): void
+    {
+        $time = new DateTimeImmutable('2025-01-01T10:00:00.000001Z');
+
+        $this->assertSame(
+            '{"status":"RETRYING","scheduledAt":"2025-01-01T10:00:00.000001+00:00"}',
+            json_encode(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::RETRYING, $time)),
+        );
+        $this->assertSame('{"status":"FAILED_PERMANENT","scheduledAt":null}', json_encode(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::FAILED_PERMANENT, null)));
+    }
+}

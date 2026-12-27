@@ -34,6 +34,7 @@ use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsReportI
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsReader;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRecorder;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryAdminQueryInterface;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryQueryInterface;
@@ -96,6 +97,7 @@ final class EventLoggingBindingsTest extends TestCase
             BehaviorTraceArchiver::class,
             DiagnosticsTelemetryArchiver::class,
             DeliveryOperationsArchiver::class,
+            DeliveryOperationsRetries::class,
             AuthoritativeAuditAdminQueryInterface::class,
             AuthoritativeAuditReportInterface::class,
             AuditTrailAdminQueryInterface::class,
@@ -116,7 +118,7 @@ final class EventLoggingBindingsTest extends TestCase
         }
     }
 
-    public function testTheOutboxWorkerHasTheDefaultSettingsOfItsFactory(): void
+    public function testTheOutboxWorkerAndTheRetriesHaveTheDefaultSettingsOfTheirFactories(): void
     {
         $container = $this->container(false);
         $pdo = $container->get(PDO::class);
@@ -125,6 +127,7 @@ final class EventLoggingBindingsTest extends TestCase
         $this->assertInstanceOf(ClockInterface::class, $clock);
 
         $this->assertEquals(AuthoritativeAuditFactory::createOutboxWorker($pdo, $clock), $container->get(AuthoritativeAuditOutboxWorker::class));
+        $this->assertEquals(DeliveryOperationsFactory::createRetries($pdo, $clock), $container->get(DeliveryOperationsRetries::class));
     }
 
     public function testTheArchiversUseTheConnectionAndTheClockOfTheHost(): void

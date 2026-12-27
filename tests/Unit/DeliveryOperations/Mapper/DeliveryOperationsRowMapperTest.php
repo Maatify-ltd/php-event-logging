@@ -29,6 +29,7 @@ final class DeliveryOperationsRowMapperTest extends TestCase
             'target_id' => '43',
             'status' => 'stat-1',
             'attempt_no' => '2',
+            'delivery_id' => 'delivery-1',
             'scheduled_at' => '2023-01-01 10:00:00.000000',
             'completed_at' => '2023-01-02 10:00:00.000000',
             'correlation_id' => 'cor-1',
@@ -53,6 +54,7 @@ final class DeliveryOperationsRowMapperTest extends TestCase
         $this->assertEquals('43', $dto->targetId);
         $this->assertEquals('stat-1', $dto->status);
         $this->assertEquals(2, $dto->attemptNo);
+        $this->assertSame('delivery-1', $dto->deliveryId);
         $this->assertEquals('2023-01-01T10:00:00+00:00', $dto->scheduledAt?->format(\DATE_ATOM));
         $this->assertEquals('2023-01-02T10:00:00+00:00', $dto->completedAt?->format(\DATE_ATOM));
         $this->assertEquals('cor-1', $dto->correlationId);

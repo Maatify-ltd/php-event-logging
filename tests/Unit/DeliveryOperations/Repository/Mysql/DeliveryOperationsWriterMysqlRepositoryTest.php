@@ -30,6 +30,7 @@ class DeliveryOperationsWriterMysqlRepositoryTest extends TestCase
             targetId: '456',
             status: 'sent',
             attemptNo: 1,
+            deliveryId: 'delivery-1',
             scheduledAt: new DateTimeImmutable('2024-01-01 11:00:00', new DateTimeZone('UTC')),
             completedAt: new DateTimeImmutable('2024-01-01 12:00:05', new DateTimeZone('UTC')),
             correlationId: 'corr_1',
@@ -57,6 +58,7 @@ class DeliveryOperationsWriterMysqlRepositoryTest extends TestCase
         $this->assertEquals('456', $params[':target_id']);
         $this->assertEquals('sent', $params[':status']);
         $this->assertEquals(1, $params[':attempt_no']);
+        $this->assertSame('delivery-1', $params[':delivery_id']);
         $this->assertEquals('2024-01-01 11:00:00.000000', $params[':scheduled_at']);
         $this->assertEquals('2024-01-01 12:00:05.000000', $params[':completed_at']);
         $this->assertEquals('corr_1', $params[':correlation_id']);
@@ -84,6 +86,7 @@ class DeliveryOperationsWriterMysqlRepositoryTest extends TestCase
             targetId: '456',
             status: 'failed',
             attemptNo: 1,
+            deliveryId: null,
             scheduledAt: null,
             completedAt: null,
             correlationId: null,

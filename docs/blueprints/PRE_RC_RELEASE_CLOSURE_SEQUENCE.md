@@ -81,7 +81,7 @@ A change that comes after this review follows the pinned standards in its own pu
 | Outbox worker | Implemented, as [EL-DEC-018](../decisions/EL-DEC-018-OUTBOX-WORKER.md) decided |
 | Reports for each domain | Implemented, as [EL-DEC-019](../decisions/EL-DEC-019-REPORTS.md) decided |
 | Archiving and retention | Implemented, as [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided |
-| Delivery retries | Not started |
+| Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
 | Closure: test measurements, host integration documentation, check of the host repositories | Not started |
 
 A commitment that appears later needs a classification by the Owner.

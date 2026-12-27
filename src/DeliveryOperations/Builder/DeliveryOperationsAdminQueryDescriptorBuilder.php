@@ -107,6 +107,10 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
             $conditions[] = 'attempt_no <= :attempt_no_max';
             $params['attempt_no_max'] = $request->attemptNoMax;
         }
+        if ($request->deliveryId !== null) {
+            $conditions[] = 'delivery_id = :delivery_id';
+            $params['delivery_id'] = $request->deliveryId;
+        }
         if ($request->correlationId !== null) {
             $conditions[] = 'correlation_id = :correlation_id';
             $params['correlation_id'] = $request->correlationId;
@@ -184,6 +188,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
                 'actorId' => 'actor_id',
                 'targetType' => 'target_type',
                 'targetId' => 'target_id',
+                'deliveryId' => 'delivery_id',
                 'scheduledAt' => 'scheduled_at',
                 'completedAt' => 'completed_at',
                 'correlationId' => 'correlation_id',

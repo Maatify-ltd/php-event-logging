@@ -19,6 +19,7 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
 {
     public ?string $actorId;
     public ?string $targetId;
+    public ?string $deliveryId;
 
     /**
      * @param \DateTimeImmutable|null $after Earliest event time, inclusive.
@@ -39,19 +40,21 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
         public ?string $channel = null,
         public ?string $operationType = null,
         public ?string $status = null,
+        int|string|null $deliveryId = null,
         public ?string $requestId = null,
         public ?string $correlationId = null,
         public ?\DateTimeImmutable $cursorOccurredAt = null,
         public ?int $cursorId = null,
         public int $limit = 50,
     ) {
-        foreach (['actorId' => $actorId, 'targetId' => $targetId] as $field => $id) {
+        foreach (['actorId' => $actorId, 'targetId' => $targetId, 'deliveryId' => $deliveryId] as $field => $id) {
             if ($id !== null && ! HostId::isValid($id)) {
                 throw DeliveryOperationsInvalidArgumentException::invalidId($field);
             }
         }
         $this->actorId = HostId::toText($actorId);
         $this->targetId = HostId::toText($targetId);
+        $this->deliveryId = HostId::toText($deliveryId);
         if (($this->cursorOccurredAt === null) !== ($this->cursorId === null)) {
             throw DeliveryOperationsInvalidArgumentException::incompleteCursor();
         }
@@ -80,6 +83,7 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
             'channel' => $this->channel,
             'operationType' => $this->operationType,
             'status' => $this->status,
+            'deliveryId' => $this->deliveryId,
             'requestId' => $this->requestId,
             'correlationId' => $this->correlationId,
             'cursorOccurredAt' => $this->cursorOccurredAt?->format(DateTimeFormat::SERIALIZED),

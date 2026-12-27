@@ -10,10 +10,10 @@ use Maatify\Exceptions\Enum\ErrorCodeEnum;
 use Maatify\Exceptions\Exception\System\SystemMaatifyException;
 
 /**
- * A delivery operation could not be written, read, moved or deleted.
+ * A delivery operation could not be written, read, claimed, moved or deleted.
  *
- * The recorder catches it. Queries and the archiver let it reach the caller. The archiver also throws it when it cannot
- * use the connection or the archive table.
+ * The recorder catches it. Queries, retries and the archiver let it reach the caller. Retries and the archiver also
+ * throw it when they cannot use the connection, and the archiver when it cannot use the archive table.
  */
 final class DeliveryOperationsStorageException extends SystemMaatifyException implements EventLoggingExceptionInterface
 {

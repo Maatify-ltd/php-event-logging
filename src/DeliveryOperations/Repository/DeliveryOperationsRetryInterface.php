@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\DeliveryOperations\Repository;
+
+use DateTimeImmutable;
+use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
+use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
+use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
+
+/**
+ * Finds and claims deliveries by their last event.
+ *
+ * @internal
+ */
+interface DeliveryOperationsRetryInterface
+{
+    /**
+     * Returns the IDs of the last events of the deliveries that are due, the longest waiting first.
+     *
+     * @return list<int>
+     * @throws DeliveryOperationsStorageException
+     */
+    public function due(DateTimeImmutable $now, int $limit): array;
+
+    /**
+     * Stores the start of the next attempt, or the permanent failure when no attempt is left.
+     *
+     * @param int $id Last event of the delivery, as `due()` returned it.
+     * @param DateTimeImmutable $until When the delivery is due again if no other event is recorded.
+     * @return DeliveryOperationsViewDTO|null The start of the attempt. Null when no attempt is left, or the delivery has a
+     *     later event or is being claimed by another run.
+     * @throws DeliveryOperationsStorageException
+     */
+    public function claim(int $id, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): ?DeliveryOperationsViewDTO;
+
+    /**
+     * @return array<DeliveryOperationsViewDTO>
+     * @throws DeliveryOperationsStorageException
+     */
+    public function failedPermanently(int $limit, ?DeliveryOperationsCursorDTO $cursor): array;
+}

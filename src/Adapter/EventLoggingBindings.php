@@ -44,6 +44,7 @@ use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsR
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsReader;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRecorder;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryAdminQueryInterface;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryQueryInterface;
@@ -77,8 +78,8 @@ final class EventLoggingBindings
 {
     /**
      * Returns one plain closure per service: the two providers, the six recorders, the six readers, the
-     * authoritative audit outbox worker, and the archivers, cursor query, Admin Query and report interfaces of
-     * the six domains.
+     * authoritative audit outbox worker, the delivery retries, and the archivers, cursor query, Admin Query and
+     * report interfaces of the six domains.
      *
      * The container must provide `PDO` and `ClockInterface`. Recording and reading use the same connection. The readers do
      * not include archived events. A host that wants them replaces the reader with that of the domain's factory.
@@ -158,6 +159,7 @@ final class EventLoggingBindings
             BehaviorTraceArchiver::class => static fn($container): BehaviorTraceArchiver => BehaviorTraceFactory::createArchiver(self::pdo($container), self::clock($container)),
             DiagnosticsTelemetryArchiver::class => static fn($container): DiagnosticsTelemetryArchiver => DiagnosticsTelemetryFactory::createArchiver(self::pdo($container), self::clock($container)),
             DeliveryOperationsArchiver::class => static fn($container): DeliveryOperationsArchiver => DeliveryOperationsFactory::createArchiver(self::pdo($container), self::clock($container)),
+            DeliveryOperationsRetries::class => static fn($container): DeliveryOperationsRetries => DeliveryOperationsFactory::createRetries(self::pdo($container), self::clock($container)),
             AuthoritativeAuditAdminQueryInterface::class => static fn($container): AuthoritativeAuditAdminQueryInterface => new AuthoritativeAuditAdminQueryMysqlRepository(self::pdo($container)),
             AuthoritativeAuditReportInterface::class => static fn($container): AuthoritativeAuditReportInterface => new AuthoritativeAuditReportMysqlRepository(self::pdo($container)),
             AuditTrailAdminQueryInterface::class => static fn($container): AuditTrailAdminQueryInterface => new AuditTrailAdminQueryMysqlRepository(self::pdo($container)),

@@ -258,7 +258,8 @@ final class ReadContractsTest extends TestCase
                 continue;
             }
             ++$fields;
-            $type = [substr($field, 0, -2) . 'Type' => 'type'];
+            // The ID of a delivery has no type.
+            $type = $field === 'deliveryId' ? [] : [substr($field, 0, -2) . 'Type' => 'type'];
 
             foreach ([[1, '1'], [' 7Bc-~ ', '7Bc-~'], [str_repeat('x', 64), str_repeat('x', 64)], [' ', null]] as [$given, $expected]) {
                 $this->assertSame($expected, get_object_vars(self::create($class, $type + [$field => $given]))[$field]);
