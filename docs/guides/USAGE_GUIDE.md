@@ -385,7 +385,7 @@ Do not use cursor reads where every event must be processed exactly once.
 
 ## Archive and delete old events
 
-An archive keeps the table of recent events small. Only AuthoritativeAudit, AuditTrail, SecuritySignals and BehaviorTrace have one so far. This example is for AuditTrail, and `SecuritySignalsFactory` and `BehaviorTraceFactory` have the same methods. `AuthoritativeAuditFactory` has them too, but its archiver [only moves events](#archive-authoritative-audit-events). Create the archive table from its file in the [schema index](../../schema/README.md#canonical-table-names) in the same database, and run the archiver regularly, such as once a day from cron:
+An archive keeps the table of recent events small. Every domain except DeliveryOperations has one so far. This example is for AuditTrail, and `SecuritySignalsFactory`, `BehaviorTraceFactory` and `DiagnosticsTelemetryFactory` have the same methods. `AuthoritativeAuditFactory` has them too, but its archiver [only moves events](#archive-authoritative-audit-events). Create the archive table from its file in the [schema index](../../schema/README.md#canonical-table-names) in the same database, and run the archiver regularly, such as once a day from cron:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;

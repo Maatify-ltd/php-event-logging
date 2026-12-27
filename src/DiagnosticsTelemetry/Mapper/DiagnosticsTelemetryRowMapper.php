@@ -15,6 +15,10 @@ use Maatify\EventLogging\Exception\RowHydrationException;
  */
 final class DiagnosticsTelemetryRowMapper
 {
+    /** Every column that `map()` reads. */
+    public const string COLUMNS = 'id, event_id, event_key, severity, actor_type, actor_id, correlation_id, request_id, route_name, '
+        . 'ip_address, user_agent, duration_ms, metadata, occurred_at';
+
     /**
      * @param array<string, mixed> $row
      *

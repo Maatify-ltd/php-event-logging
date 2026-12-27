@@ -80,7 +80,7 @@ A change that comes after this review follows the pinned standards in its own pu
 |---|---|
 | Outbox worker | Implemented, as [EL-DEC-018](../decisions/EL-DEC-018-OUTBOX-WORKER.md) decided |
 | Reports for each domain | Implemented, as [EL-DEC-019](../decisions/EL-DEC-019-REPORTS.md) decided |
-| Archiving and retention | AuthoritativeAudit, AuditTrail, SecuritySignals and BehaviorTrace are implemented, as [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. The other domains are not started |
+| Archiving and retention | AuthoritativeAudit, AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry are implemented, as [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. DeliveryOperations is not started |
 | Delivery retries | Not started |
 | Closure: test measurements, host integration documentation, check of the host repositories | Not started |
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql;
 
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\DiagnosticsTelemetry\Builder\DiagnosticsTelemetryAdminQueryDescriptorBuilder;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\DTO\DiagnosticsTelemetryAdminPageResultDTO;
@@ -24,18 +25,20 @@ use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 use PDO;
 use PDOException;
 
-/** Reads admin pages from the MySQL table `maa_event_logging_diagnostics_telemetry`. */
+/** Reads admin pages from the MySQL table `maa_event_logging_diagnostics_telemetry`, and from its archive table if the host wants it. */
 final class DiagnosticsTelemetryAdminQueryMysqlRepository implements DiagnosticsTelemetryAdminQueryInterface
 {
     private DiagnosticsTelemetryRowMapper $mapper;
     private DiagnosticsTelemetryAdminQueryDescriptorBuilder $descriptorBuilder;
     private PdoPaginator $paginator;
 
+    /** @param bool $includeArchive Whether to read the archive table as well, which must then exist. */
     public function __construct(
         private readonly PDO $pdo,
+        bool $includeArchive = false,
     ) {
         $this->mapper = new DiagnosticsTelemetryRowMapper();
-        $this->descriptorBuilder = new DiagnosticsTelemetryAdminQueryDescriptorBuilder();
+        $this->descriptorBuilder = new DiagnosticsTelemetryAdminQueryDescriptorBuilder($includeArchive);
         $this->paginator = new PdoPaginator();
     }
 
@@ -93,9 +96,9 @@ final class DiagnosticsTelemetryAdminQueryMysqlRepository implements Diagnostics
             defaultSortDirection: SortDirectionEnum::Desc,
             tieBreakerSortBy: 'id',
             tieBreakerDirection: SortDirectionEnum::Desc,
-            defaultPerPage: 20,
+            defaultPerPage: EventTables::DEFAULT_PER_PAGE,
             minPerPage: 1,
-            maxPerPage: 200,
+            maxPerPage: EventTables::MAX_PER_PAGE,
         );
     }
 

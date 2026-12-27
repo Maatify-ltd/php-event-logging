@@ -10,6 +10,7 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryQue
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryCursorDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryQueryDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStorageException;
+use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\FakeStatement;
@@ -40,7 +41,7 @@ final class DiagnosticsTelemetryQueryMysqlRepositoryRegressionTest extends TestC
         $this->assertSame(100, $read->getParameters()[1]->getDefaultValue());
 
         $constructor = new ReflectionMethod(DiagnosticsTelemetryQueryMysqlRepository::class, '__construct');
-        $this->assertSame(['pdo'], array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $constructor->getParameters()));
+        $this->assertSame(['pdo', 'includeArchive'], array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $constructor->getParameters()));
         $this->assertSame('PDO', (string) $constructor->getParameters()[0]->getType());
     }
 
@@ -76,7 +77,7 @@ final class DiagnosticsTelemetryQueryMysqlRepositoryRegressionTest extends TestC
         $repository->find(new DiagnosticsTelemetryQueryDTO(cursorOccurredAt: $cursorAt, cursorId: 10, limit: 25));
 
         $this->assertNotNull($pdo->lastStatement);
-        $this->assertStringContainsString('SELECT *', $pdo->lastStatement->queryString);
+        $this->assertStringStartsWith('SELECT ' . DiagnosticsTelemetryRowMapper::COLUMNS . ' FROM maa_event_logging_diagnostics_telemetry WHERE ', $pdo->lastStatement->queryString);
         $this->assertStringContainsString('(occurred_at < :cursor_at_before OR (occurred_at = :cursor_at_equal AND id < :cursor_id))', $pdo->lastStatement->queryString);
         $this->assertStringNotContainsString(':cursor_at OR', $pdo->lastStatement->queryString);
         $this->assertStringContainsString('ORDER BY occurred_at DESC, id DESC', $pdo->lastStatement->queryString);
