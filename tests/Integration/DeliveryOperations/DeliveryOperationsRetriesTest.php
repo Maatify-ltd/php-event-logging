@@ -449,8 +449,11 @@ final class DeliveryOperationsRetriesTest extends TestCase
     {
         $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' STATS_AUTO_RECALC = 0');
         $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
-        $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
-            . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', 1, i, '{}', 'FAILED_PERMANENT', '2024-12-01' FROM n");
+        // A permanent failure of each delivery, and then the late result of an older attempt.
+        foreach (["2, 'FAILED_PERMANENT'", "1, 'RETRYING'"] as $event) {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, delivery_id, metadata, occurred_at, attempt_no, status)'
+                . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', i, '{}', '2024-12-01', $event FROM n");
+        }
 
         $pdo = MysqlTestDatabase::connect();
         $this->assertCount(100, DeliveryOperationsFactory::createRetries($pdo, $this->clock)->failedPermanently());
