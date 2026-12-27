@@ -4,6 +4,7 @@
 - **Status:** ACTIVE
 - **Date:** 2026-12-27
 - **Decision Authority:** Project Owner, who left the choice of the design to the implementation: easy to use, robust, and true to the idea of the package
+- **Supersedes:** for DeliveryOperations, the statement in the second item of [EL-DEC-020](EL-DEC-020-ARCHIVING-AND-RETENTION.md) that a run takes every event older than the given number of days
 - **Scope / Concern:** How a host retries a failed delivery with the help of DeliveryOperations
 - **Canonical Contract / Current Owner:** [Package Reference §10](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries)
 
@@ -20,7 +21,7 @@
 5. A claim ends after a time that the host can set, 10 minutes by default. When no result was recorded until then, the delivery is due again, as the next attempt. After the last attempt, the package records `FAILED_PERMANENT` instead.
 6. `failedPermanently()` returns the deliveries whose state is `FAILED_PERMANENT`.
 7. The last event of a delivery is its state. Only a `RETRYING` or `SENDING` event with a lower attempt number than an earlier event does not count, because it is the late result of an old attempt. No event is changed, and there is no queue table.
-8. The archiver moves or deletes the result of a delivery only after its `RETRYING` and `SENDING` events.
+8. The archiver never changes the state of a finished delivery. Where the retries need an event of a delivery to see that state, this event leaves the original table after the others, even when it is old enough. The Package Reference has the exact rule.
 
 ## Rationale
 

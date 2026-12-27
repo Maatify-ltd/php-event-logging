@@ -14,7 +14,7 @@ This document owns the design rules for storage. The [schema index](../../schema
 - Every table belongs to one domain. A domain may have several tables, and AuthoritativeAudit has three. Every domain has an optional archive table with the suffix `_archive`, which must be in the same database as the original, so that an event moves in one transaction. There is no shared or generic event table.
 - Fields that a search uses are typed columns. JSON holds only the additional details of an event.
 - A domain stores only the context that its schema defines. AuthoritativeAudit, for example, has no request ID.
-- Identifiers of actors, targets, entities and subjects have no foreign keys, because the host owns those records. They are text that is compared exactly, as [EL-DEC-012](../decisions/EL-DEC-012-HOST-IDENTIFIERS-AS-TEXT.md) decided.
+- Identifiers of actors, targets, entities, subjects and deliveries have no foreign keys, because the host owns those records. They are text that is compared exactly, as [EL-DEC-012](../decisions/EL-DEC-012-HOST-IDENTIFIERS-AS-TEXT.md) decided.
 - Times are stored in UTC with microseconds. Converting them for display belongs to the host.
 - Indexes follow the way events are investigated: by actor and time, and by event name and time. DeliveryOperations has two more for its [retries](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries): one for the last event of a delivery, and one for the events that are due.
 

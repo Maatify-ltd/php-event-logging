@@ -57,7 +57,7 @@ Storage code always throws, in every domain. When an event is recorded, only the
 - **AuthoritativeAudit** lets it reach the caller, because an audited change must not happen without its record.
 - **The other five recorders** catch every `Throwable` and return normally, because a logging problem must not interrupt the host.
 
-The [outbox worker](AUTHORITATIVE_AUDIT_PIPELINE.md) runs after recording. It counts a failure that belongs to one event and continues, and lets every other failure reach the caller. An archiver lets every failure reach the caller, also in a fail-open domain, because the host runs it as a job of its own.
+The [outbox worker](AUTHORITATIVE_AUDIT_PIPELINE.md) runs after recording. It counts a failure that belongs to one event and continues, and lets every other failure reach the caller. An archiver and the delivery retries let every failure reach the caller, also in a fail-open domain, because the host runs them as jobs of their own. A delivery that could not be claimed must not be sent.
 
 Two rules protect the fail-open recorders:
 

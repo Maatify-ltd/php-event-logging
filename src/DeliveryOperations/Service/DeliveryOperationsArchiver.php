@@ -21,7 +21,8 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
  * stay done and the next run continues. Create an archiver with {@see DeliveryOperationsFactory::createArchiver()}.
  *
  * The age is that of one event. The steps of a delivery are separate events, so a run can move or delete some of them
- * and leave the later ones.
+ * and leave the later ones. An old event with a `deliveryId` stays when the retries still need it: a result waits for the
+ * `RETRYING` and `SENDING` events of its delivery. A finished delivery is therefore never sent again because of a run.
  *
  * A day has 24 hours here. `$olderThanDays` must be from 1 to 36500. A limit below 1 is raised to 1.
  */

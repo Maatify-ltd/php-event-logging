@@ -228,6 +228,7 @@ final class DeliveryOperationsRetriesTest extends TestCase
         yield 'after a success of the same attempt' => [['SENT 1', 'RETRYING 1'], [2], []];
         yield 'success of an earlier attempt' => [['SENDING 1', 'SENDING 2', 'SENT 1'], [], []];
         yield 'success without an attempt number' => [['SENDING 1', 'SENT 0'], [], []];
+        yield 'of an attempt between the last one and its result' => [['SENDING 2', 'FAILED_PERMANENT 0', 'RETRYING 1'], [], [0]];
         yield 'permanent failure without an attempt number' => [['SENDING 3', 'FAILED_PERMANENT 0'], [], [0]];
         yield 'delivered after a permanent failure' => [['FAILED_PERMANENT 5', 'DELIVERED 0'], [], []];
     }
@@ -254,6 +255,91 @@ final class DeliveryOperationsRetriesTest extends TestCase
 
         $this->assertSame([1, 2, 3, 4, 5], $attempts);
         $this->assertSame([5], self::attempts($retries->failedPermanently()));
+    }
+
+    /** Every order of up to three events, with the state that the Package Reference describes, before and during archiving. */
+    public function testEveryOrderOfEventsHasTheDocumentedStateAndKeepsItWhileItIsArchived(): void
+    {
+        $archive = file_get_contents(__DIR__ . '/../../../schema/schema.' . self::TABLE . '_archive.sql');
+        $this->assertIsString($archive);
+        $this->pdo->exec($archive);
+
+        $steps = [];
+        foreach (['RETRYING', 'SENDING', 'SENT', 'FAILED_PERMANENT'] as $status) {
+            foreach ([0, 1, 2] as $attempt) {
+                $steps[] = [$status, $attempt];
+            }
+        }
+        $deliveries = $sequences = array_map(static fn(array $step): array => [$step], $steps);
+        for ($length = 2; $length <= 3; ++$length) {
+            $longer = [];
+            foreach ($sequences as $sequence) {
+                foreach ($steps as $step) {
+                    $longer[] = [...$sequence, $step];
+                }
+            }
+            $sequences = $longer;
+            array_push($deliveries, ...$sequences);
+        }
+        $this->assertCount(12 + 144 + 1728, $deliveries);
+
+        $values = [];
+        $due = [];
+        $failed = [];
+        $id = 0;
+        foreach ($deliveries as $number => $delivery) {
+            $state = ['', 0];
+            $highest = -1;
+            foreach ($delivery as [$status, $attempt]) {
+                ++$id;
+                // The times have no relation to the order, as with servers whose clocks differ.
+                $second = $id * 7919 % 86_400;
+                $values[] = "($id, UUID(), 'c', 'o', '$status', $attempt, 'd$number', '2024-12-01', '{}', '2024-12-02' + INTERVAL $second SECOND)";
+                if ($attempt >= $highest || $status === 'SENT' || $status === 'FAILED_PERMANENT') {
+                    $state = [$status, $id];
+                }
+                $highest = max($highest, $attempt);
+            }
+            if (in_array($state[0], ['RETRYING', 'SENDING'], true)) {
+                $due[] = $state[1];
+            } elseif ($state[0] === 'FAILED_PERMANENT') {
+                $failed["d$number"] = $state[1];
+            }
+        }
+        $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (id, event_id, channel, operation_type, status, attempt_no, delivery_id, scheduled_at, metadata, occurred_at) VALUES ' . implode(', ', $values));
+        $repository = new DeliveryOperationsRetryMysqlRepository($this->pdo);
+
+        $found = $repository->due($this->clock->now(), 10_000);
+        sort($found);
+        $this->assertSame($due, $found);
+        $found = array_column($repository->failedPermanently(10_000, null), 'id');
+        sort($found);
+        $this->assertSame(array_values($failed), $found);
+
+        // A delivery that waits is not covered: archiving can end its retries.
+        $statement = $this->pdo->query('SELECT DISTINCT delivery_id FROM ' . self::TABLE . ' WHERE id IN (' . implode(', ', $due) . ')');
+        $this->assertNotFalse($statement);
+        $open = array_flip(array_map(self::text(...), $statement->fetchAll(PDO::FETCH_COLUMN)));
+        $archiver = DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock);
+        $wrong = [];
+        for ($runs = 0; ($result = $archiver->archive(1, 150))->events > 0 && $runs < 100; ++$runs) {
+            $ids = implode(', ', [0, ...$repository->due($this->clock->now(), 10_000)]);
+            $statement = $this->pdo->query('SELECT DISTINCT delivery_id FROM ' . self::TABLE . " WHERE id IN ($ids)");
+            $this->assertNotFalse($statement);
+            foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $delivery) {
+                if (! isset($open[self::text($delivery)])) {
+                    $wrong[] = 'due ' . self::text($delivery);
+                }
+            }
+            foreach ($repository->failedPermanently(10_000, null) as $event) {
+                if (! isset($open[(string) $event->deliveryId]) && ! isset($failed[(string) $event->deliveryId])) {
+                    $wrong[] = "failed $event->deliveryId";
+                }
+            }
+        }
+        $this->assertSame([], $wrong);
+        $this->assertGreaterThan(30, $runs);
+        $this->assertSame([false, 0], [$result->hasMore, $this->stored()]);
     }
 
     /** @param list<array{string, int, string}> $events */
@@ -297,6 +383,62 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame([0, true], [$result->events, $result->hasMore]);
         $this->assertSame([], self::attempts($this->retries()->claimDue()));
         $this->assertSame(2, DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1)->events);
+    }
+
+    #[DataProvider('independentEvents')]
+    public function testAnEventWaitsOnlyForThoseThatMatter(string $old, string $young): void
+    {
+        $insert = $this->pdo->prepare('INSERT INTO ' . self::TABLE . ' (id, event_id, channel, operation_type, status, attempt_no, delivery_id, metadata, occurred_at)'
+            . " VALUES (?, UUID(), 'c', 'o', ?, ?, 'mail-1', '{}', ?)");
+        $insert->execute([...explode(' ', $old), '2024-12-01']);
+        $insert->execute([...explode(' ', $young), '2025-01-01']);
+
+        $this->assertSame(1, DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1)->events);
+    }
+
+    /** @return iterable<string, array{string, string}> ID, status and attempt number of each event. */
+    public static function independentEvents(): iterable
+    {
+        yield 'the first steps leave before the later ones' => ['1 RETRYING 1', '2 SENDING 2'];
+        yield 'a claim leaves before its failure' => ['1 SENDING 1', '2 RETRYING 1'];
+        yield 'an attempt does not wait for an earlier one' => ['2 SENDING 2', '1 RETRYING 1'];
+        yield 'a result does not wait for another result' => ['1 SENT 1', '2 DELIVERED 1'];
+    }
+
+    public function testARunDoesNotLockTheEventsThatHaveToWait(): void
+    {
+        $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
+        // An old success of each delivery, which waits for the newer attempt that is not old enough.
+        foreach (["'SENT', '2024-12-01'", "'SENDING', '2025-01-01'"] as $event) {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+                . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) SELECT UUID(), 'c', 'o', 1, i, '{}', $event FROM n");
+        }
+        $this->failed('old', wait: 0);
+        $this->pdo->exec('UPDATE ' . self::TABLE . " SET occurred_at = '2024-12-02' WHERE delivery_id = 'old'");
+        $free = null;
+        $pdo = new class (function () use (&$free): void {
+            $statement = MysqlTestDatabase::connect()->query('SELECT id FROM ' . self::TABLE . " WHERE status = 'SENT' FOR UPDATE SKIP LOCKED");
+            $free = $statement === false ? null : count($statement->fetchAll());
+        }) extends PDO {
+            /** @param \Closure(): void $beforeTheDeletion */
+            public function __construct(private readonly \Closure $beforeTheDeletion)
+            {
+                parent::__construct((string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'));
+            }
+
+            /** @param array<int, mixed> $options */
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                if (str_starts_with($query, 'DELETE')) {
+                    ($this->beforeTheDeletion)();
+                }
+
+                return parent::prepare($query, $options);
+            }
+        };
+
+        $this->assertSame(1, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1)->events);
+        $this->assertSame(1000, $free);
     }
 
     public function testAnArchivedResultIsDeletedWhateverTheOriginalTableHas(): void

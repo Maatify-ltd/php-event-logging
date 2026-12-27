@@ -20,7 +20,7 @@
 --   - event_id is unique. No other column or combination is unique.
 --
 -- Foreign keys:
---   - None. Actor, target, entity and subject identifiers are supplied by the host.
+--   - None. Actor, target and delivery identifiers are supplied by the host.
 --
 -- Soft delete:
 --   - None. There is no deleted_at column.

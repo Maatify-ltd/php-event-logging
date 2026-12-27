@@ -31,14 +31,20 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     private const string TABLE = 'maa_event_logging_delivery_operations';
     private const string OPEN = "('RETRYING', 'SENDING')";
     /**
-     * Whether an event is the state of its delivery. An event without a delivery ID always is.
-     *
-     * This is the last event, but the result of an earlier attempt can arrive late. A late failure must neither start an
-     * attempt again nor hide the newer state.
+     * Condition for an open event that is the state of its delivery. The state is the last event, without the late results of
+     * old attempts: open events with a lower attempt number than an earlier event. So no event has a higher number, and no
+     * later one is a result or has the same number.
      */
-    private const string IS_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = ' . self::TABLE . '.delivery_id AND ('
-        . 'other.id > ' . self::TABLE . '.id AND (other.status NOT IN ' . self::OPEN . ' OR other.attempt_no >= ' . self::TABLE . '.attempt_no)'
-        . ' OR other.id < ' . self::TABLE . '.id AND other.attempt_no > ' . self::TABLE . '.attempt_no AND ' . self::TABLE . '.status IN ' . self::OPEN . '))';
+    private const string IS_OPEN_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = ' . self::TABLE . '.delivery_id'
+        . ' AND (other.attempt_no > ' . self::TABLE . '.attempt_no OR other.id > ' . self::TABLE . '.id AND (other.status NOT IN ' . self::OPEN
+        . ' OR other.attempt_no = ' . self::TABLE . '.attempt_no)))';
+    /**
+     * Condition for a result that is the state of its delivery: every later event is the late result of an old attempt. An
+     * event with a higher number that comes even later is no late result itself, so its place does not matter.
+     */
+    private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
+        . ' AND later.id > ' . self::TABLE . '.id AND (later.status NOT IN ' . self::OPEN . ' OR NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' higher'
+        . ' WHERE higher.delivery_id = later.delivery_id AND higher.attempt_no > later.attempt_no)))';
 
     private DeliveryOperationsRowMapper $mapper;
     private EventTables $tables;
@@ -54,7 +60,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         return $this->guard(function () use ($now, $limit): array {
             $this->requireOwnTransactions();
             $rows = $this->rows(
-                'SELECT id FROM ' . self::TABLE . ' WHERE status IN ' . self::OPEN . ' AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_STATE
+                'SELECT id FROM ' . self::TABLE . ' WHERE status IN ' . self::OPEN . ' AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_OPEN_STATE
                 . ' ORDER BY scheduled_at, id LIMIT ' . max(1, $limit),
                 [':now' => DateTimeFormat::toUtcStorage($now)],
             );
@@ -79,7 +85,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
 
     public function failedPermanently(int $limit, ?DeliveryOperationsCursorDTO $cursor): array
     {
-        $where = ' WHERE status = :status AND ' . self::IS_STATE;
+        $where = ' WHERE status = :status AND ' . self::IS_FINAL_STATE;
         $params = [':status' => DeliveryStatusEnum::FAILED_PERMANENT->value];
         if ($cursor !== null) {
             $where .= ' AND (occurred_at < :before OR (occurred_at = :at AND id < :id))';
@@ -100,7 +106,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         // Two runs can have found the same event. Only the one that locks it goes on, and a later one finds the new event,
         // because its snapshot starts with the second query.
         $locked = $this->rows('SELECT attempt_no FROM ' . self::TABLE . ' WHERE id = :id FOR UPDATE SKIP LOCKED', [':id' => $id]);
-        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_STATE, [':id' => $id]) === []) {
+        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_OPEN_STATE, [':id' => $id]) === []) {
             return false;
         }
         $attempts = (new RowReader($locked[0]))->requiredInt('attempt_no');
