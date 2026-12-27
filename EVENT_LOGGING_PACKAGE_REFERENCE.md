@@ -581,7 +581,7 @@ Reading a row follows these rules:
 
 `DeliveryOperationsRetries` tells the host when to try a failed delivery again, as [EL-DEC-021](docs/decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided. The host sends, and keeps the content of the message.
 
-All events of one delivery have the same `deliveryId`, which the host chooses. The last stored event of a delivery is its state: a delivery waits while this event is `RETRYING`, and an attempt runs while it is `SENDING`. There is one exception: a `RETRYING` or `SENDING` event with a lower attempt number than an earlier event of the delivery does not count, so a failure that is recorded late cannot start a finished delivery again. An event without a `deliveryId` is never retried.
+All events of one delivery have the same `deliveryId`, which the host chooses. The last stored event of a delivery is its state: a delivery waits while this event is `RETRYING`, and an attempt runs while it is `SENDING`. There is one exception: a `RETRYING` or `SENDING` event with a lower attempt number than an earlier event of the delivery does not count, so a late failure of an older attempt cannot start a finished delivery again. A `RETRYING` event with the same or a higher number starts it again while attempts are left, so do not record a failure after a success of the same attempt. An event without a `deliveryId` is never retried.
 
 | Method | Result |
 |---|---|

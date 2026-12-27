@@ -27,12 +27,12 @@
 
 - Recording in this domain fails open. If the next attempt depended only on the events of the host, a database that accepts no events would let the host send the same message again and again. A claim that must be stored first keeps the number of attempts limited.
 - The claim also keeps two runs from sending the same delivery while it lasts.
-- A late failure that counted would start a delivery again that was already sent, and would add attempts beyond the limit. An archive that kept `SENDING` without its result would do the same.
+- A late failure of an old attempt that counted would start a delivery again that was already sent, and would add attempts beyond the limit. An archive that kept `SENDING` without its result would do the same.
 - A queue table would be a second source for the state of a delivery, and hosts that need a queue have one.
 
 ## Consequences
 
-- A delivery that failed permanently begins again only with a new `delivery_id`.
+- The package never begins a finished delivery again by itself. A `RETRYING` event that the host records after the result, with the same or a higher attempt number, does while attempts are left. To send a delivery again after a permanent failure, the host uses a new `delivery_id`, which starts with all attempts.
 - Sending stays with the host, and so does the content of the message.
 - A message can still be sent twice, when it was sent but the result was not recorded before the claim ended. A claim must therefore be longer than the longest attempt. Only an idempotency key at the provider prevents that.
 - `claimDue()` runs its own transactions, like the outbox worker and the archivers.
