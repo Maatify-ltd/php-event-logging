@@ -172,6 +172,25 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame([['E3', 'third', 3]], array_map(static fn(DeliveryOperationsViewDTO $event): array => [$event->errorCode, $event->errorMessage, $event->attemptNo], $failed));
     }
 
+    #[DataProvider('errorsOfAnAttemptWithoutAResult')]
+    public function testAnAttemptWithoutAResultKeepsTheErrorThatTheHostRecordedWithIt(?string $code, ?string $message, string $expected): void
+    {
+        DeliveryOperationsFactory::create($this->pdo, $this->clock)
+            ->record('EMAIL', 'NOTIFICATION', 'SENDING', 5, deliveryId: 'mail-1', scheduledAt: $this->clock->now(), errorCode: $code, errorMessage: $message);
+
+        $this->assertSame([], [...$this->retries()->claimDue()]);
+        $failed = $this->retries()->failedPermanently();
+        $this->assertSame([[$code, $expected, 5]], array_map(static fn(DeliveryOperationsViewDTO $event): array => [$event->errorCode, $event->errorMessage, $event->attemptNo], $failed));
+    }
+
+    /** @return iterable<string, array{string|null, string|null, string}> */
+    public static function errorsOfAnAttemptWithoutAResult(): iterable
+    {
+        yield 'no error' => [null, null, 'No result of the last attempt was recorded.'];
+        yield 'only a code' => ['E1', null, 'No result of the last attempt was recorded.'];
+        yield 'a message' => ['E1', 'Text of the host', 'Text of the host'];
+    }
+
     public function testARecordedFailureWithoutAMessageGetsNoOtherOne(): void
     {
         $this->failed('mail-1', attempt: 3, errorCode: 'SMTP_TIMEOUT');
