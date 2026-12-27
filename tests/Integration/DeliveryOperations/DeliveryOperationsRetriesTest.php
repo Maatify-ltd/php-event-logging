@@ -6,7 +6,6 @@ namespace Maatify\EventLogging\Tests\Integration\DeliveryOperations;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use Fiber;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
@@ -432,13 +431,22 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' STATS_AUTO_RECALC = 0');
         $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
         $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
-            . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', 1, i, '{}', 'SENT', '2024-12-01' FROM n");
+            . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', 1, i, '{}', 'FAILED_PERMANENT', '2024-12-01' FROM n");
+
         $pdo = MysqlTestDatabase::connect();
+        $this->assertCount(100, DeliveryOperationsFactory::createRetries($pdo, $this->clock)->failedPermanently());
+        $this->assertLessThan(5000, self::rowsRead($pdo));
 
         $this->assertSame(200, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1, 200)->events);
+        $this->assertLessThan(5000, self::rowsRead($pdo));
+    }
+
+    /** Rows that the connection has read by going through a whole table. */
+    private static function rowsRead(PDO $pdo): int
+    {
         $statement = $pdo->query("SHOW SESSION STATUS LIKE 'Handler_read_rnd_next'");
-        $this->assertNotFalse($statement);
-        $this->assertLessThan(5000, (int) self::text($statement->fetchColumn(1)));
+
+        return $statement === false ? PHP_INT_MAX : (int) self::text($statement->fetchColumn(1));
     }
 
     public function testAnArchivedResultIsDeletedWhateverTheOriginalTableHas(): void
@@ -604,49 +612,80 @@ final class DeliveryOperationsRetriesTest extends TestCase
         yield 'failure that is due' => ['RETRYING', 0, [2]];
     }
 
-    /** Each run stops before every statement, so that the statements of both alternate from different starting points. */
-    public function testOneOfTwoRunsAtTheSameTimeGetsTheDelivery(): void
+    /** Otherwise, each of two runs could hold an event that the other needs, and both would skip a delivery that is due. */
+    public function testARunLocksTheEventsInOrderAndStopsAtTheFirstThatAnotherRunHolds(): void
     {
-        $winners = [];
-        for ($ahead = 0; $ahead <= 20; ++$ahead) {
-            $delivery = "mail-$ahead";
-            foreach ([0, 1, 1, 2] as $attempt) {
-                $this->failed($delivery, wait: 0, attempt: $attempt);
-            }
-            $claims = [];
-            $runs = [];
-            foreach (['first', 'second'] as $name) {
-                $runs[$name] = new Fiber(function () use ($name, &$claims): void {
-                    $pdo = new InterruptedPdo('', static function (): void {
-                        Fiber::suspend();
-                    }, always: true);
-                    foreach (DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue() as $claim) {
-                        $claims[] = "$name $claim->attemptNo";
-                    }
-                });
-                $runs[$name]->start();
-            }
-            // Both know that the delivery is due before one of them starts to claim it.
-            for ($step = 0; $step < 2; ++$step) {
-                $runs['first']->resume();
-                $runs['second']->resume();
-            }
-            for ($step = 0; $step < $ahead && ! $runs['first']->isTerminated(); ++$step) {
-                $runs['first']->resume();
-            }
-            while (! $runs['first']->isTerminated() || ! $runs['second']->isTerminated()) {
-                foreach ($runs as $run) {
-                    if (! $run->isTerminated()) {
-                        $run->resume();
-                    }
-                }
-            }
-
-            $this->assertCount(1, $claims, "The first run was $ahead statements ahead.");
-            $this->assertSame(['RETRYING 0', 'RETRYING 1', 'RETRYING 1', 'RETRYING 2', 'SENDING 3'], $this->steps($delivery));
-            $winners = [...$winners, ...$claims];
+        for ($attempt = 0; $attempt < 5; ++$attempt) {
+            $this->failed('mail-1', wait: 0, attempt: $attempt);
         }
-        $this->assertContains('first 3', $winners);
+
+        for ($held = 1; $held <= 5; ++$held) {
+            $other = MysqlTestDatabase::connect();
+            $other->beginTransaction();
+            $lock = $other->prepare('SELECT id FROM ' . self::TABLE . ' WHERE id = ? FOR UPDATE');
+            $lock->execute([$held]);
+            $this->assertCount(1, $lock->fetchAll());
+
+            $free = [];
+            $pdo = new InterruptedPdo('COMMIT', static function () use (&$free): void {
+                $statement = MysqlTestDatabase::connect()->query('SELECT id FROM ' . self::TABLE . ' ORDER BY id FOR UPDATE SKIP LOCKED');
+                $free = $statement === false ? null : $statement->fetchAll(PDO::FETCH_COLUMN);
+            });
+            $this->assertSame([], [...DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue()]);
+            $other->rollBack();
+
+            $this->assertEquals($held === 5 ? [] : range($held + 1, 5), $free, "Another run held event $held.");
+        }
+        $this->assertSame([5], self::attempts($this->retries([1, 2, 3, 4, 5])->claimDue()));
+    }
+
+    public function testOneOfTwoRunsAtTheSameTimeGetsEachDelivery(): void
+    {
+        for ($event = 0; $event < 8; ++$event) {
+            for ($delivery = 0; $delivery < 50; ++$delivery) {
+                $this->failed("mail-$delivery", wait: 0, attempt: intdiv($event, 3));
+            }
+        }
+
+        // Both processes know all deliveries before they claim the first one, and start at the same moment.
+        $code = <<<'PHP'
+            require $argv[1];
+            $pdo = Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase::connect();
+            $clock = new Maatify\EventLogging\Tests\Support\FixedClock(new DateTimeImmutable($argv[2]));
+            $repository = new Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsRetryMysqlRepository($pdo);
+            $due = $repository->due($clock->now(), 100);
+            echo count($due), "\n";
+            $start = (float) fgets(STDIN);
+            foreach ($due as $number => $id) {
+                while (microtime(true) < $start + $number * 0.01) {
+                }
+                $repository->claim($id, $clock->now(), $clock->now()->modify('+600 seconds'), 5);
+            }
+            PHP;
+        $runs = [];
+        foreach ([0, 1] as $run) {
+            $pipes = [];
+            $process = proc_open([PHP_BINARY, '-r', $code, '--', __DIR__ . '/../../../vendor/autoload.php', $this->clock->now()->format('c')], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+            $this->assertIsResource($process);
+            $runs[$run] = [$process, ...$pipes];
+        }
+        foreach ($runs as [, , $output]) {
+            $this->assertSame("50\n", fgets($output), 'A process did not start.');
+        }
+        $start = (string) (microtime(true) + 0.05);
+        foreach ($runs as [, $input]) {
+            fwrite($input, "$start\n");
+        }
+        foreach ($runs as [$process, , $output, $errors]) {
+            $this->assertSame(['', ''], [stream_get_contents($output), stream_get_contents($errors)]);
+            $this->assertSame(0, proc_close($process));
+        }
+
+        $claims = [];
+        for ($delivery = 0; $delivery < 50; ++$delivery) {
+            $claims[] = array_slice($this->steps("mail-$delivery"), 8);
+        }
+        $this->assertSame(array_fill(0, 50, ['SENDING 3']), $claims);
     }
 
     public function testADeliveryWhoseClaimCannotBeStoredIsNotReturned(): void
@@ -849,11 +888,11 @@ final class MovingClock implements ClockInterface
     }
 }
 
-/** Runs something just before the first statement that begins with the given word, or before all of them. */
+/** Runs something once, just before the first statement that begins with the given word, or before a `COMMIT`. */
 final class InterruptedPdo extends PDO
 {
     /** @param \Closure(): void $interruption */
-    public function __construct(private readonly string $word, private ?\Closure $interruption, private readonly bool $always = false)
+    public function __construct(private readonly string $word, private ?\Closure $interruption)
     {
         parent::__construct((string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'));
     }
@@ -861,12 +900,24 @@ final class InterruptedPdo extends PDO
     /** @param array<int, mixed> $options */
     public function prepare(string $query, array $options = []): \PDOStatement|false
     {
-        if ($this->interruption !== null && str_starts_with($query, $this->word)) {
-            $interruption = $this->interruption;
-            $this->interruption = $this->always ? $interruption : null;
-            $interruption();
-        }
+        $this->interrupt($query);
 
         return parent::prepare($query, $options);
+    }
+
+    public function commit(): bool
+    {
+        $this->interrupt('COMMIT');
+
+        return parent::commit();
+    }
+
+    private function interrupt(string $statement): void
+    {
+        if ($this->interruption !== null && str_starts_with($statement, $this->word)) {
+            $interruption = $this->interruption;
+            $this->interruption = null;
+            $interruption();
+        }
     }
 }

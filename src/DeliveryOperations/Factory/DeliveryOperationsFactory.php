@@ -61,8 +61,8 @@ final class DeliveryOperationsFactory
      * @param PDO $pdo Connection in autocommit mode to the database that records the events.
      * @param array<int> $waits Seconds before the second attempt, the third and so on. Each wait is longer than the one
      *     before. A delivery has one attempt more than there are waits: five by default.
-     * @throws DeliveryOperationsInvalidArgumentException When a wait is not from 1 to 31,536,000 seconds (365 days), or not
-     *     longer than the one before.
+     * @throws DeliveryOperationsInvalidArgumentException When a wait is not an integer from 1 to 31,536,000 (365 days in
+     *     seconds), or not longer than the one before.
      */
     public static function createRetries(PDO $pdo, ClockInterface $clock, array $waits = DeliveryOperationsRetries::DEFAULT_WAITS): DeliveryOperationsRetries
     {

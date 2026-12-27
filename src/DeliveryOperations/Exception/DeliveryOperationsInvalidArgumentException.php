@@ -36,7 +36,7 @@ final class DeliveryOperationsInvalidArgumentException extends InvalidArgumentMa
     /** A wait before an attempt is out of range, or not longer than the wait before it. */
     public static function invalidWaits(int $max): self
     {
-        return new self('Each wait must be a number of seconds from 1 to ' . $max . ' and longer than the one before.');
+        return new self('Each wait must be an integer from 1 to ' . $max . ' seconds and longer than the one before.');
     }
     /** A claim cannot last this long. */
     public static function invalidClaim(int $max): self

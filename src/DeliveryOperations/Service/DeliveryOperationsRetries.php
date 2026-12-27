@@ -32,26 +32,31 @@ final readonly class DeliveryOperationsRetries
     /** Seconds before the second attempt, the third and so on. */
     public const array DEFAULT_WAITS = [60, 300, 900, 3600];
     private const int MAX_SECONDS = 31_536_000;
+    /** @var list<int> */
+    private array $waits;
 
     /**
      * @internal Use the factory, because the storage is not part of the public contract.
      *
-     * @param array<int> $waits
-     * @throws DeliveryOperationsInvalidArgumentException When a wait is not from 1 to 31,536,000 seconds (365 days), or not
-     *     longer than the one before.
+     * @param array<mixed> $waits
+     * @throws DeliveryOperationsInvalidArgumentException When a wait is not an integer from 1 to 31,536,000 (365 days in
+     *     seconds), or not longer than the one before.
      */
     public function __construct(
         private DeliveryOperationsRetryInterface $deliveries,
         private ClockInterface $clock,
-        private array $waits = self::DEFAULT_WAITS,
+        array $waits = self::DEFAULT_WAITS,
     ) {
+        $valid = [];
         $previous = 0;
         foreach ($waits as $wait) {
-            if ($wait <= $previous || $wait > self::MAX_SECONDS) {
+            // Text from a configuration would otherwise fail only when a delivery has failed and its result must be recorded.
+            if (! is_int($wait) || $wait <= $previous || $wait > self::MAX_SECONDS) {
                 throw DeliveryOperationsInvalidArgumentException::invalidWaits(self::MAX_SECONDS);
             }
-            $previous = $wait;
+            $valid[] = $previous = $wait;
         }
+        $this->waits = $valid;
     }
 
     /**
@@ -68,7 +73,7 @@ final readonly class DeliveryOperationsRetries
         if ($attemptNo < 1) {
             throw DeliveryOperationsInvalidArgumentException::invalidAttempt();
         }
-        $wait = array_values($this->waits)[$attemptNo - 1] ?? null;
+        $wait = $this->waits[$attemptNo - 1] ?? null;
 
         return $wait === null
             ? new DeliveryOperationsRetryDTO(DeliveryStatusEnum::FAILED_PERMANENT, null)

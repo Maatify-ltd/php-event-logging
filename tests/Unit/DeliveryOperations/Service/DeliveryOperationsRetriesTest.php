@@ -17,6 +17,7 @@ use Maatify\EventLogging\Tests\Support\ThrowingPdo;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 
 #[CoversClass(DeliveryOperationsRetries::class)]
 #[CoversClass(DeliveryOperationsRetryDTO::class)]
@@ -64,17 +65,18 @@ final class DeliveryOperationsRetriesTest extends TestCase
         yield 'in the repeated hour' => ['2025-10-26T00:30:00Z'];
     }
 
-    /** @param array<int> $waits */
+    /** @param array<mixed> $waits */
     #[DataProvider('invalidWaits')]
     public function testInvalidWaitsAreRejected(array $waits): void
     {
         $this->expectException(DeliveryOperationsInvalidArgumentException::class);
-        $this->expectExceptionMessage('Each wait must be a number of seconds from 1 to 31536000 and longer than the one before.');
+        $this->expectExceptionMessage('Each wait must be an integer from 1 to 31536000 seconds and longer than the one before.');
 
-        DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock(), $waits);
+        // The types of a host are not always checked, such as those of a value from its configuration.
+        (new ReflectionMethod(DeliveryOperationsFactory::class, 'createRetries'))->invoke(null, new FakePdo(), new FixedClock(), $waits);
     }
 
-    /** @return iterable<string, array{array<int>}> */
+    /** @return iterable<string, array{array<mixed>}> */
     public static function invalidWaits(): iterable
     {
         yield 'zero' => [[0]];
@@ -82,6 +84,8 @@ final class DeliveryOperationsRetriesTest extends TestCase
         yield 'too long' => [[60, 31_536_001]];
         yield 'equal' => [[60, 60]];
         yield 'shorter' => [[60, 300, 299]];
+        yield 'text' => [[60, '300']];
+        yield 'fraction' => [[1.5]];
     }
 
     public function testTheFirstAttemptIsOne(): void

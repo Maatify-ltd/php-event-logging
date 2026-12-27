@@ -41,8 +41,10 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     /**
      * Condition for a result that is the state of its delivery: every later event is the late result of an old attempt. An
      * event with a higher number that comes even later is no late result itself, so its place does not matter.
+     * Without the hint, MySQL 8.0 can read the whole table for each result while its statistics are old, such as after many
+     * events were added at once.
      */
-    private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
+    private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT /*+ INDEX(later idx_delivery_ops_delivery) */ 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
         . ' AND later.id > ' . self::TABLE . '.id AND (later.status NOT IN ' . self::OPEN . ' OR NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' higher'
         . ' WHERE higher.delivery_id = later.delivery_id AND higher.attempt_no > later.attempt_no)))';
 
