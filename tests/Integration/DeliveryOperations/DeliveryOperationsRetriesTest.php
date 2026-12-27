@@ -502,9 +502,12 @@ final class DeliveryOperationsRetriesTest extends TestCase
 
     public function testTheLongestWaitingDeliveriesComeFirst(): void
     {
-        foreach (['b' => 30, 'c' => 40, 'a' => 20, 'd' => 40, 'later' => 61] as $delivery => $wait) {
+        foreach (['b' => 30, 'c' => 40, 'd' => 40, 'later' => 61] as $delivery => $wait) {
             $this->failed($delivery, wait: $wait);
         }
+        // A claim that ended without a result waits in the same line, although its status is another one.
+        DeliveryOperationsFactory::create($this->pdo, $this->clock)
+            ->record('EMAIL', 'NOTIFICATION', 'SENDING', 1, deliveryId: 'a', scheduledAt: $this->clock->now()->modify('+20 seconds'));
         $this->clock->add(60);
         $retries = $this->retries();
 
@@ -784,10 +787,13 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED, 1, deliveryId: 'failed-once');
         $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 1, metadata: ['of' => 'no delivery ID']);
         $recorder->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 1, metadata: ['of' => 'no delivery ID either']);
+        // The clock of another server can be behind. The time of an event decides its place, and not when it was stored.
+        DeliveryOperationsFactory::create($this->pdo, new FixedClock($this->clock->now()->modify('-1 hour')))
+            ->record('EMAIL', 'NOTIFICATION', DeliveryStatusEnum::FAILED_PERMANENT, 1, metadata: ['of' => 'the past']);
         $retries = $this->retries();
 
         $all = $retries->failedPermanently();
-        $this->assertSame(['no delivery ID either', 'no delivery ID', 'd', 'c', 'b', 'a'], array_map(static fn(DeliveryOperationsViewDTO $event): mixed => $event->metadata['of'] ?? null, $all));
+        $this->assertSame(['no delivery ID either', 'no delivery ID', 'd', 'c', 'b', 'a', 'the past'], array_map(static fn(DeliveryOperationsViewDTO $event): mixed => $event->metadata['of'] ?? null, $all));
 
         $pages = [];
         $cursor = null;
@@ -797,7 +803,7 @@ final class DeliveryOperationsRetriesTest extends TestCase
             $this->assertEquals(array_slice($all, array_sum($pages) - count($page), 4), $page);
             $cursor = new DeliveryOperationsCursorDTO($last->occurredAt, $last->id);
         }
-        $this->assertSame([4, 2], $pages);
+        $this->assertSame([4, 3], $pages);
         $this->assertCount(1, $retries->failedPermanently(0));
     }
 
