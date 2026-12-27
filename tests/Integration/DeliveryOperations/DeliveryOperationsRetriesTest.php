@@ -579,19 +579,29 @@ final class DeliveryOperationsRetriesTest extends TestCase
         }
     }
 
-    public function testADeliveryStaysDueWhenItsStateChangesBeforeTheClaim(): void
+    /** @param list<int> $next Attempts that the next run starts. */
+    #[DataProvider('eventsBeforeAClaim')]
+    public function testARunSkipsADeliveryWhoseStateHasJustChangedAndTheNextOneDecides(string $status, int $wait, array $next): void
     {
         $this->failed('mail-1', wait: 0, attempt: 0);
-        $second = null;
-        $pdo = new InterruptedPdo('SET TRANSACTION', function () use (&$second): void {
-            $this->failed('mail-1', wait: 0, attempt: 0);
-            $second = $this->steps('mail-1');
+        $this->assertCount(1, [...$this->retries()->claimDue()]);
+        $this->clock->add(600);
+        $pdo = new InterruptedPdo('SET TRANSACTION', function () use ($status, $wait): void {
+            DeliveryOperationsFactory::create($this->pdo, $this->clock)
+                ->record('EMAIL', 'NOTIFICATION', $status, 1, deliveryId: 'mail-1', scheduledAt: $this->clock->now()->modify("+$wait seconds"));
         });
 
         $this->assertSame([], [...DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue()]);
-        $this->assertSame(['RETRYING 0', 'RETRYING 0'], $second);
-        $this->assertSame([1], self::attempts($this->retries()->claimDue()));
-        $this->assertSame(['RETRYING 0', 'RETRYING 0', 'SENDING 1'], $this->steps('mail-1'));
+        $this->assertSame(['RETRYING 0', 'SENDING 1', "$status 1"], $this->steps('mail-1'));
+        $this->assertSame($next, self::attempts($this->retries()->claimDue()));
+    }
+
+    /** @return iterable<string, array{string, int, list<int>}> */
+    public static function eventsBeforeAClaim(): iterable
+    {
+        yield 'success' => ['SENT', 0, []];
+        yield 'failure that waits' => ['RETRYING', 300, []];
+        yield 'failure that is due' => ['RETRYING', 0, [2]];
     }
 
     /** Each run stops before every statement, so that the statements of both alternate from different starting points. */

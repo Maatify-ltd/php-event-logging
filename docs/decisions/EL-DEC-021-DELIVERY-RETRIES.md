@@ -21,7 +21,7 @@
 5. A claim ends after a time that the host can set, 10 minutes by default. When no result was recorded until then, the delivery is due again, as the next attempt. After the last attempt, the package records `FAILED_PERMANENT` instead.
 6. `failedPermanently()` returns the deliveries whose state is `FAILED_PERMANENT`.
 7. The last event of a delivery is its state. Only a `RETRYING` or `SENDING` event with a lower attempt number than an earlier event does not count, because it is the late result of an old attempt. No event is changed, and there is no queue table.
-8. The archiver never changes the state of a finished delivery. Where the retries need an event of a delivery to see that state, this event leaves the original table after the others, even when it is old enough. The Package Reference has the exact rule.
+8. Archiving never makes a finished delivery due again, and never adds it to the permanent failures. Where the retries need an event to see that its delivery is finished, this event leaves the original table after the others, even when it is old enough. The Package Reference has the exact rule.
 
 ## Rationale
 
