@@ -28,7 +28,7 @@ abstract class ArchiverTestCase extends TestCase
     /** @return array<string, string> SQL values of the required columns, except `id`, `event_id` and `occurred_at`. */
     abstract protected static function requiredValues(): array;
 
-    /** The column with the name of the event, which accepts at least 128 characters. */
+    /** The column with the name of the event, which is required and accepts more than 20 characters. */
     abstract protected static function nameColumn(): string;
 
     /** @return class-string<Throwable> */

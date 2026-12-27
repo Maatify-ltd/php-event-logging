@@ -913,24 +913,26 @@ final class SecuritySignals\Exception\SecuritySignalsInvalidArgumentException ex
     static incompleteCursor(): SecuritySignals\Exception\SecuritySignalsInvalidArgumentException
     static invalidId(string $field): SecuritySignals\Exception\SecuritySignalsInvalidArgumentException
     static dateOutOfRange(string $field): SecuritySignals\Exception\SecuritySignalsInvalidArgumentException
+    static invalidAge(int $max): SecuritySignals\Exception\SecuritySignalsInvalidArgumentException
 
 final class SecuritySignals\Exception\SecuritySignalsStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class SecuritySignals\Factory\SecuritySignalsFactory
     static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null): SecuritySignals\Service\SecuritySignalsRecorder
-    static createReader(PDO $pdo): SecuritySignals\Service\SecuritySignalsReader
+    static createReader(PDO $pdo, bool $includeArchive = false): SecuritySignals\Service\SecuritySignalsReader
+    static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): SecuritySignals\Service\SecuritySignalsArchiver
 
 final class SecuritySignals\Repository\Mysql\SecuritySignalsAdminQueryMysqlRepository : SecuritySignals\Repository\SecuritySignalsAdminQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     paginate(SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO $request): SecuritySignals\DTO\SecuritySignalsAdminPageResultDTO
 
 final class SecuritySignals\Repository\Mysql\SecuritySignalsQueryMysqlRepository : SecuritySignals\Repository\SecuritySignalsQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     find(SecuritySignals\Criteria\SecuritySignalsQueryDTO $query): array
     read(?SecuritySignals\Criteria\SecuritySignalsCursorDTO $cursor, int $limit = 100): iterable
 
 final class SecuritySignals\Repository\Mysql\SecuritySignalsReportMysqlRepository : SecuritySignals\Repository\SecuritySignalsReportInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     summarize(SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO $request, int $top = 10): SecuritySignals\DTO\SecuritySignalsSummaryDTO
     trend(SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
@@ -951,6 +953,12 @@ interface SecuritySignals\Repository\SecuritySignalsReportInterface
 
 interface SecuritySignals\Repository\SecuritySignalsWriterInterface
     write(SecuritySignals\DTO\SecuritySignalRecordDTO $record): void
+
+final readonly class SecuritySignals\Service\SecuritySignalsArchiver
+    __construct(SecuritySignals\Repository\SecuritySignalsArchiveInterface $archive, Maatify\SharedCommon\Contracts\ClockInterface $clock)
+    archive(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteArchived(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteWithoutArchiving(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
 
 class SecuritySignals\Service\SecuritySignalsDefaultPolicy : SecuritySignals\Service\SecuritySignalsPolicyInterface
     normalizeActorType(SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType): string

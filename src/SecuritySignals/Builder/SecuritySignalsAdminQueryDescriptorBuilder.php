@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\SecuritySignals\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO;
+use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 
 /**
@@ -17,26 +19,35 @@ use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
  */
 final class SecuritySignalsAdminQueryDescriptorBuilder
 {
+    private EventTables $tables;
+
+    public function __construct(bool $includeArchive = false)
+    {
+        $this->tables = new EventTables('maa_event_logging_security_signals', $includeArchive);
+    }
+
     /** Combines the given filters with AND. An omitted filter adds no condition. */
     public function build(SecuritySignalsAdminQueryRequestDTO $request): PdoPaginationQueryDescriptor
     {
         $filter = $this->buildFilteredWhereAndParams($request);
-        $whereClause = $filter['whereSql'];
-        $params = $filter['params'];
-
-        $totalSql = 'SELECT COUNT(*) FROM maa_event_logging_security_signals';
-        $filteredCountSql = 'SELECT COUNT(*) FROM maa_event_logging_security_signals' . $whereClause;
-        $dataSql = 'SELECT id, event_id, actor_type, actor_id, signal_type, severity, '
-            . 'correlation_id, request_id, route_name, ip_address, user_agent, metadata, '
-            . 'occurred_at FROM maa_event_logging_security_signals' . $whereClause;
+        [$totalSql, $totalParams] = $this->tables->count('', []);
+        [$filteredCountSql, $filteredCountParams] = $this->tables->count($filter['whereSql'], $filter['params']);
+        [$dataSql, $dataParams] = $this->tables->page(
+            SecuritySignalsRowMapper::COLUMNS,
+            $filter['whereSql'],
+            $filter['params'],
+            $request->page,
+            $request->perPage,
+            $request->sortDirection,
+        );
 
         return new PdoPaginationQueryDescriptor(
             totalSql: $totalSql,
-            totalParams: [],
+            totalParams: $totalParams,
             filteredCountSql: $filteredCountSql,
-            filteredCountParams: $params,
+            filteredCountParams: $filteredCountParams,
             dataSql: $dataSql,
-            dataParams: $params,
+            dataParams: $dataParams,
         );
     }
 

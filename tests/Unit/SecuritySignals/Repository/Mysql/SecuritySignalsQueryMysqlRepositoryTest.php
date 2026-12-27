@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsQueryDTO;
 use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsStorageException;
+use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\ThrowingStatementPdo;
@@ -25,7 +26,7 @@ class SecuritySignalsQueryMysqlRepositoryTest extends TestCase
 
         $this->assertNotNull($pdo->lastStatement);
         $this->assertEquals(
-            'SELECT * FROM maa_event_logging_security_signals  ORDER BY occurred_at DESC, id DESC LIMIT 50',
+            'SELECT ' . SecuritySignalsRowMapper::COLUMNS . ' FROM maa_event_logging_security_signals ORDER BY occurred_at DESC, id DESC LIMIT 50',
             $pdo->lastStatement->queryString,
         );
         $this->assertEmpty($pdo->lastStatement->executedParams);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\SecuritySignals\Repository\Mysql;
 
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\SecuritySignals\Builder\SecuritySignalsAdminQueryDescriptorBuilder;
 use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO;
@@ -24,17 +25,18 @@ use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 use PDO;
 use PDOException;
 
-/** Reads admin pages from the MySQL table `maa_event_logging_security_signals`. */
+/** Reads admin pages from the MySQL table `maa_event_logging_security_signals`, and from its archive table if the host wants it. */
 final class SecuritySignalsAdminQueryMysqlRepository implements SecuritySignalsAdminQueryInterface
 {
     private SecuritySignalsRowMapper $mapper;
     private SecuritySignalsAdminQueryDescriptorBuilder $descriptorBuilder;
     private PdoPaginator $paginator;
 
-    public function __construct(private PDO $pdo)
+    /** @param bool $includeArchive Whether to read the archive table as well, which must then exist. */
+    public function __construct(private PDO $pdo, bool $includeArchive = false)
     {
         $this->mapper = new SecuritySignalsRowMapper();
-        $this->descriptorBuilder = new SecuritySignalsAdminQueryDescriptorBuilder();
+        $this->descriptorBuilder = new SecuritySignalsAdminQueryDescriptorBuilder($includeArchive);
         $this->paginator = new PdoPaginator();
     }
 
@@ -115,9 +117,9 @@ final class SecuritySignalsAdminQueryMysqlRepository implements SecuritySignalsA
             defaultSortDirection: SortDirectionEnum::Desc,
             tieBreakerSortBy: 'id',
             tieBreakerDirection: SortDirectionEnum::Desc,
-            defaultPerPage: 20,
+            defaultPerPage: EventTables::DEFAULT_PER_PAGE,
             minPerPage: 1,
-            maxPerPage: 200,
+            maxPerPage: EventTables::MAX_PER_PAGE,
         );
     }
 }

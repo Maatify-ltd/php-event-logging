@@ -21,13 +21,12 @@ use ReflectionMethod;
 
 final class SecuritySignalsAdminQueryMysqlRepositoryTest extends TestCase
 {
-    public function testConstructorIsPdoOnly(): void
+    public function testConstructorTakesOnlyTheConnectionAndTheArchiveChoice(): void
     {
         $constructor = new ReflectionMethod(SecuritySignalsAdminQueryMysqlRepository::class, '__construct');
 
         $this->assertTrue((new \ReflectionClass(SecuritySignalsAdminQueryMysqlRepository::class))->isFinal());
-        $this->assertCount(1, $constructor->getParameters());
-        $this->assertSame('pdo', $constructor->getParameters()[0]->getName());
+        $this->assertSame(['pdo', 'includeArchive'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $constructor->getParameters()));
         $this->assertSame('PDO', (string) $constructor->getParameters()[0]->getType());
     }
 

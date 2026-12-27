@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\SecuritySignals\Factory;
 
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsAdminQueryMysqlRepository;
+use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsArchiveMysqlRepository;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsQueryMysqlRepository;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsReportMysqlRepository;
+use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsArchiver;
 use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsReader;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsPolicyInterface;
@@ -15,7 +17,7 @@ use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsRecorder;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the security signal recorder and reader with their MySQL storage. */
+/** Builds the security signal recorder, reader and archiver with their MySQL storage. */
 final class SecuritySignalsFactory
 {
     /**
@@ -32,13 +34,23 @@ final class SecuritySignalsFactory
         return new SecuritySignalsRecorder(new SecuritySignalsWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
     }
 
-    /** @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica. */
-    public static function createReader(PDO $pdo): SecuritySignalsReader
+    /**
+     * @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica.
+     * @param bool $includeArchive Whether to read the archive table as well, which must then exist. Every method then
+     *     returns and counts the signals of both tables as if they were in one.
+     */
+    public static function createReader(PDO $pdo, bool $includeArchive = false): SecuritySignalsReader
     {
         return new SecuritySignalsReader(
-            new SecuritySignalsAdminQueryMysqlRepository($pdo),
-            new SecuritySignalsQueryMysqlRepository($pdo),
-            new SecuritySignalsReportMysqlRepository($pdo),
+            new SecuritySignalsAdminQueryMysqlRepository($pdo, $includeArchive),
+            new SecuritySignalsQueryMysqlRepository($pdo, $includeArchive),
+            new SecuritySignalsReportMysqlRepository($pdo, $includeArchive),
         );
+    }
+
+    /** @param PDO $pdo Connection in autocommit mode to the database that records the signals. */
+    public static function createArchiver(PDO $pdo, ClockInterface $clock): SecuritySignalsArchiver
+    {
+        return new SecuritySignalsArchiver(new SecuritySignalsArchiveMysqlRepository($pdo), $clock);
     }
 }

@@ -9,6 +9,7 @@ use JsonSerializable;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
+use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\Tests\Support\FakePdo;
@@ -171,6 +172,7 @@ final class ReadContractsTest extends TestCase
                 match ($domain) {
                     'AuthoritativeAudit' => AuthoritativeAuditRowMapper::SELECT . ' WHERE 1=1 AND',
                     'AuditTrail' => 'SELECT ' . AuditTrailRowMapper::COLUMNS . " FROM $table WHERE",
+                    'SecuritySignals' => 'SELECT ' . SecuritySignalsRowMapper::COLUMNS . " FROM $table WHERE",
                     'BehaviorTrace' => 'SELECT ' . BehaviorTraceRowMapper::COLUMNS . " FROM $table WHERE",
                     default => "SELECT * FROM $table WHERE 1=1 AND",
                 }
