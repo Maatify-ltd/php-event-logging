@@ -163,7 +163,7 @@ final class DeliveryOperationsRetriesTest extends TestCase
         }
     }
 
-    public function testADeliveryWithMoreAttemptsThanAllowedKeepsItsError(): void
+    public function testADeliveryWithoutAttemptsLeftKeepsItsError(): void
     {
         $this->failed('mail-1', attempt: 3, errorCode: 'E3', errorMessage: 'third');
         $this->clock->add(60);
@@ -577,6 +577,21 @@ final class DeliveryOperationsRetriesTest extends TestCase
             yield "queued several times, $level" => [$level, null, 0, ['RETRYING 0', 'RETRYING 0', 'RETRYING 0', 'SENDING 1']];
             yield "failure recorded after the claim ended, $level" => [$level, 0, 1, ['RETRYING 0', 'SENDING 1', 'RETRYING 1', 'RETRYING 1', 'SENDING 2']];
         }
+    }
+
+    public function testADeliveryStaysDueWhenItsStateChangesBeforeTheClaim(): void
+    {
+        $this->failed('mail-1', wait: 0, attempt: 0);
+        $second = null;
+        $pdo = new InterruptedPdo('SET TRANSACTION', function () use (&$second): void {
+            $this->failed('mail-1', wait: 0, attempt: 0);
+            $second = $this->steps('mail-1');
+        });
+
+        $this->assertSame([], [...DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue()]);
+        $this->assertSame(['RETRYING 0', 'RETRYING 0'], $second);
+        $this->assertSame([1], self::attempts($this->retries()->claimDue()));
+        $this->assertSame(['RETRYING 0', 'RETRYING 0', 'SENDING 1'], $this->steps('mail-1'));
     }
 
     /** Each run stops before every statement, so that the statements of both alternate from different starting points. */

@@ -109,7 +109,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         // Two runs can work on one delivery, and see different events as its state when the host records one in between. The
         // events that they know always have at least one in common, so only a run that locks all of them goes on, and a later
         // run then finds the new event. Every run locks them in the same order and stops at the first one that another run
-        // holds. Otherwise, each of two runs could hold an event that the other needs, and none would go on.
+        // holds. Otherwise, each of two runs could hold an event that the other needs, and both would stop.
         $attempts = 0;
         foreach ($this->rows('SELECT id FROM ' . self::TABLE . ' WHERE delivery_id = (SELECT delivery_id FROM ' . self::TABLE . ' WHERE id = :id) ORDER BY id', [':id' => $id]) as $row) {
             $event = (new RowReader($row))->requiredInt('id');
