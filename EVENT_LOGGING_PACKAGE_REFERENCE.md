@@ -349,7 +349,7 @@ AuditTrail passes `referrerPath` through `UrlSanitizer::sanitizePath()` with the
 
 **AuthoritativeAudit fails closed.** Every failure reaches the caller, and there is no fallback logger. An exception from a custom policy, writer or clock arrives unchanged.
 
-The host must record inside the transaction of the audited change, on the same connection, and roll back when recording throws. The event is then stored only if the change is. Recording and reading never start, commit or roll back a transaction. Only the [outbox worker](#outbox-worker) and the [archivers](#archiving-and-retention) run their own.
+The host must record inside the transaction of the audited change, on the same connection, and roll back when recording throws. The event is then stored only if the change is. Recording and reading never start, commit or roll back a transaction. Only the [outbox worker](#outbox-worker), the [delivery retries](#delivery-retries) and the [archivers](#archiving-and-retention) run their own.
 
 **The other five domains fail open.** `record()` and `recordCommand()` never throw, except as described below for arguments of the wrong type. When an event cannot be stored, they return normally and report the failure to the fallback logger as an error. Without a logger, the event is lost silently. A failure of the logger itself is ignored. PHP can still run a destructor of a host object, such as a custom exception, after the recorder has finished. What that destructor throws is outside this rule.
 
@@ -379,9 +379,9 @@ These other keys can appear:
 
 DeliveryOperations reports carry no name of the event, only its identifiers. In AuditTrail, an error names it only when the writer failed. In BehaviorTrace and DiagnosticsTelemetry, an error names it only when the writer failed, or `value()` of an actor type or severity from a custom policy. In every domain, an event that `record()` rejects as invalid has no name in its report, only the `reason`. The host must not put secrets in these fields. Apart from the `reason`, a report never contains the message of an exception. It never contains the trace or the exception itself, because these can include values of the event.
 
-This limit applies only to reports. An exception that reaches the host, from AuthoritativeAudit, a writer, a read method or an archiver, can contain the text of the database or of the host's own code, such as an object in a payload that throws. The host must not show it to users or copy it into a log that must not contain event data.
+This limit applies only to reports. An exception that reaches the host, from AuthoritativeAudit, a writer, a read method, the delivery retries or an archiver, can contain the text of the database or of the host's own code, such as an object in a payload that throws. The host must not show it to users or copy it into a log that must not contain event data.
 
-Fail-open behavior belongs to the recorder. The writers, all read methods and the archivers throw.
+Fail-open behavior belongs to the recorder. The writers, all read methods, the delivery retries and the archivers throw.
 
 ### Writers
 
@@ -688,7 +688,7 @@ The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the 
 
 Every other class is `final`. To replace storage or reading, implement the interface.
 
-A custom writer must throw when it cannot store the event, in every domain. In a fail-open domain, a writer that hides its failure also hides it from the fallback logger. An AuthoritativeAudit writer must also write inside the caller's transaction. The outbox worker copies only events that are in the outbox and in the pending table.
+A custom writer must throw when it cannot store the event, in every domain. In a fail-open domain, a writer that hides its failure also hides it from the fallback logger. An AuthoritativeAudit writer must also write inside the caller's transaction. The outbox worker copies only events that are in the outbox and in the pending table. The [delivery retries](#delivery-retries) read and store events only in the package's own table, without the recorder, its policy or a custom writer.
 
 ## 14. Package boundaries
 
