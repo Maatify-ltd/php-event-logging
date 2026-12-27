@@ -17,8 +17,8 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 /**
  * Copies authoritative audit events from the outbox to the log, where they can be read.
  *
- * The host calls `run()` regularly, such as from cron. Copying an event twice leaves one row, and several workers can
- * run at the same time. The outbox itself never changes. Create a worker with
+ * The host calls `run()` regularly, such as from cron. Copying an event twice leaves one row in the log, and several
+ * workers can run at the same time. The outbox itself never changes. Create a worker with
  * {@see AuthoritativeAuditFactory::createOutboxWorker()}.
  */
 final readonly class AuthoritativeAuditOutboxWorker

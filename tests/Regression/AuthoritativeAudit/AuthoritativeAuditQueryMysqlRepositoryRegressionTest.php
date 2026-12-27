@@ -24,6 +24,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(AuthoritativeAuditQueryMysqlRepository::class)]
 final class AuthoritativeAuditQueryMysqlRepositoryRegressionTest extends TestCase
 {
+    private const string SELECT = 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ', (SELECT large.changes FROM maa_event_logging_authoritative_audit_log large WHERE large.id = maa_event_logging_authoritative_audit_log.id) AS changes FROM maa_event_logging_authoritative_audit_log';
+
     public function testProtectedPublicPrimitiveSurface(): void
     {
         $interfaceReflector = new ReflectionClass(AuthoritativeAuditQueryInterface::class);
@@ -49,9 +51,8 @@ final class AuthoritativeAuditQueryMysqlRepositoryRegressionTest extends TestCas
 
         $repositoryReflector = new ReflectionClass(AuthoritativeAuditQueryMysqlRepository::class);
         $constructor = $repositoryReflector->getMethod('__construct');
-        $this->assertSame(1, $constructor->getNumberOfParameters());
+        $this->assertSame(['pdo', 'includeArchive'], array_map(static fn(\ReflectionParameter $parameter): string => $parameter->getName(), $constructor->getParameters()));
         $pdoParam = $constructor->getParameters()[0];
-        $this->assertSame('pdo', $pdoParam->getName());
 
         /** @var \ReflectionNamedType $pdoParamType */
         $pdoParamType = $pdoParam->getType();
@@ -244,7 +245,7 @@ final class AuthoritativeAuditQueryMysqlRepositoryRegressionTest extends TestCas
         $sql = $stmt->queryString;
         $params = $stmt->executedParams;
 
-        $this->assertStringStartsWith(AuthoritativeAuditRowMapper::SELECT, $sql);
+        $this->assertStringStartsWith(self::SELECT, $sql);
         $this->assertStringContainsString('(occurred_at < :cursor_at_before OR (occurred_at = :cursor_at_equal AND id < :cursor_id))', $sql);
         $this->assertStringNotContainsString(':cursor_at ', $sql); // ensure old one is absent
 

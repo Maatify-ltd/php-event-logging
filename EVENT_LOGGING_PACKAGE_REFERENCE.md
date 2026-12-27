@@ -69,7 +69,7 @@ Each domain has its own namespace, `Maatify\EventLogging\{Domain}\`.
 |---|---|
 | `Factory` | `AuthoritativeAuditFactory` |
 | `Command` | `RecordAuthoritativeAuditCommand` |
-| `Service` | `AuthoritativeAuditDefaultPolicy`, `AuthoritativeAuditOutboxWorker`, `AuthoritativeAuditPolicyInterface`, `AuthoritativeAuditReader`, `AuthoritativeAuditRecorder` |
+| `Service` | `AuthoritativeAuditArchiver`, `AuthoritativeAuditDefaultPolicy`, `AuthoritativeAuditOutboxWorker`, `AuthoritativeAuditPolicyInterface`, `AuthoritativeAuditReader`, `AuthoritativeAuditRecorder` |
 | `Repository` | `AuthoritativeAuditAdminQueryInterface`, `AuthoritativeAuditOutboxWriterInterface`, `AuthoritativeAuditQueryInterface`, `AuthoritativeAuditReportInterface` |
 | `Repository\Mysql` | `AuthoritativeAuditAdminQueryMysqlRepository`, `AuthoritativeAuditOutboxWriterMysqlRepository`, `AuthoritativeAuditQueryMysqlRepository`, `AuthoritativeAuditReportMysqlRepository` |
 | `Criteria` | `AuthoritativeAuditAdminQueryRequestDTO`, `AuthoritativeAuditCursorDTO`, `AuthoritativeAuditQueryDTO` |
@@ -164,7 +164,7 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 ### Internal classes
 
-A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface`, `AuditTrailArchiveInterface`, `SecuritySignalsArchiveInterface` and `BehaviorTraceArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these four interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `AuditTrailArchiver`, `SecuritySignalsArchiver` and `BehaviorTraceArchiver`.
+A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface`, `AuthoritativeAuditArchiveInterface`, `AuditTrailArchiveInterface`, `SecuritySignalsArchiveInterface` and `BehaviorTraceArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these five interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `AuthoritativeAuditArchiver`, `AuditTrailArchiver`, `SecuritySignalsArchiver` and `BehaviorTraceArchiver`.
 
 The other MySQL classes in `Repository\Mysql` are public so that the host can construct them in its composition root. Application code should depend on the interfaces in `Repository`.
 
@@ -172,7 +172,7 @@ The other MySQL classes in `Repository\Mysql` are public so that the host can co
 
 | Domain | Records | When recording fails | Tables |
 |---|---|---|---|
-| AuthoritativeAudit | Security and governance changes, such as role assignments | Throws | `maa_event_logging_authoritative_audit_outbox`, `maa_event_logging_authoritative_audit_pending`, `maa_event_logging_authoritative_audit_log` |
+| AuthoritativeAudit | Security and governance changes, such as role assignments | Throws | `maa_event_logging_authoritative_audit_outbox`, `maa_event_logging_authoritative_audit_pending`, `maa_event_logging_authoritative_audit_log`, and optionally `maa_event_logging_authoritative_audit_log_archive` |
 | AuditTrail | Who viewed, searched or exported which data | Reports and returns | `maa_event_logging_audit_trail`, and optionally `maa_event_logging_audit_trail_archive` |
 | SecuritySignals | Suspicious or denied activity, such as failed logins | Reports and returns | `maa_event_logging_security_signals`, and optionally `maa_event_logging_security_signals_archive` |
 | BehaviorTrace | Operational changes: create, update and delete | Reports and returns | `maa_event_logging_behavior_trace`, and optionally `maa_event_logging_behavior_trace_archive` |
@@ -188,8 +188,8 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 | `EventLoggingProviderFactory::createDefault(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null)` | A provider with MySQL storage and default policies |
 | `{Domain}Factory::create(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null, ?{Domain}PolicyInterface $policy = null)` | One recorder. `AuthoritativeAuditFactory::create()` has no logger parameter |
 | `EventLoggingProviderFactory::createReader(PDO $pdo)` | A provider of the six [readers](#readers) with MySQL storage |
-| `{Domain}Factory::createReader(PDO $pdo)` | One reader. `AuditTrailFactory`, `SecuritySignalsFactory` and `BehaviorTraceFactory` also have the parameter `bool $includeArchive = false`, which adds the [archived events](#archiving-and-retention) |
-| `AuditTrailFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `SecuritySignalsFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `BehaviorTraceFactory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
+| `{Domain}Factory::createReader(PDO $pdo)` | One reader. `AuthoritativeAuditFactory`, `AuditTrailFactory`, `SecuritySignalsFactory` and `BehaviorTraceFactory` also have the parameter `bool $includeArchive = false`, which adds the [archived events](#archiving-and-retention) |
+| `AuthoritativeAuditFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `AuditTrailFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `SecuritySignalsFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `BehaviorTraceFactory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
 | `AuthoritativeAuditFactory::createOutboxWorker(PDO $pdo, ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10)` | The [outbox worker](#outbox-worker) |
 | `EventLoggingBindings::definitions()` | One closure per service, for a dependency injection container |
 | The constructor of the domain's MySQL writer in `Repository\Mysql`, with `PDO $pdo` as its only parameter | The writer alone, for a host that creates the recorder itself |
@@ -197,7 +197,7 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 
 The accessors of both providers are `authoritativeAudit()`, `auditTrail()`, `securitySignals()`, `behaviorTrace()`, `diagnosticsTelemetry()` and `deliveryOperations()`.
 
-`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker with its default settings, the archivers of AuditTrail, SecuritySignals and BehaviorTrace, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
+`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker with its default settings, the archivers of AuthoritativeAudit, AuditTrail, SecuritySignals and BehaviorTrace, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
 
 ### Readers
 
@@ -546,7 +546,7 @@ A list starts with the highest count, and equal counts are ordered by value, nul
 
 ## 10. Stored events
 
-**AuthoritativeAudit reads only `maa_event_logging_authoritative_audit_log`.** The recorder writes to the outbox, which is the authoritative record. `find()`, `read()` and `paginate()` return an event only after the [outbox worker](#outbox-worker) has copied it, and `summarize()` and `trend()` do not count it before that. The payload is then in `changes`, and `ipAddress` and `userAgent` are null, because the outbox does not have them.
+**AuthoritativeAudit reads only `maa_event_logging_authoritative_audit_log`,** and its [archive table](#archiving-and-retention) if the host wants it. The recorder writes to the outbox, which is the authoritative record. `find()`, `read()` and `paginate()` return an event only after the [outbox worker](#outbox-worker) has copied it, and `summarize()` and `trend()` do not count it before that. The payload is then in `changes`, and `ipAddress` and `userAgent` are null, because the outbox does not have them.
 
 Dates are stored, filtered and compared in UTC, whatever timezone they carry.
 
@@ -578,10 +578,11 @@ Reading a row follows these rules:
 
 ### Archiving and retention
 
-An archiver moves old events of its domain to an archive table and deletes events that are no longer needed, as [EL-DEC-020](docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. Only `AuditTrailArchiver`, `SecuritySignalsArchiver` and `BehaviorTraceArchiver` exist so far, and they work in the same way. Nothing is moved or deleted until the host calls a method, such as once a day from cron.
+An archiver moves old events of its domain to an archive table and deletes events that are no longer needed, as [EL-DEC-020](docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. Only `AuthoritativeAuditArchiver`, `AuditTrailArchiver`, `SecuritySignalsArchiver` and `BehaviorTraceArchiver` exist so far. They work in the same way, but `AuthoritativeAuditArchiver` has only `archive()`, because the package never deletes an audit event. It moves events of the log and never touches the outbox. Nothing is moved or deleted until the host calls a method, such as once a day from cron.
 
 | Domain | Original table | Archive table |
 |---|---|---|
+| AuthoritativeAudit | `maa_event_logging_authoritative_audit_log` | `maa_event_logging_authoritative_audit_log_archive` |
 | AuditTrail | `maa_event_logging_audit_trail` | `maa_event_logging_audit_trail_archive` |
 | SecuritySignals | `maa_event_logging_security_signals` | `maa_event_logging_security_signals_archive` |
 | BehaviorTrace | `maa_event_logging_behavior_trace` | `maa_event_logging_behavior_trace_archive` |
@@ -598,9 +599,10 @@ An archiver moves old events of its domain to an archive table and deletes event
 - The archive table is optional. Create it from its own file, `schema/schema.{archive table}.sql`, in the database of the original table. When it is missing, or when the names, types, collations or nullability of its columns differ from the original table, `archive()` throws `{Domain}StorageException` and moves nothing. A host that changes one of the tables must therefore change both.
 - Events are handled in batches of up to 1000, each with its own transaction, so a failure or a crash leaves every event in exactly one table. When a run fails, it throws, the batches before the failure stay done, and the next run continues. The connection must be in autocommit mode without an open transaction. Otherwise the methods throw before they change anything.
 - Several runs can work at the same time. A recorder does not wait for a run.
-- The database account needs `SELECT` and `DELETE` on both tables, and `INSERT` on the archive table.
+- The database account needs `SELECT` and `DELETE` on both tables, and `INSERT` on the archive table. In AuthoritativeAudit, it needs no `DELETE` on the archive table.
 - When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`. With `STATEMENT`, every run throws and changes nothing.
 - Do not empty the original table with `TRUNCATE`. It restarts the IDs, and an event whose ID the archive already has cannot be moved.
+- The outbox worker can copy an AuthoritativeAudit event to the log again after it was archived, such as when the host [rebuilds the log](docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance). `archive()` then only removes the event from the log, counts it in `events`, and leaves the archived one as it is. Until then, a reader that includes the archive returns and counts the event twice.
 
 A reader from `{Domain}Factory::createReader($pdo, includeArchive: true)` reads both tables as if they were one: `paginate()` and its totals, `find()`, `read()`, `summarize()` and `trend()`. The archive table must then exist. Without the option, a reader uses only the original table, and an event disappears from its results when it is moved. A late page takes longer with the archive, because MySQL first collects all events up to that page from both tables.
 
@@ -668,7 +670,7 @@ The package does not provide:
 - controllers, routes, permissions, user interfaces, exports, translated text or the names behind actor IDs;
 - dashboards, free-text search or arbitrary filters;
 - a scheduler that runs the outbox worker or an archiver, or a retention period. The host sets the period;
-- archiving and retention in the domains other than AuditTrail, SecuritySignals and BehaviorTrace.
+- archiving and retention in the domains other than AuthoritativeAudit, AuditTrail, SecuritySignals and BehaviorTrace.
 
 [Deferred scope](docs/architecture/DEFERRED_SCOPE.md) records which of these are still to come.
 

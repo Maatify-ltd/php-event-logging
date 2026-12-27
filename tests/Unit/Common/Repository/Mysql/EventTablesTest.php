@@ -43,6 +43,28 @@ final class EventTablesTest extends TestCase
         ], $tables->aggregate('SUM(id)', 'id, a', self::WHERE, self::PARAMS, ' GROUP BY a'));
     }
 
+    public function testALargeColumnIsLookedUpAfterTheSort(): void
+    {
+        $one = new EventTables('events', false, 'data');
+        $oneSql = 'SELECT id, (SELECT large.data FROM events large WHERE large.id = events.id) AS data FROM events';
+        $this->assertSame([$oneSql . ' LIMIT 5', []], $one->select('id', '', [], ' LIMIT 5'));
+        $this->assertSame([$oneSql, []], $one->page('id', '', [], 3, 50, 'ASC'));
+
+        $both = new EventTables('events', true, 'data');
+        $start = 'SELECT id, COALESCE((SELECT large.data FROM events large WHERE large.event_id = all_events.event_id),'
+            . ' (SELECT large.data FROM events_archive large WHERE large.event_id = all_events.event_id)) AS data FROM (';
+        $end = ' ORDER BY occurred_at DESC, id DESC LIMIT 20';
+        $this->assertSame([
+            $start . '(SELECT id FROM events LIMIT 5) UNION ALL (SELECT id FROM events_archive LIMIT 5) LIMIT 5) AS all_events LIMIT 5', [],
+        ], $both->select('id', '', [], ' LIMIT 5'));
+        $this->assertSame([
+            $start . "(SELECT id FROM events$end) UNION ALL (SELECT id FROM events_archive$end)$end) AS all_events", [],
+        ], $both->page('id', '', [], null, null, null));
+        $this->assertSame([
+            'SELECT COUNT(*) FROM ((SELECT id FROM events) UNION ALL (SELECT id FROM events_archive)) AS all_events', [],
+        ], $both->aggregate('COUNT(*)', 'id', '', []));
+    }
+
     #[DataProvider('pages')]
     public function testAPageReadsEachTableUpToItsEnd(int|string|null $page, int|string|null $perPage, ?string $direction, string $order, int $limit): void
     {

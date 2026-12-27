@@ -1,6 +1,6 @@
 # Authoritative Audit Pipeline
 
-This document owns the design of the three AuthoritativeAudit tables and of the worker that connects them. [EL-DEC-018](../decisions/EL-DEC-018-OUTBOX-WORKER.md) records the decision. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#outbox-worker) owns the exact behavior, and the [Usage Guide](../guides/USAGE_GUIDE.md#make-authoritative-audit-events-readable) shows how to run the worker.
+This document owns the design of the three AuthoritativeAudit tables, of the worker that connects them, and of the optional archive of the log. [EL-DEC-018](../decisions/EL-DEC-018-OUTBOX-WORKER.md) records the decision. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#outbox-worker) owns the exact behavior, and the [Usage Guide](../guides/USAGE_GUIDE.md#make-authoritative-audit-events-readable) shows how to run the worker.
 
 ## The tables
 
@@ -8,7 +8,8 @@ This document owns the design of the three AuthoritativeAudit tables and of the 
 |---|---|---|
 | `maa_event_logging_authoritative_audit_outbox` | The authoritative record | The recorder, inside the host's transaction |
 | `maa_event_logging_authoritative_audit_pending` | The events that are not in the log yet, with their attempts | The recorder adds a row, and the worker changes and removes it |
-| `maa_event_logging_authoritative_audit_log` | A copy for reading | The worker |
+| `maa_event_logging_authoritative_audit_log` | A copy for reading | The worker adds a row, and the archiver removes old ones |
+| `maa_event_logging_authoritative_audit_log_archive`, optional | Old rows of the log | The archiver |
 
 ```text
 Host transaction: business change + outbox row + pending row
@@ -16,12 +17,16 @@ Host transaction: business change + outbox row + pending row
 Outbox worker, which the host runs regularly
         ↓
 Log table → cursor reads, Admin Query and reports
+        ↓
+Archiver, which the host runs if it wants an archive
+        ↓
+Archive table → the same reads, if the reader includes it
 ```
 
-- When the outbox and the log differ, the outbox is right. Losing the log loses no audit evidence.
+- When the outbox and the log or its archive differ, the outbox is right. Losing the log or the archive loses no audit evidence.
 - Outbox rows are immutable: once written, an event is never changed.
 - Outbox rows are not deleted. That is a separate retention rule, which [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) owns: the package never deletes them.
-- The package reads only the log. While no worker runs, new events do not appear there, and the rows that it already holds stay readable.
+- The package reads only the log, and the archive if the host wants it. While no worker runs, new events do not appear there, and the rows that it already holds stay readable.
 
 ## Why it fails closed
 
@@ -54,6 +59,14 @@ The log can be in another database, such as an audit warehouse. The worker then 
 
 The event then passes through PHP, so `max_allowed_packet` of the log's server must be large enough for it. The worker checks this first and counts a larger event as failed, because the server would otherwise close the connection. The limit of the outbox's server must be large enough too. When it is not, MySQL cuts the payload that it returns, and the log rejects it with the codes `22032 3140`.
 
+## The archive of the log
+
+The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) owns the behavior of the archiver. This design is specific to AuthoritativeAudit:
+
+- **Only the log has an archive.** The archiver moves its rows and never uses the outbox or the pending table. The archive table is in the database of the log.
+- **The worker does not know the archive.** It is optional, so the worker cannot depend on it. When the worker copies an event again that was archived in the meantime, the log and the archive both have it. The next `archive()` removes it from the log and keeps the archived row. Both rows come from the same immutable outbox row, so nothing is lost.
+- **A payload is not sorted.** It can be larger than the sort buffer of the server. A read therefore sorts the rows of both tables without it, and then looks it up by the event ID.
+
 ## Maintenance
 
 Run the statements of this section with the isolation level `READ COMMITTED`:
@@ -76,7 +89,22 @@ WHERE p.event_id IS NULL AND o.id BETWEEN 1 AND 1000
 ORDER BY o.id;
 ```
 
-Events that the log already has are copied again without an effect.
+Events that the log already has are copied again without an effect. If you have an archive, use this statement instead, or the archived events come back to the log:
+
+```sql
+INSERT INTO maa_event_logging_authoritative_audit_pending (event_id, created_at)
+SELECT o.event_id, o.created_at
+FROM maa_event_logging_authoritative_audit_outbox o
+LEFT JOIN maa_event_logging_authoritative_audit_pending p ON p.event_id = o.event_id
+LEFT JOIN maa_event_logging_authoritative_audit_log_archive a ON a.event_id = o.event_id
+WHERE p.event_id IS NULL AND a.event_id IS NULL AND o.id BETWEEN 1 AND 1000
+ORDER BY o.id;
+```
+
+It needs the archive in the database of the outbox. With an archive in another database, use the first statement, and call `archive()` when the worker has finished. This removes the events from the log that the archive already has. Until then, a reader that includes the archive returns and counts them twice.
+
+- **If the archive was lost,** create the table again and run the second statement. The events come back to the log, and the next `archive()` moves them.
+- **To empty the log** while the archive has events, use `DELETE`. `TRUNCATE` or a new table restarts the IDs, and `archive()` cannot move an event whose ID another archived event has. If you want to rebuild the archive as well, empty both tables, use the first statement, let the worker run, and call `archive()`.
 
 - **An event without an outbox row** has the last error `The outbox has no row for the event.` Retrying does not help. It means that the host recorded outside a transaction and the outbox row failed, or that someone deleted the outbox row. Find out which change has no audit record, and then remove the pending rows:
 

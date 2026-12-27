@@ -170,7 +170,7 @@ final class ReadContractsTest extends TestCase
             $this->assertNotNull($pdo->lastStatement);
             $this->assertSame(
                 match ($domain) {
-                    'AuthoritativeAudit' => AuthoritativeAuditRowMapper::SELECT . ' WHERE 1=1 AND',
+                    'AuthoritativeAudit' => 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ", (SELECT large.changes FROM {$table}_log large WHERE large.id = {$table}_log.id) AS changes FROM {$table}_log WHERE",
                     'AuditTrail' => 'SELECT ' . AuditTrailRowMapper::COLUMNS . " FROM $table WHERE",
                     'SecuritySignals' => 'SELECT ' . SecuritySignalsRowMapper::COLUMNS . " FROM $table WHERE",
                     'BehaviorTrace' => 'SELECT ' . BehaviorTraceRowMapper::COLUMNS . " FROM $table WHERE",

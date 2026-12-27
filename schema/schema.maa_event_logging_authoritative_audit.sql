@@ -16,9 +16,10 @@
 --   - The Recorder inserts into the outbox and the pending table, inside the caller's transaction.
 --   - The pending table lists the outbox events that are not in the log yet. The outbox worker
 --     updates its rows, and deletes a row when it has copied the event.
---   - The log table is the read model. Only an outbox worker may write it.
---   - The package never updates or deletes rows in the outbox or the log.
---   - Retention, archiving and cleanup belong to the host.
+--   - The log table is the read model. Only an outbox worker may insert rows. The package never updates them. It moves old
+--     rows to the archive table only when the host runs AuthoritativeAuditArchiver, and the host sets their age.
+--   - The package never updates, moves or deletes rows in the outbox.
+--   - Do not empty the log with TRUNCATE while the archive has events. It restarts the ids, which archived events still use.
 --
 -- Uniqueness:
 --   - event_id is unique in each table. The same event_id links the rows of an event.
@@ -148,4 +149,4 @@ CREATE TABLE maa_event_logging_authoritative_audit_log (
                                          INDEX idx_auth_audit_log_correlation_time (correlation_id, occurred_at),
                                          INDEX idx_auth_audit_log_action_time (action, occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-    COMMENT='Materialized authoritative audit log. MUST be written ONLY by an outbox worker. Not authoritative. Changes must be structured & minimal; no secrets.';
+    COMMENT='Materialized authoritative audit log. Rows MUST be inserted ONLY by an outbox worker. Not authoritative. Changes must be structured & minimal; no secrets.';

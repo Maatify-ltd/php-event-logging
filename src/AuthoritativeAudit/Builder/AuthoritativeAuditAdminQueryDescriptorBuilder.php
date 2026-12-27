@@ -7,6 +7,7 @@ namespace Maatify\EventLogging\AuthoritativeAudit\Builder;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 
 /**
@@ -18,24 +19,35 @@ use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
  */
 final class AuthoritativeAuditAdminQueryDescriptorBuilder
 {
+    private EventTables $tables;
+
+    public function __construct(bool $includeArchive = false)
+    {
+        $this->tables = new EventTables('maa_event_logging_authoritative_audit_log', $includeArchive, 'changes');
+    }
+
     /** Combines the given filters with AND. An omitted filter adds no condition. */
     public function build(AuthoritativeAuditAdminQueryRequestDTO $request): PdoPaginationQueryDescriptor
     {
         $filtered = $this->buildFilteredWhereAndParams($request);
-        $whereSql = $filtered['whereSql'];
-        $params = $filtered['params'];
-
-        $totalSql = 'SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log';
-        $filteredCountSql = 'SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log' . $whereSql;
-        $dataSql = AuthoritativeAuditRowMapper::SELECT . $whereSql;
+        [$totalSql, $totalParams] = $this->tables->count('', []);
+        [$filteredCountSql, $filteredCountParams] = $this->tables->count($filtered['whereSql'], $filtered['params']);
+        [$dataSql, $dataParams] = $this->tables->page(
+            AuthoritativeAuditRowMapper::COLUMNS,
+            $filtered['whereSql'],
+            $filtered['params'],
+            $request->page,
+            $request->perPage,
+            $request->sortDirection,
+        );
 
         return new PdoPaginationQueryDescriptor(
             totalSql: $totalSql,
-            totalParams: [],
+            totalParams: $totalParams,
             filteredCountSql: $filteredCountSql,
-            filteredCountParams: $params,
+            filteredCountParams: $filteredCountParams,
             dataSql: $dataSql,
-            dataParams: $params,
+            dataParams: $dataParams,
         );
     }
 

@@ -17,6 +17,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditAdminQueryInterface;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditQueryInterface;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditReportInterface;
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditArchiver;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditReader;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
@@ -85,6 +86,7 @@ final class EventLoggingBindingsTest extends TestCase
             DiagnosticsTelemetryReader::class,
             DeliveryOperationsReader::class,
             AuthoritativeAuditOutboxWorker::class,
+            AuthoritativeAuditArchiver::class,
             AuditTrailArchiver::class,
             SecuritySignalsArchiver::class,
             BehaviorTraceArchiver::class,
@@ -127,6 +129,7 @@ final class EventLoggingBindingsTest extends TestCase
         $this->assertInstanceOf(PDO::class, $pdo);
         $this->assertInstanceOf(ClockInterface::class, $clock);
 
+        $this->assertEquals(AuthoritativeAuditFactory::createArchiver($pdo, $clock), $container->get(AuthoritativeAuditArchiver::class));
         $this->assertEquals(AuditTrailFactory::createArchiver($pdo, $clock), $container->get(AuditTrailArchiver::class));
         $this->assertEquals(SecuritySignalsFactory::createArchiver($pdo, $clock), $container->get(SecuritySignalsArchiver::class));
         $this->assertEquals(BehaviorTraceFactory::createArchiver($pdo, $clock), $container->get(BehaviorTraceArchiver::class));

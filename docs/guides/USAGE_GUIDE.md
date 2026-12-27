@@ -24,7 +24,7 @@ You need:
 | `find()` of a reader, for large amounts of events | A query with filters, a limit and the position of the last event | A list of events, newest first | Throws when the database fails or a stored event is invalid |
 | `read()` of a reader, for large amounts of events | Optionally a cursor and a limit | Events one by one, oldest first | Throws while you iterate |
 | `summarize()` and `trend()` of a reader | A request with filters and a range of dates | Counts of events | Throws when the arguments are not valid or the database fails |
-| `archive()`, `deleteArchived()` and `deleteWithoutArchiving()` of an archiver, regularly | An age in days and optionally a limit | The number of moved or deleted events, and whether more are left | Throws when the database fails. Deleted events cannot be restored |
+| `archive()`, `deleteArchived()` and `deleteWithoutArchiving()` of an archiver, regularly | An age in days and optionally a limit | The number of moved or deleted events, and whether more are left | Throws when the database fails. Deleted events cannot be restored. AuthoritativeAudit has only `archive()` |
 | `run()` of the outbox worker, regularly | Optionally a limit | The numbers of copied, failed and waiting events | Throws when a database cannot be reached |
 
 ## Capabilities
@@ -385,7 +385,7 @@ Do not use cursor reads where every event must be processed exactly once.
 
 ## Archive and delete old events
 
-An archive keeps the table of recent events small. Only AuditTrail, SecuritySignals and BehaviorTrace have one so far. This example is for AuditTrail, and `SecuritySignalsFactory` and `BehaviorTraceFactory` have the same methods. Create the archive table from its file in the [schema index](../../schema/README.md#canonical-table-names) in the same database, and run the archiver regularly, such as once a day from cron:
+An archive keeps the table of recent events small. Only AuthoritativeAudit, AuditTrail, SecuritySignals and BehaviorTrace have one so far. This example is for AuditTrail, and `SecuritySignalsFactory` and `BehaviorTraceFactory` have the same methods. `AuthoritativeAuditFactory` has them too, but its archiver [only moves events](#archive-authoritative-audit-events). Create the archive table from its file in the [schema index](../../schema/README.md#canonical-table-names) in the same database, and run the archiver regularly, such as once a day from cron:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
@@ -410,6 +410,22 @@ $auditTrail = AuditTrailFactory::createReader($pdo, includeArchive: true);
 If you do not need old events at all, call `$archiver->deleteWithoutArchiving(olderThanDays: 90)` instead. It needs no archive table.
 
 **Boundary:** You decide how long events are kept, and your legal duties apply. The package has no default and never deletes an event by itself. Do not call the archiver inside a transaction. When you change a column of one table, change the other as well, or `archive()` throws. Use a reader with `includeArchive` for an export that can run at the same time as the archiver, because an event that is moved during the export disappears from the other reader.
+
+### Archive authoritative audit events
+
+The archiver of AuthoritativeAudit has only `archive()`. It moves events from the log to `maa_event_logging_authoritative_audit_log_archive`:
+
+```php
+use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
+
+AuthoritativeAuditFactory::createArchiver($pdo, $clock)->archive(olderThanDays: 365);
+
+$audit = AuthoritativeAuditFactory::createReader($pdo, includeArchive: true);
+```
+
+**Result:** Up to 10,000 old events are in the archive table, and the reader returns them together with those of the log. Repeat the call as above while more are left. The outbox still has every event.
+
+**Boundary:** The package deletes no audit event. If the log is in another database, create the archive table there and pass its connection to both calls. If you rebuild the log, use the [statement for a log with an archive](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance), or the reader returns archived events twice until the next `archive()`.
 
 ## Use your own policy
 

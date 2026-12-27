@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\AuthoritativeAudit\Repository;
+
+use DateTimeImmutable;
+use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
+use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
+
+/**
+ * Moves old authoritative audit events of the log. It deletes no event and never touches the outbox.
+ *
+ * @internal
+ */
+interface AuthoritativeAuditArchiveInterface
+{
+    /**
+     * Takes the oldest events first, and only those before the date.
+     *
+     * @throws AuthoritativeAuditStorageException
+     */
+    public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
+}
