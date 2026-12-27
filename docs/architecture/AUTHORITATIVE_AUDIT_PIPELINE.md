@@ -64,7 +64,7 @@ The event then passes through PHP, so `max_allowed_packet` of the log's server m
 The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) owns the behavior of the archiver. This design is specific to AuthoritativeAudit:
 
 - **Only the log has an archive.** The archiver moves its rows and never uses the outbox or the pending table. The archive table is in the database of the log.
-- **The worker does not know the archive.** It is optional, so the worker cannot depend on it. When the worker copies an event again that was archived in the meantime, the log and the archive both have it. The next `archive()` removes it from the log and keeps the archived row. Both rows come from the same immutable outbox row, so nothing is lost.
+- **The worker does not know the archive.** It is optional, so the worker cannot depend on it. When the worker copies an event again that was archived in the meantime, the log and the archive both have it. A later `archive()` that reaches the event removes it from the log and keeps the archived row. Both rows come from the same immutable outbox row, so nothing is lost.
 - **A payload is not sorted.** It can be larger than the sort buffer of the server. A read therefore sorts the rows of both tables without it, and then looks it up by the event ID.
 
 ## Maintenance
@@ -101,10 +101,10 @@ WHERE p.event_id IS NULL AND a.event_id IS NULL AND o.id BETWEEN 1 AND 1000
 ORDER BY o.id;
 ```
 
-It needs the archive in the database of the outbox. With an archive in another database, use the first statement, and call `archive()` when the worker has finished. This removes the events from the log that the archive already has. Until then, a reader that includes the archive returns and counts them twice.
+It needs the archive in the database of the outbox. With an archive in another database, use the first statement, and call `archive()` when the worker has finished. Use an age that is not higher than any that you have archived with, and repeat the call while `hasMore` is true. This removes the events from the log that the archive already has. Until then, a reader that includes the archive returns and counts them twice.
 
-- **If the archive was lost,** create the table again and run the second statement. The events come back to the log, and the next `archive()` moves them.
-- **To empty the log** while the archive has events, use `DELETE`. `TRUNCATE` or a new table restarts the IDs, and `archive()` cannot move an event whose ID another archived event has. If you want to rebuild the archive as well, empty both tables, use the first statement, let the worker run, and call `archive()`.
+- **If the archive was lost,** create the table again and run the second statement. The events come back to the log, and `archive()` moves them again when they are old enough.
+- **To empty the log** while the archive has events, use `DELETE`. `TRUNCATE` or a new table restarts the IDs, and `archive()` cannot move an event whose ID another archived event has. If you want to rebuild the archive as well, empty both tables, use the first statement, let the worker run, and call `archive()` until `hasMore` is false.
 
 - **An event without an outbox row** has the last error `The outbox has no row for the event.` Retrying does not help. It means that the host recorded outside a transaction and the outbox row failed, or that someone deleted the outbox row. Find out which change has no audit record, and then remove the pending rows:
 

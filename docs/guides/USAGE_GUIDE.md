@@ -425,7 +425,7 @@ $audit = AuthoritativeAuditFactory::createReader($pdo, includeArchive: true);
 
 **Result:** Up to 10,000 old events are in the archive table, and the reader returns them together with those of the log. Repeat the call as above while more are left. The outbox still has every event.
 
-**Boundary:** The package deletes no audit event. If the log is in another database, create the archive table there and pass its connection to both calls. If you rebuild the log, use the [statement for a log with an archive](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance), or the reader returns archived events twice until the next `archive()`.
+**Boundary:** The package deletes no audit event. If the log is in another database, create the archive table there and pass its connection to both calls. If you rebuild the log, use the [statement for a log with an archive](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance), or the reader returns archived events twice until `archive()` has removed them from the log again.
 
 ## Use your own policy
 

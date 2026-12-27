@@ -42,7 +42,7 @@ final class AuthoritativeAuditFactory
      * @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica.
      * @param bool $includeArchive Whether to read the archive table as well, which must then exist. Every method then
      *     returns and counts the events of both tables as if they were in one. An event that the worker copied to the log
-     *     again after it was archived counts twice until the next `archive()`.
+     *     again after it was archived counts twice until `archive()` has removed it from there.
      */
     public static function createReader(PDO $pdo, bool $includeArchive = false): AuthoritativeAuditReader
     {
