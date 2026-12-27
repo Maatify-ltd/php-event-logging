@@ -59,6 +59,7 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
         ?int $targetId = null,
         string $status = 'success',
         int $attemptNo = 0,
+        ?string $deliveryId = null,
         ?string $scheduledAt = null,
         ?string $completedAt = null,
         ?string $correlationId = null,
@@ -72,15 +73,15 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
     ): void {
         $stmt = $this->pdo->prepare('INSERT INTO maa_event_logging_delivery_operations (
             event_id, channel, operation_type, actor_type, actor_id, target_type, target_id,
-            status, attempt_no, scheduled_at, completed_at, correlation_id, request_id,
+            status, attempt_no, delivery_id, scheduled_at, completed_at, correlation_id, request_id,
             provider, provider_message_id, error_code, error_message, metadata, occurred_at
         ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )');
 
         $stmt->execute([
             $eventId, $channel, $operationType, $actorType, $actorId, $targetType, $targetId,
-            $status, $attemptNo, $scheduledAt, $completedAt, $correlationId, $requestId,
+            $status, $attemptNo, $deliveryId, $scheduledAt, $completedAt, $correlationId, $requestId,
             $provider, $providerMessageId, $errorCode, $errorMessage, $metadata, $occurredAt,
         ]);
     }
@@ -359,6 +360,7 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
             actorId: 10,
             targetType: 'DOC',
             targetId: 20,
+            deliveryId: 'delivery-1',
             scheduledAt: '2023-06-01 10:00:00',
             completedAt: '2023-06-01 11:00:00',
             correlationId: 'corr-1',
@@ -388,6 +390,7 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
             'actorId' => ['actorId', 'actor_id', 10],
             'targetType' => ['targetType', 'target_type', 'DOC'],
             'targetId' => ['targetId', 'target_id', 20],
+            'deliveryId' => ['deliveryId', 'delivery_id', 'delivery-1'],
             'scheduledAt' => ['scheduledAt', 'scheduled_at', '2023-06-01 10:00:00'],
             'completedAt' => ['completedAt', 'completed_at', '2023-06-01 11:00:00'],
             'correlationId' => ['correlationId', 'correlation_id', 'corr-1'],

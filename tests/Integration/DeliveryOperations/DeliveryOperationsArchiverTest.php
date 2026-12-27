@@ -47,9 +47,9 @@ final class DeliveryOperationsArchiverTest extends DeletingArchiverTestCase
     protected static function completeEvent(): string
     {
         return <<<'SQL'
-            (id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at,
+            (id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, delivery_id, scheduled_at,
              completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at)
-            VALUES (41, 'e41', 'sms', 'إرسال 🙂', 'user', 'Ab', 'customer', 'aB', 'failed', 4294967295, '2025-01-08 09:00:00.000001',
+            VALUES (41, 'e41', 'sms', 'إرسال 🙂', 'user', 'Ab', 'customer', 'aB', 'failed', 4294967295, 'dE-1', '2025-01-08 09:00:00.000001',
              '2025-01-08 09:30:00.000002', 'corr', 'req', 'provider', 'message', 'E1', 'خطأ 🙂', '{"a": [1, 2.50, null], "ب": {}}', '2025-01-08 09:59:59.999999')
             SQL;
     }

@@ -9,7 +9,7 @@ use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\Exceptions\Exception\Validation\InvalidArgumentMaatifyException;
 
 /**
- * Rejects an invalid delivery operations command value, primitive query or age of old events.
+ * Rejects an invalid delivery operations command value, primitive query, age of old events or retry setting.
  */
 final class DeliveryOperationsInvalidArgumentException extends InvalidArgumentMaatifyException implements EventLoggingExceptionInterface
 {
@@ -32,5 +32,20 @@ final class DeliveryOperationsInvalidArgumentException extends InvalidArgumentMa
     public static function invalidAge(int $max): self
     {
         return new self('olderThanDays must be from 1 to ' . $max);
+    }
+    /** A wait before an attempt is out of range, or not longer than the wait before it. */
+    public static function invalidWaits(int $max): self
+    {
+        return new self('Each wait must be an integer from 1 to ' . $max . ' seconds and longer than the one before.');
+    }
+    /** A claim cannot last this long. */
+    public static function invalidClaim(int $max): self
+    {
+        return new self('claimSeconds must be from 1 to ' . $max);
+    }
+    /** An attempt that failed has a number from 1. */
+    public static function invalidAttempt(): self
+    {
+        return new self('The number of a failed attempt must be 1 or greater.');
     }
 }

@@ -24,6 +24,7 @@ final class DeliveryOperationsAdminPageResultDTOTest extends TestCase
             targetId: '43',
             status: 'stat-1',
             attemptNo: 0,
+            deliveryId: null,
             scheduledAt: null,
             completedAt: null,
             correlationId: null,

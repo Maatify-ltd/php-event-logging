@@ -79,6 +79,11 @@ final class DeliveryOperationsQueryMysqlRepository implements DeliveryOperations
             $params['status'] = $query->status;
         }
 
+        if ($query->deliveryId !== null) {
+            $conditions[] = 'delivery_id = :delivery_id';
+            $params['delivery_id'] = $query->deliveryId;
+        }
+
         if ($query->requestId !== null) {
             $conditions[] = 'request_id = :request_id';
             $params['request_id'] = $query->requestId;

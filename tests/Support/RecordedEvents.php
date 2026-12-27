@@ -159,6 +159,7 @@ final class RecordedEvents
                 'attemptNo' => [11, 11],
                 'actorId' => [12, '12'],
                 'targetId' => [self::UUID, self::UUID],
+                'deliveryId' => [13, '13'],
                 'scheduledAt' => [$scheduled, $scheduled],
                 'completedAt' => [$completed, $completed],
                 'metadata' => $metadata,

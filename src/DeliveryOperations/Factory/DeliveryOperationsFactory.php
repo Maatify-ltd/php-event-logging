@@ -8,8 +8,11 @@ use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsA
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsArchiveMysqlRepository;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsQueryMysqlRepository;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsReportMysqlRepository;
+use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsRetryMysqlRepository;
+use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsReader;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsPolicyInterface;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsWriterMysqlRepository;
@@ -17,7 +20,7 @@ use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRecorder;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the delivery operation recorder, reader and archiver with their MySQL storage. */
+/** Builds the delivery operation recorder, reader, archiver and retries with their MySQL storage. */
 final class DeliveryOperationsFactory
 {
     /**
@@ -52,5 +55,17 @@ final class DeliveryOperationsFactory
     public static function createArchiver(PDO $pdo, ClockInterface $clock): DeliveryOperationsArchiver
     {
         return new DeliveryOperationsArchiver(new DeliveryOperationsArchiveMysqlRepository($pdo), $clock);
+    }
+
+    /**
+     * @param PDO $pdo Connection in autocommit mode to the database that records the events.
+     * @param array<int> $waits Seconds before the second attempt, the third and so on. Each wait is longer than the one
+     *     before. A delivery has one attempt more than there are waits: five by default.
+     * @throws DeliveryOperationsInvalidArgumentException When a wait is not an integer from 1 to 31,536,000 (365 days in
+     *     seconds), or not longer than the one before.
+     */
+    public static function createRetries(PDO $pdo, ClockInterface $clock, array $waits = DeliveryOperationsRetries::DEFAULT_WAITS): DeliveryOperationsRetries
+    {
+        return new DeliveryOperationsRetries(new DeliveryOperationsRetryMysqlRepository($pdo), $clock, $waits);
     }
 }

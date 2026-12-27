@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Common;
 
 /**
- * Identifier of an actor, entity, subject or target, which the host owns and the package stores as text.
+ * Identifier of an actor, entity, subject, target or delivery, which the host owns and the package stores as text.
  *
  * @internal
  */

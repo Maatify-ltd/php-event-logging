@@ -86,7 +86,7 @@ These events must not contain personal data in names, metadata or error summarie
 
 **Question:** What happened to this message, job or webhook?
 
-**Use it for:** each state that asynchronous work reaches, with the attempt number and the provider's message ID or error code.
+**Use it for:** each state that asynchronous work reaches, with the attempt number and the provider's message ID or error code. Give every event of one delivery the same delivery ID.
 
 **Do not use it for:** the business change that started the work.
 

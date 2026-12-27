@@ -22,6 +22,7 @@ Reading does not pass through the recorder. Each domain has its own [cursor read
 | Policy | Normalize and check the values that its domain's interface names | Access storage, have side effects or decide what a failure means |
 | Writer, query and report repository | Run SQL, map rows and throw the domain's exceptions | Apply write policy, hide a failure or log anything |
 | Outbox worker | Copy AuthoritativeAudit events to the log, count failed attempts, and set an event aside | Change the outbox, contain SQL or schedule itself |
+| Delivery retries | Compute the next attempt, claim the deliveries that are due with a new event, and find those that failed permanently | Send, change an event, contain SQL or schedule themselves |
 | Archiver | Move old events of its domain to the archive table, or delete them permanently, when the host asks for it | Delete an AuthoritativeAudit event, choose the age of the events, contain SQL or schedule itself |
 | Host | Choose the domain, supply the connection, clock and identifiers, own the transaction and present the results | Query the package's tables instead of using its read contracts, except for the [maintenance of the pending table](AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance) |
 
@@ -35,7 +36,7 @@ Reading does not pass through the recorder. Each domain has its own [cursor read
 
 The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#5-construction) lists the entry points. All of them are optional: the host can always construct a recorder or a reader from its parts. Their design follows these rules:
 
-- **Factories.** Each domain has its own factory. It receives every dependency as an argument and returns the recorder, the reader or the archiver of that domain, and in AuthoritativeAudit also the outbox worker, never a common type that would hide the domain.
+- **Factories.** Each domain has its own factory. It receives every dependency as an argument and returns the recorder, the reader or the archiver of that domain, in AuthoritativeAudit also the outbox worker, and in DeliveryOperations also the retries, never a common type that would hide the domain.
 - **Fallback logger.** Only the factories of the five fail-open domains accept a PSR-3 logger. The AuthoritativeAudit factory accepts none, because a logger must not weaken its failure behavior. Only a logger that is explicitly documented as diagnostic could be added there, and the failure would still have to reach the caller. The provider factory and the container definitions never pass it one.
 - **Providers.** `EventLoggingProvider` has one typed accessor for each recorder, and `EventReadingProvider` one for each reader. They are separate, so that code that records gets no access to stored events. [EL-DEC-016](../decisions/EL-DEC-016-EVENT-READERS.md) records this. Each is a plain class that implements no framework's service provider interface. Neither has a method that records, reads, routes or takes a domain name, and there must be no manager class that does. An interface for a provider may be added later if it stays independent of frameworks.
 - **Container definitions.** `EventLoggingBindings` is a convenience for the host's container and never a required step. It must not bring in a framework or a container package, and it follows the same rules as the provider factory.
@@ -56,7 +57,7 @@ Storage code always throws, in every domain. When an event is recorded, only the
 - **AuthoritativeAudit** lets it reach the caller, because an audited change must not happen without its record.
 - **The other five recorders** catch every `Throwable` and return normally, because a logging problem must not interrupt the host.
 
-The [outbox worker](AUTHORITATIVE_AUDIT_PIPELINE.md) runs after recording. It counts a failure that belongs to one event and continues, and lets every other failure reach the caller. An archiver lets every failure reach the caller, also in a fail-open domain, because the host runs it as a job of its own.
+The [outbox worker](AUTHORITATIVE_AUDIT_PIPELINE.md) runs after recording. It counts a failure that belongs to one event and continues, and lets every other failure reach the caller. An archiver and the delivery retries let every failure reach the caller, also in a fail-open domain, because the host runs them as jobs of their own. A delivery that could not be claimed must not be sent.
 
 Two rules protect the fail-open recorders:
 

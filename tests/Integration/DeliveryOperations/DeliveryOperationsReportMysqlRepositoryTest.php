@@ -201,7 +201,7 @@ final class DeliveryOperationsReportMysqlRepositoryTest extends TestCase
     {
         $row = [
             'channel' => 'sms', 'operation_type' => 'job_run', 'actor_type' => 'admin', 'actor_id' => '9', 'target_type' => 'phone', 'target_id' => '5',
-            'status' => 'FAILED', 'attempt_no' => 3, 'scheduled_at' => '2025-01-01 08:00:00', 'completed_at' => '2025-01-01 09:00:00',
+            'status' => 'FAILED', 'attempt_no' => 3, 'delivery_id' => 'delivery-2', 'scheduled_at' => '2025-01-01 08:00:00', 'completed_at' => '2025-01-01 09:00:00',
             'correlation_id' => 'corr-2', 'request_id' => 'req-2', 'provider' => 'p1', 'provider_message_id' => 'message-2',
             'error_code' => 'timeout', 'error_message' => 'took 100% of the time', 'metadata' => '{"batch":{"no":7}}',
         ];
@@ -216,7 +216,7 @@ final class DeliveryOperationsReportMysqlRepositoryTest extends TestCase
             $this->insert('2025-01-01 11:00:00', [$column => null] + $row);
         }
         $this->insert('2025-01-01 11:00:00', ['scheduled_at' => '2024-12-01 00:00:00', 'completed_at' => '2024-12-01 00:00:00', 'attempt_no' => 1] + $row);
-        $this->assertSame(31, $this->inserted);
+        $this->assertSame(33, $this->inserted);
 
         $request = (new ReflectionClass(DeliveryOperationsAdminQueryRequestDTO::class))->newInstanceArgs($filters + [
             'after' => self::request()->after, 'before' => self::request()->before, 'page' => 5, 'perPage' => 1, 'sortDirection' => 'ASC',
@@ -234,31 +234,31 @@ final class DeliveryOperationsReportMysqlRepositoryTest extends TestCase
     /** @return iterable<string, array{array<string, mixed>, int}> */
     public static function filters(): iterable
     {
-        yield 'none' => [[], 31];
+        yield 'none' => [[], 33];
         yield 'id' => [['id' => 1], 1];
         yield 'eventId' => [['eventId' => 'event-2'], 1];
         foreach (['channel' => 'sms', 'operationType' => 'job_run', 'status' => 'FAILED'] as $filter => $value) {
-            yield $filter => [[$filter => $value], 30];
+            yield $filter => [[$filter => $value], 32];
         }
         $optional = [
-            'actorType' => 'admin', 'actorId' => '9', 'targetType' => 'phone', 'targetId' => '5', 'correlationId' => 'corr-2', 'requestId' => 'req-2',
+            'actorType' => 'admin', 'actorId' => '9', 'targetType' => 'phone', 'targetId' => '5', 'deliveryId' => 'delivery-2', 'correlationId' => 'corr-2', 'requestId' => 'req-2',
             'provider' => 'p1', 'providerMessageId' => 'message-2', 'errorCode' => 'timeout', 'errorMessageLike' => '100%',
         ];
         foreach ($optional as $filter => $value) {
-            yield $filter => [[$filter => $value], 29];
+            yield $filter => [[$filter => $value], 31];
         }
-        yield 'attemptNoMin' => [['attemptNoMin' => 3], 30];
-        yield 'attemptNoMax' => [['attemptNoMax' => 3], 30];
+        yield 'attemptNoMin' => [['attemptNoMin' => 3], 32];
+        yield 'attemptNoMax' => [['attemptNoMax' => 3], 32];
         foreach (['scheduled' => '2025-01-01T08:00Z', 'completed' => '2025-01-01T09:00Z'] as $date => $time) {
-            yield "{$date}After" => [["{$date}After" => new DateTimeImmutable($time)], 29];
-            yield "{$date}Before" => [["{$date}Before" => new DateTimeImmutable($time)], 29];
+            yield "{$date}After" => [["{$date}After" => new DateTimeImmutable($time)], 31];
+            yield "{$date}Before" => [["{$date}Before" => new DateTimeImmutable($time)], 31];
         }
-        yield 'metadataFilters' => [['metadataFilters' => ['$.batch.no' => 7]], 30];
-        foreach (['actorType', 'actorId', 'targetType', 'targetId', 'scheduledAt', 'completedAt', 'correlationId', 'requestId', 'provider', 'providerMessageId', 'errorCode', 'errorMessage'] as $field) {
+        yield 'metadataFilters' => [['metadataFilters' => ['$.batch.no' => 7]], 32];
+        foreach (['actorType', 'actorId', 'targetType', 'targetId', 'deliveryId', 'scheduledAt', 'completedAt', 'correlationId', 'requestId', 'provider', 'providerMessageId', 'errorCode', 'errorMessage'] as $field) {
             yield "$field is null" => [['nullStateFilters' => [$field => true]], 1];
-            yield "$field is not null" => [['nullStateFilters' => [$field => false]], 30];
+            yield "$field is not null" => [['nullStateFilters' => [$field => false]], 32];
         }
-        yield 'several' => [['channel' => 'sms', 'status' => 'FAILED', 'provider' => 'p1', 'attemptNoMin' => 2], 26];
+        yield 'several' => [['channel' => 'sms', 'status' => 'FAILED', 'provider' => 'p1', 'attemptNoMin' => 2], 28];
     }
 
     #[DataProvider('intervals')]

@@ -49,6 +49,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
             status: 'stat-1',
             attemptNoMin: 1,
             attemptNoMax: 3,
+            deliveryId: 'delivery-1',
             correlationId: 'cor-1',
             requestId: 'req-1',
             provider: 'prov-1',
@@ -67,7 +68,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
 
         $descriptor = $this->builder->build($request);
 
-        $expectedWhere = ' WHERE id = :id AND event_id = :event_id AND channel = :channel AND operation_type = :operation_type AND actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND status = :status AND attempt_no >= :attempt_no_min AND attempt_no <= :attempt_no_max AND correlation_id = :correlation_id AND request_id = :request_id AND provider = :provider AND provider_message_id = :provider_message_id AND error_code = :error_code AND error_message LIKE :error_message_like ESCAPE \'\\\\\' AND scheduled_at >= :scheduled_after AND scheduled_at <= :scheduled_before AND completed_at >= :completed_after AND completed_at <= :completed_before AND occurred_at >= :after AND occurred_at <= :before AND (SELECT JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_1) = 1 AND JSON_CONTAINS(metadata, :meta_value_1, :meta_path_value_1) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_2) = 1 AND JSON_CONTAINS(metadata, :meta_value_2, :meta_path_value_2) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_3) = 1 AND JSON_CONTAINS(metadata, :meta_value_3, :meta_path_value_3) = 1 FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) = 1 AND actor_id IS NULL AND target_id IS NOT NULL';
+        $expectedWhere = ' WHERE id = :id AND event_id = :event_id AND channel = :channel AND operation_type = :operation_type AND actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND status = :status AND attempt_no >= :attempt_no_min AND attempt_no <= :attempt_no_max AND delivery_id = :delivery_id AND correlation_id = :correlation_id AND request_id = :request_id AND provider = :provider AND provider_message_id = :provider_message_id AND error_code = :error_code AND error_message LIKE :error_message_like ESCAPE \'\\\\\' AND scheduled_at >= :scheduled_after AND scheduled_at <= :scheduled_before AND completed_at >= :completed_after AND completed_at <= :completed_before AND occurred_at >= :after AND occurred_at <= :before AND (SELECT JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_1) = 1 AND JSON_CONTAINS(metadata, :meta_value_1, :meta_path_value_1) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_2) = 1 AND JSON_CONTAINS(metadata, :meta_value_2, :meta_path_value_2) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_3) = 1 AND JSON_CONTAINS(metadata, :meta_value_3, :meta_path_value_3) = 1 FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) = 1 AND actor_id IS NULL AND target_id IS NOT NULL';
 
         $expectedParams = [
             'id' => 5,
@@ -81,6 +82,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
             'status' => 'stat-1',
             'attempt_no_min' => 1,
             'attempt_no_max' => 3,
+            'delivery_id' => 'delivery-1',
             'correlation_id' => 'cor-1',
             'request_id' => 'req-1',
             'provider' => 'prov-1',
@@ -126,7 +128,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
     public static function nullStateFields(): iterable
     {
         $columns = [
-            'actorType' => 'actor_type', 'actorId' => 'actor_id', 'targetType' => 'target_type', 'targetId' => 'target_id',
+            'actorType' => 'actor_type', 'actorId' => 'actor_id', 'targetType' => 'target_type', 'targetId' => 'target_id', 'deliveryId' => 'delivery_id',
             'scheduledAt' => 'scheduled_at', 'completedAt' => 'completed_at', 'correlationId' => 'correlation_id',
             'requestId' => 'request_id', 'provider' => 'provider', 'providerMessageId' => 'provider_message_id',
             'errorCode' => 'error_code', 'errorMessage' => 'error_message',

@@ -27,12 +27,7 @@ When a person asks for erasure, prefer to anonymize events in the five fail-open
 
 ## Delivery retries
 
-DeliveryOperations records attempts and does not perform them. The package does not compute the next attempt yet, and sending stays with the host. Retries must meet these requirements:
-
-- **Bounded.** Retries must have a limit. The baseline is five attempts.
-- **Exponential backoff.** The wait must grow after each attempt, for example 1 minute, 5 minutes, 15 minutes, 1 hour and 6 hours. The times are an example, but the backoff is not.
-- **A final state.** After the last attempt, a terminal failure must be recorded. The package has the status `FAILED_PERMANENT` for this.
-- **Discoverable.** Terminal failures must be findable by a query or in the host's interface.
+DeliveryOperations has [retries](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries), as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided. Sending stays with the host. A queue table and message content are not part of the design.
 
 ## Further test measurements
 

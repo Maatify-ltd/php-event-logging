@@ -146,6 +146,9 @@ final class DomainFactoryTest extends TestCase
             $expected[] = 'createOutboxWorker';
         }
         $expected[] = 'createArchiver';
+        if ($factory === DeliveryOperationsFactory::class) {
+            $expected[] = 'createRetries';
+        }
         $this->assertSame($expected, array_column($methods, 'name'));
     }
 

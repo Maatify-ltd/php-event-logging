@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * A reader that includes the archive must answer as if no event had been moved.
  *
- * @phpstan-type Filters array{actorType?: string, actorId?: string, channel?: string, operationType?: string, targetType?: string, targetId?: string, status?: string, requestId?: string, correlationId?: string}
+ * @phpstan-type Filters array{actorType?: string, actorId?: string, channel?: string, operationType?: string, targetType?: string, targetId?: string, status?: string, deliveryId?: string, requestId?: string, correlationId?: string}
  */
 #[CoversClass(EventTables::class)]
 final class DeliveryOperationsArchiveReadTest extends TestCase
@@ -48,10 +48,10 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
         for ($id = 1; $id <= 60; ++$id) {
             $i = $id % 30;
             $this->pdo->prepare('INSERT INTO ' . self::EVENTS . ' (id, event_id, channel, operation_type, actor_type, actor_id, target_type,'
-                . ' target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id,'
-                . ' error_code, error_message, metadata, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([
+                . ' target_id, status, attempt_no, delivery_id, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id,'
+                . ' error_code, error_message, metadata, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([
                     $id, "event-$id", 'channel' . $i % 2, 'type' . $i % 4, $i % 7 === 0 ? null : 'actor' . $i % 2, $i % 7 === 0 ? null : $i % 3,
-                    $i % 5 === 0 ? null : 'type' . $i % 5, $i % 5 === 0 ? null : $i % 3, 'status' . $i % 3, $i % 4,
+                    $i % 5 === 0 ? null : 'type' . $i % 5, $i % 5 === 0 ? null : $i % 3, 'status' . $i % 3, $i % 4, 'delivery' . $i % 10,
                     $i % 4 === 0 ? null : sprintf('2025-01-%02d 09:00:00', 1 + $i % 10), $i % 3 === 0 ? null : sprintf('2025-01-%02d 11:00:00', 1 + $i % 10),
                     'corr' . $i % 5, 'req' . $i % 6, $i % 4 === 0 ? null : 'provider' . $i % 4, "message-$i", $i % 3 === 0 ? null : 'E' . $i % 3,
                     $i % 3 === 0 ? null : "100% of $i failed", "{\"i\": $id, \"batch\": {\"no\": " . $i % 3 . '}}', sprintf('2025-01-%02d 10:00:00', 1 + $i % 10),
@@ -118,6 +118,7 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
         yield 'none' => [[]];
         yield 'actor' => [['actorType' => 'actor1', 'actorId' => '1']];
         yield 'operation' => [['channel' => 'channel1', 'operationType' => 'type1', 'status' => 'status1']];
+        yield 'delivery' => [['deliveryId' => 'delivery1']];
         yield 'target' => [['targetType' => 'type1', 'targetId' => '1']];
         yield 'request and correlation' => [['requestId' => 'req1', 'correlationId' => 'corr1']];
     }
@@ -149,7 +150,7 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
         });
     }
 
-    /** @param array{id?: int, eventId?: string, attemptNoMin?: int, attemptNoMax?: int, provider?: string, providerMessageId?: string, errorCode?: string, errorMessageLike?: string, metadataFilters?: array<string, int>, scheduledAfter?: DateTimeImmutable, scheduledBefore?: DateTimeImmutable, completedAfter?: DateTimeImmutable, completedBefore?: DateTimeImmutable, nullStateFilters?: array<string, bool>} $filters */
+    /** @param array{id?: int, eventId?: string, attemptNoMin?: int, attemptNoMax?: int, deliveryId?: string, provider?: string, providerMessageId?: string, errorCode?: string, errorMessageLike?: string, metadataFilters?: array<string, int>, scheduledAfter?: DateTimeImmutable, scheduledBefore?: DateTimeImmutable, completedAfter?: DateTimeImmutable, completedBefore?: DateTimeImmutable, nullStateFilters?: array<string, bool>} $filters */
     #[DataProvider('adminFilters')]
     public function testTheOtherAdminFiltersApplyToBothTables(array $filters, int $expected): void
     {
@@ -170,6 +171,7 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
         yield 'other ID' => [['id' => 3], 1];
         yield 'event ID' => [['eventId' => 'event-2'], 1];
         yield 'attempts' => [['attemptNoMin' => 1, 'attemptNoMax' => 2], 30];
+        yield 'delivery' => [['deliveryId' => 'delivery3'], 6];
         yield 'provider' => [['provider' => 'provider1', 'providerMessageId' => 'message-5'], 2];
         yield 'error' => [['errorCode' => 'E1', 'errorMessageLike' => '% of 1 failed'], 2];
         yield 'metadata' => [['metadataFilters' => ['$.batch.no' => 1, '$.i' => 31]], 1];
@@ -182,9 +184,9 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
     {
         $this->pdo->exec('UPDATE ' . self::EVENTS . " SET actor_type = 'user', actor_id = 'Ab', target_type = 'customer', target_id = 'aB',"
             . " scheduled_at = '2025-01-01 09:00:00.000001', completed_at = '2025-01-01 09:00:00.000002', provider = 'provider',"
-            . " error_code = 'E1', error_message = 'text', attempt_no = 4294967295 WHERE id IN (1, 60)");
+            . " error_code = 'E1', error_message = 'text', attempt_no = 4294967295, delivery_id = 'dE-1' WHERE id IN (1, 60)");
         $this->archive();
-        $columns = 'id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at,'
+        $columns = 'id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, delivery_id, scheduled_at,'
             . ' completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message';
         $statement = $this->pdo->query("(SELECT $columns FROM " . self::EVENTS . ' WHERE id IN (1, 60)) UNION ALL'
             . " (SELECT $columns FROM " . self::ARCHIVE . ' WHERE id IN (1, 60)) ORDER BY id');
@@ -202,7 +204,7 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
                 $this->assertSame($event->id, $event->metadata['i'] ?? null);
                 $read[$event->id] = [
                     $event->id, $event->eventId, $event->channel, $event->operationType, $event->actorType, $event->actorId, $event->targetType,
-                    $event->targetId, $event->status, $event->attemptNo, $event->scheduledAt?->format('Y-m-d H:i:s.u'),
+                    $event->targetId, $event->status, $event->attemptNo, $event->deliveryId, $event->scheduledAt?->format('Y-m-d H:i:s.u'),
                     $event->completedAt?->format('Y-m-d H:i:s.u'), $event->correlationId, $event->requestId, $event->provider,
                     $event->providerMessageId, $event->errorCode, $event->errorMessage,
                 ];

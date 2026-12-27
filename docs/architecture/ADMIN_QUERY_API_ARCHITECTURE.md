@@ -81,7 +81,7 @@ AuditTrail and BehaviorTrace were approved with the opposite rule: an ID filter 
 
 ### DeliveryOperations filters every stored column
 
-The package offers a filter for every column of the DeliveryOperations table, and the host decides which ones to use. Some of these columns have no index, including `provider`, `error_code`, `attempt_no`, `scheduled_at` and `metadata`.
+The package offers a filter for every column of the DeliveryOperations table, and the host decides which ones to use. Some of these columns have no index, including `provider`, `error_code`, `attempt_no` and `metadata`. `scheduled_at` is indexed only together with `status`.
 
 These filters must not be removed silently because of their cost. If a need for an index is proven, it is a separate schema change.
 

@@ -108,7 +108,7 @@ $page = $events->auditTrail()->paginate(new AuditTrailAdminQueryRequestDTO(
 ));
 ```
 
-The [Usage Guide](docs/guides/USAGE_GUIDE.md) continues with authoritative audit events and their worker, request data shared by several events, reading, reports, archiving, containers and custom policies. The [examples](examples/) are runnable scripts.
+The [Usage Guide](docs/guides/USAGE_GUIDE.md) continues with authoritative audit events and their worker, request data shared by several events, reading, reports, delivery retries, archiving, containers and custom policies. The [examples](examples/) are runnable scripts.
 
 ---
 
@@ -128,6 +128,7 @@ The [Usage Guide](docs/guides/USAGE_GUIDE.md) continues with authoritative audit
 * **Read large amounts of events:** `find()` on a reader, newest first, and `read()`, oldest first.
 * **Count events for reports:** `summarize()` and `trend()` on every reader.
 * **Make authoritative audit events readable:** `run()` on `AuthoritativeAuditOutboxWorker`, which the host calls regularly.
+* **Try failed deliveries again:** `claimDue()` on `DeliveryOperationsRetries`, which the host calls regularly. The host sends.
 * **Archive and delete old events:** `AuditTrailArchiver`, `SecuritySignalsArchiver`, `BehaviorTraceArchiver`, `DiagnosticsTelemetryArchiver` and `DeliveryOperationsArchiver`, which the host calls regularly with its own retention period. `AuthoritativeAuditArchiver` only moves events and deletes none.
 * **Construct:** `EventLoggingProviderFactory`, one factory per domain, or `EventLoggingBindings::definitions()` for a container.
 * **Customize:** one policy interface per domain.

@@ -11,6 +11,7 @@ use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryChannelEnum;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryOperationTypeEnum;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 
 /**
  * One delivery operation to record, as the host supplies it.
@@ -24,12 +25,15 @@ final readonly class RecordDeliveryOperationCommand
 {
     public ?string $actorId;
     public ?string $targetId;
+    public ?string $deliveryId;
 
     /**
      * @param int $attemptNo Number of this attempt; 0 when nothing was attempted yet. An event with a number above
      *     4,294,967,295 is not stored.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
+     * @param int|string|null $deliveryId Your own ID of the delivery, the same for all its events and different for every
+     *     other delivery. Retries need it: {@see DeliveryOperationsRetries}.
      * @param DateTimeImmutable|null $scheduledAt When the work is due. An event with a date that MySQL cannot store, such as
      *     one after the year 9999, is not stored.
      * @param DateTimeImmutable|null $completedAt When the work ended, with the same limit as `$scheduledAt`.
@@ -49,6 +53,7 @@ final readonly class RecordDeliveryOperationCommand
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,
+        int|string|null $deliveryId = null,
         public ?DateTimeImmutable $scheduledAt = null,
         public ?DateTimeImmutable $completedAt = null,
         public ?string $provider = null,
@@ -68,12 +73,13 @@ final readonly class RecordDeliveryOperationCommand
         if ($this->attemptNo < 0) {
             throw new DeliveryOperationsInvalidArgumentException('Delivery operation attempt number must be zero or greater.');
         }
-        foreach (['actorId' => $actorId, 'targetId' => $targetId] as $field => $value) {
+        foreach (['actorId' => $actorId, 'targetId' => $targetId, 'deliveryId' => $deliveryId] as $field => $value) {
             if ($value !== null && ! HostId::isValid($value)) {
                 throw new DeliveryOperationsInvalidArgumentException(sprintf('Delivery operation %s %s', $field, HostId::RULE));
             }
         }
         $this->actorId = HostId::toText($actorId);
         $this->targetId = HostId::toText($targetId);
+        $this->deliveryId = HostId::toText($deliveryId);
     }
 }
