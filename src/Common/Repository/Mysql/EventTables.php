@@ -21,7 +21,8 @@ final readonly class EventTables
     /**
      * @param string|null $largeColumn A column whose values can be larger than the sort buffer of the server, 256 KB by
      *     default. `select()` and `page()` return it after the other columns, but keep it out of the sort. MySQL sorts with
-     *     every other selected column, and one such value would make the query fail for every event.
+     *     every other column that the query reads, and one such value would make the query fail for every event. A
+     *     condition on this column must therefore come from `largeColumnCondition()`.
      */
     public function __construct(private string $table, private bool $includeArchive, private ?string $largeColumn = null) {}
 
@@ -54,7 +55,7 @@ final readonly class EventTables
     private function both(string $columns, string $where, array $params, string $end = ''): array
     {
         return [
-            "(SELECT $columns FROM {$this->table}$where$end) UNION ALL (SELECT $columns FROM " . $this->table . self::ARCHIVE_SUFFIX . self::renamed($where) . "$end)$end",
+            "(SELECT $columns FROM {$this->table}$where$end) UNION ALL (SELECT $columns FROM " . $this->table . self::ARCHIVE_SUFFIX . $this->forArchive($where) . "$end)$end",
             self::forBoth($params),
         ];
     }
@@ -75,7 +76,7 @@ final readonly class EventTables
         }
 
         return [
-            "SELECT ($sql) + (SELECT COUNT(*) FROM " . $this->table . self::ARCHIVE_SUFFIX . self::renamed($where) . ')',
+            "SELECT ($sql) + (SELECT COUNT(*) FROM " . $this->table . self::ARCHIVE_SUFFIX . $this->forArchive($where) . ')',
             self::forBoth($params),
         ];
     }
@@ -129,6 +130,16 @@ final readonly class EventTables
         return ["SELECT $columns{$this->largeColumnSql()} FROM ($sql) AS all_events", $params];
     }
 
+    /**
+     * Checks a condition on the large column in a lookup of its own, which keeps the column out of the sort.
+     *
+     * @param string $condition Condition that names no column except the large one.
+     */
+    public function largeColumnCondition(string $condition): string
+    {
+        return "(SELECT $condition FROM {$this->table} large WHERE large.id = {$this->table}.id) = 1";
+    }
+
     /** Looks the value up for each row of the result. With the archive, the event ID finds it in the table that has it. */
     private function largeColumnSql(): string
     {
@@ -146,9 +157,10 @@ final readonly class EventTables
         return ", COALESCE(($value $sameEvent), ($value" . self::ARCHIVE_SUFFIX . " $sameEvent)) AS {$this->largeColumn}";
     }
 
-    private static function renamed(string $where): string
+    /** The conditions with the table and the parameters of the archive. */
+    private function forArchive(string $where): string
     {
-        return (string) preg_replace('/:\w+/', '$0' . self::ARCHIVE_SUFFIX, $where);
+        return (string) preg_replace("/:\w+|\b{$this->table}\b/", '$0' . self::ARCHIVE_SUFFIX, $where);
     }
 
     /**

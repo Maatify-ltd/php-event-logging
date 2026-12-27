@@ -6,7 +6,7 @@
 - **Decision Authority:** Project Owner
 - **Supersedes:** in the second consequence of [EL-DEC-018](EL-DEC-018-OUTBOX-WORKER.md), the statement that only the worker runs its own transactions
 - **Scope / Concern:** How old events leave the original tables, how they are read afterwards, and who decides about it
-- **Canonical Contract / Current Owner:** [Package Reference §10](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) for the behavior; [Deferred scope](../architecture/DEFERRED_SCOPE.md#archiving-and-retention) for the domains that are still missing
+- **Canonical Contract / Current Owner:** [Package Reference §10](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) for the behavior; [Deferred scope](../architecture/DEFERRED_SCOPE.md#archiving-and-retention) for the suggested periods
 
 ## Context
 

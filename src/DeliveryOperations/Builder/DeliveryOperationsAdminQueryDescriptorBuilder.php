@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\DeliveryOperations\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
+use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 
 /**
@@ -17,24 +19,35 @@ use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
  */
 final class DeliveryOperationsAdminQueryDescriptorBuilder
 {
+    private EventTables $tables;
+
+    public function __construct(bool $includeArchive = false)
+    {
+        $this->tables = new EventTables('maa_event_logging_delivery_operations', $includeArchive, 'metadata');
+    }
+
     /** Combines the given filters with AND. An omitted filter adds no condition. */
     public function build(DeliveryOperationsAdminQueryRequestDTO $request): PdoPaginationQueryDescriptor
     {
         $filtered = $this->buildFilteredWhereAndParams($request);
-        $whereSql = $filtered['whereSql'];
-        $params = $filtered['params'];
-
-        $totalSql = 'SELECT COUNT(*) FROM maa_event_logging_delivery_operations';
-        $filteredCountSql = 'SELECT COUNT(*) FROM maa_event_logging_delivery_operations' . $whereSql;
-        $dataSql = 'SELECT id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at FROM maa_event_logging_delivery_operations' . $whereSql;
+        [$totalSql, $totalParams] = $this->tables->count('', []);
+        [$filteredCountSql, $filteredCountParams] = $this->tables->count($filtered['whereSql'], $filtered['params']);
+        [$dataSql, $dataParams] = $this->tables->page(
+            DeliveryOperationsRowMapper::COLUMNS,
+            $filtered['whereSql'],
+            $filtered['params'],
+            $request->page,
+            $request->perPage,
+            $request->sortDirection,
+        );
 
         return new PdoPaginationQueryDescriptor(
             totalSql: $totalSql,
-            totalParams: [],
+            totalParams: $totalParams,
             filteredCountSql: $filteredCountSql,
-            filteredCountParams: $params,
+            filteredCountParams: $filteredCountParams,
             dataSql: $dataSql,
-            dataParams: $params,
+            dataParams: $dataParams,
         );
     }
 
@@ -147,20 +160,22 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
 
-        if ($request->metadataFilters !== null) {
+        if ($request->metadataFilters !== null && $request->metadataFilters !== []) {
+            $metadataConditions = [];
             $i = 1;
             foreach ($request->metadataFilters as $path => $value) {
                 $pathExistsParam = 'meta_path_exists_' . $i;
                 $pathValueParam = 'meta_path_value_' . $i;
                 $valParam = 'meta_value_' . $i;
 
-                $conditions[] = "JSON_CONTAINS_PATH(metadata, 'one', :{$pathExistsParam}) = 1 AND JSON_CONTAINS(metadata, :{$valParam}, :{$pathValueParam}) = 1";
+                $metadataConditions[] = "JSON_CONTAINS_PATH(metadata, 'one', :{$pathExistsParam}) = 1 AND JSON_CONTAINS(metadata, :{$valParam}, :{$pathValueParam}) = 1";
                 $mysqlPath = self::quotePath($path);
                 $params[$pathExistsParam] = $mysqlPath;
                 $params[$pathValueParam] = $mysqlPath;
                 $params[$valParam] = json_encode($value, \JSON_THROW_ON_ERROR);
                 $i++;
             }
+            $conditions[] = $this->tables->largeColumnCondition(implode(' AND ', $metadataConditions));
         }
 
         if ($request->nullStateFilters !== null) {

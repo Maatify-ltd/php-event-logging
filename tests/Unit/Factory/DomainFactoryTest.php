@@ -145,9 +145,7 @@ final class DomainFactoryTest extends TestCase
         if ($factory === AuthoritativeAuditFactory::class) {
             $expected[] = 'createOutboxWorker';
         }
-        if (in_array($factory, [AuthoritativeAuditFactory::class, AuditTrailFactory::class, SecuritySignalsFactory::class, BehaviorTraceFactory::class, DiagnosticsTelemetryFactory::class], true)) {
-            $expected[] = 'createArchiver';
-        }
+        $expected[] = 'createArchiver';
         $this->assertSame($expected, array_column($methods, 'name'));
     }
 

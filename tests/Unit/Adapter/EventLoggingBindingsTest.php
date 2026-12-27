@@ -31,6 +31,8 @@ use Maatify\EventLogging\BehaviorTrace\Service\BehaviorTraceRecorder;
 use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsAdminQueryInterface;
 use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsQueryInterface;
 use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsReportInterface;
+use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsReader;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRecorder;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryAdminQueryInterface;
@@ -93,6 +95,7 @@ final class EventLoggingBindingsTest extends TestCase
             SecuritySignalsArchiver::class,
             BehaviorTraceArchiver::class,
             DiagnosticsTelemetryArchiver::class,
+            DeliveryOperationsArchiver::class,
             AuthoritativeAuditAdminQueryInterface::class,
             AuthoritativeAuditReportInterface::class,
             AuditTrailAdminQueryInterface::class,
@@ -137,6 +140,7 @@ final class EventLoggingBindingsTest extends TestCase
         $this->assertEquals(SecuritySignalsFactory::createArchiver($pdo, $clock), $container->get(SecuritySignalsArchiver::class));
         $this->assertEquals(BehaviorTraceFactory::createArchiver($pdo, $clock), $container->get(BehaviorTraceArchiver::class));
         $this->assertEquals(DiagnosticsTelemetryFactory::createArchiver($pdo, $clock), $container->get(DiagnosticsTelemetryArchiver::class));
+        $this->assertEquals(DeliveryOperationsFactory::createArchiver($pdo, $clock), $container->get(DeliveryOperationsArchiver::class));
     }
 
     public function testRecordersComeFromTheSharedProvider(): void

@@ -139,7 +139,7 @@ Each domain has its own namespace, `Maatify\EventLogging\{Domain}\`.
 |---|---|
 | `Factory` | `DeliveryOperationsFactory` |
 | `Command` | `RecordDeliveryOperationCommand` |
-| `Service` | `DeliveryOperationsDefaultPolicy`, `DeliveryOperationsPolicyInterface`, `DeliveryOperationsReader`, `DeliveryOperationsRecorder` |
+| `Service` | `DeliveryOperationsArchiver`, `DeliveryOperationsDefaultPolicy`, `DeliveryOperationsPolicyInterface`, `DeliveryOperationsReader`, `DeliveryOperationsRecorder` |
 | `Repository` | `DeliveryOperationsAdminQueryInterface`, `DeliveryOperationsQueryInterface`, `DeliveryOperationsReportInterface`, `DeliveryOperationsWriterInterface` |
 | `Repository\Mysql` | `DeliveryOperationsAdminQueryMysqlRepository`, `DeliveryOperationsQueryMysqlRepository`, `DeliveryOperationsReportMysqlRepository`, `DeliveryOperationsWriterMysqlRepository` |
 | `Criteria` | `DeliveryOperationsAdminQueryRequestDTO`, `DeliveryOperationsCursorDTO`, `DeliveryOperationsQueryDTO` |
@@ -164,7 +164,7 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 ### Internal classes
 
-A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface`, `AuthoritativeAuditArchiveInterface`, `AuditTrailArchiveInterface`, `SecuritySignalsArchiveInterface`, `BehaviorTraceArchiveInterface` and `DiagnosticsTelemetryArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these six interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `AuthoritativeAuditArchiver`, `AuditTrailArchiver`, `SecuritySignalsArchiver`, `BehaviorTraceArchiver` and `DiagnosticsTelemetryArchiver`.
+A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface` and every `{Domain}ArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker` and of every `{Domain}Archiver`.
 
 The other MySQL classes in `Repository\Mysql` are public so that the host can construct them in its composition root. Application code should depend on the interfaces in `Repository`.
 
@@ -177,7 +177,7 @@ The other MySQL classes in `Repository\Mysql` are public so that the host can co
 | SecuritySignals | Suspicious or denied activity, such as failed logins | Reports and returns | `maa_event_logging_security_signals`, and optionally `maa_event_logging_security_signals_archive` |
 | BehaviorTrace | Operational changes: create, update and delete | Reports and returns | `maa_event_logging_behavior_trace`, and optionally `maa_event_logging_behavior_trace_archive` |
 | DiagnosticsTelemetry | Technical conditions, such as errors and slow operations | Reports and returns | `maa_event_logging_diagnostics_telemetry`, and optionally `maa_event_logging_diagnostics_telemetry_archive` |
-| DeliveryOperations | The states of asynchronous work: notifications, jobs and webhooks | Reports and returns | `maa_event_logging_delivery_operations` |
+| DeliveryOperations | The states of asynchronous work: notifications, jobs and webhooks | Reports and returns | `maa_event_logging_delivery_operations`, and optionally `maa_event_logging_delivery_operations_archive` |
 
 The host chooses the domain. No class routes an event by a domain name, and no domain writes to another domain's tables.
 
@@ -188,8 +188,8 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 | `EventLoggingProviderFactory::createDefault(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null)` | A provider with MySQL storage and default policies |
 | `{Domain}Factory::create(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null, ?{Domain}PolicyInterface $policy = null)` | One recorder. `AuthoritativeAuditFactory::create()` has no logger parameter |
 | `EventLoggingProviderFactory::createReader(PDO $pdo)` | A provider of the six [readers](#readers) with MySQL storage |
-| `{Domain}Factory::createReader(PDO $pdo)` | One reader. Every factory except `DeliveryOperationsFactory` also has the parameter `bool $includeArchive = false`, which adds the [archived events](#archiving-and-retention) |
-| `AuthoritativeAuditFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `AuditTrailFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `SecuritySignalsFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `BehaviorTraceFactory::createArchiver(PDO $pdo, ClockInterface $clock)`, `DiagnosticsTelemetryFactory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
+| `{Domain}Factory::createReader(PDO $pdo, bool $includeArchive = false)` | One reader. `$includeArchive` adds the [archived events](#archiving-and-retention) |
+| `{Domain}Factory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
 | `AuthoritativeAuditFactory::createOutboxWorker(PDO $pdo, ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10)` | The [outbox worker](#outbox-worker) |
 | `EventLoggingBindings::definitions()` | One closure per service, for a dependency injection container |
 | The constructor of the domain's MySQL writer in `Repository\Mysql`, with `PDO $pdo` as its only parameter | The writer alone, for a host that creates the recorder itself |
@@ -197,7 +197,7 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 
 The accessors of both providers are `authoritativeAudit()`, `auditTrail()`, `securitySignals()`, `behaviorTrace()`, `diagnosticsTelemetry()` and `deliveryOperations()`.
 
-`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker with its default settings, the archivers of AuthoritativeAudit, AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
+`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker with its default settings, the six archivers, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
 
 ### Readers
 
@@ -340,7 +340,7 @@ The default policies accept up to 65,535 bytes of encoded metadata in AuditTrail
 
 AuthoritativeAudit has no size limit of its own, but a payload with a key longer than 65,535 bytes fails as a storage failure. `max_allowed_packet` of the server also limits a payload, both as JSON text and in the form in which MySQL stores it. The stored form, which `JSON_STORAGE_SIZE()` measures, can be several times larger than the text when the payload has many small values. Recording a larger payload fails. MySQL returns JSON with added spaces, so a payload just below the limit can be stored and still be too large to read. MySQL then cuts it without an error, and `changes` is null although the payload is stored, until the limit is raised. Keep payloads well below the limit. The time and memory that a payload needs grow with its complete JSON, in which an array that is used several times appears each time.
 
-MySQL sorts the events of the other five domains together with their metadata. A custom policy that accepts more metadata than the default must therefore keep each event below `sort_buffer_size` of the server, 256 KB by default. Otherwise reading that domain can fail with a storage exception, also for other events. The stored form counts here too, not the length of the JSON text that the policy receives.
+MySQL sorts the events of AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry together with their metadata. A custom policy that accepts more metadata than the default must therefore keep each event below `sort_buffer_size` of the server, 256 KB by default. Otherwise reading that domain can fail with a storage exception, also for other events. The stored form counts here too, not the length of the JSON text that the policy receives. This does not apply to the payload of AuthoritativeAudit or the metadata of DeliveryOperations, which are read after the sort.
 
 AuditTrail passes `referrerPath` through `UrlSanitizer::sanitizePath()` with the default markers.
 
@@ -578,7 +578,7 @@ Reading a row follows these rules:
 
 ### Archiving and retention
 
-An archiver moves old events of its domain to an archive table and deletes events that are no longer needed, as [EL-DEC-020](docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. Only `AuthoritativeAuditArchiver`, `AuditTrailArchiver`, `SecuritySignalsArchiver`, `BehaviorTraceArchiver` and `DiagnosticsTelemetryArchiver` exist so far. They work in the same way, but `AuthoritativeAuditArchiver` has only `archive()`, because the package never deletes an audit event. It moves events of the log and never touches the outbox. Nothing is moved or deleted until the host calls a method, such as once a day from cron.
+An archiver moves old events of its domain to an archive table and deletes events that are no longer needed, as [EL-DEC-020](docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided. Every domain has its own `{Domain}Archiver`. They work in the same way, but `AuthoritativeAuditArchiver` has only `archive()`, because the package never deletes an audit event. It moves events of the log and never touches the outbox. Nothing is moved or deleted until the host calls a method, such as once a day from cron.
 
 | Domain | Original table | Archive table |
 |---|---|---|
@@ -587,6 +587,7 @@ An archiver moves old events of its domain to an archive table and deletes event
 | SecuritySignals | `maa_event_logging_security_signals` | `maa_event_logging_security_signals_archive` |
 | BehaviorTrace | `maa_event_logging_behavior_trace` | `maa_event_logging_behavior_trace_archive` |
 | DiagnosticsTelemetry | `maa_event_logging_diagnostics_telemetry` | `maa_event_logging_diagnostics_telemetry_archive` |
+| DeliveryOperations | `maa_event_logging_delivery_operations` | `maa_event_logging_delivery_operations_archive` |
 
 | Method | Effect |
 |---|---|
@@ -594,7 +595,7 @@ An archiver moves old events of its domain to an archive table and deletes event
 | `deleteArchived(int $olderThanDays, int $limit = 10000)` | Permanently deletes events from the archive table |
 | `deleteWithoutArchiving(int $olderThanDays, int $limit = 10000)` | Permanently deletes events from the original table. It does not need or use the archive table |
 
-- The age of an event is counted from `occurred_at` to the time of the host's clock, in days of 24 hours. `$olderThanDays` must be from 1 to 36500; another value throws `{Domain}InvalidArgumentException`. An event of exactly this age stays.
+- The age of an event is counted from `occurred_at` to the time of the host's clock, in days of 24 hours. `$olderThanDays` must be from 1 to 36500; another value throws `{Domain}InvalidArgumentException`. An event of exactly this age stays. In DeliveryOperations, each step of a delivery is an event with its own age, so a run can move or delete the first steps and leave the later ones.
 - A run handles up to `$limit` events, the oldest first. A lower limit than 1 becomes 1.
 - Each method returns a `RetentionRunResultDTO`: `events`, the number of events moved or deleted, and `hasMore`, whether events older than this age are still there when the run ends. The cause can be the limit, or another run or transaction that holds an event.
 - The archive table is optional. Create it from its own file, `schema/schema.{archive table}.sql`, in the database of the original table. When it is missing, or when the names, types, collations or nullability of its columns differ from the original table, `archive()` throws `{Domain}StorageException` and moves nothing. A host that changes one of the tables must therefore change both.
@@ -671,9 +672,7 @@ The package does not provide:
 - controllers, routes, permissions, user interfaces, exports, translated text or the names behind actor IDs;
 - dashboards, free-text search or arbitrary filters;
 - a scheduler that runs the outbox worker or an archiver, or a retention period. The host sets the period;
-- archiving and retention in DeliveryOperations.
-
-[Deferred scope](docs/architecture/DEFERRED_SCOPE.md) records which of these are still to come.
+- sending or retrying a delivery. [Deferred scope](docs/architecture/DEFERRED_SCOPE.md#delivery-retries) describes the support for retries that is still to come.
 
 Under the engineering standards, Operational Read / Reporting is **In Scope**, because the package owns the stored events of its six domains. Its current read contracts are the [cursor reads](#8-cursor-reads), [Admin Query](#9-admin-query) and [reports](#reports) of each domain.
 

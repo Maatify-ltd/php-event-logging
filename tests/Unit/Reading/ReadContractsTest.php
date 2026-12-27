@@ -6,9 +6,11 @@ namespace Maatify\EventLogging\Tests\Unit\Reading;
 
 use DateTimeImmutable;
 use JsonSerializable;
+use LogicException;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
@@ -176,7 +178,8 @@ final class ReadContractsTest extends TestCase
                     'SecuritySignals' => 'SELECT ' . SecuritySignalsRowMapper::COLUMNS . " FROM $table WHERE",
                     'BehaviorTrace' => 'SELECT ' . BehaviorTraceRowMapper::COLUMNS . " FROM $table WHERE",
                     'DiagnosticsTelemetry' => 'SELECT ' . DiagnosticsTelemetryRowMapper::COLUMNS . " FROM $table WHERE",
-                    default => "SELECT * FROM $table WHERE 1=1 AND",
+                    'DeliveryOperations' => 'SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ", (SELECT large.metadata FROM $table large WHERE large.id = $table.id) AS metadata FROM $table WHERE",
+                    default => throw new LogicException("Unknown domain: $domain"),
                 }
                 . ' (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))'
                 . ' ORDER BY occurred_at ASC, id ASC LIMIT 1',

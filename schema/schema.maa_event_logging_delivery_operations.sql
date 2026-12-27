@@ -10,9 +10,10 @@
 --   - maa_event_logging_delivery_operations
 --
 -- Rows and ownership:
---   - Each recorded step is a new row. The package never updates or deletes rows, so a
---     status change is another row with its own event_id.
---   - Retention, archiving and cleanup belong to the host.
+--   - Each recorded step is a new row. The package never updates rows, so a status change is another row with its own
+--     event_id. It moves or deletes old rows only when the host runs DeliveryOperationsArchiver, and the host sets their
+--     age.
+--   - Do not empty the table with TRUNCATE. It restarts the ids, which archived events still use.
 --
 -- Uniqueness:
 --   - event_id is unique. No other column or combination is unique.

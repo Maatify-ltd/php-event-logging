@@ -19,6 +19,7 @@ This directory holds one SQL file per logging domain, and one for each optional 
 | SecuritySignals archive, optional | [`schema.maa_event_logging_security_signals_archive.sql`](schema.maa_event_logging_security_signals_archive.sql) | `maa_event_logging_security_signals_archive` |
 | BehaviorTrace archive, optional | [`schema.maa_event_logging_behavior_trace_archive.sql`](schema.maa_event_logging_behavior_trace_archive.sql) | `maa_event_logging_behavior_trace_archive` |
 | DiagnosticsTelemetry archive, optional | [`schema.maa_event_logging_diagnostics_telemetry_archive.sql`](schema.maa_event_logging_diagnostics_telemetry_archive.sql) | `maa_event_logging_diagnostics_telemetry_archive` |
+| DeliveryOperations archive, optional | [`schema.maa_event_logging_delivery_operations_archive.sql`](schema.maa_event_logging_delivery_operations_archive.sql) | `maa_event_logging_delivery_operations_archive` |
 
 ## Applying the schema
 

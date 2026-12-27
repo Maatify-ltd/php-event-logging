@@ -691,28 +691,7 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
 
     public function testTransactionPreservedOnMappingFailure(): void
     {
-        $this->pdo->exec('CREATE TEMPORARY TABLE maa_event_logging_delivery_operations (
-            id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-            event_id VARCHAR(36) NOT NULL,
-            channel VARCHAR(32) NOT NULL,
-            operation_type VARCHAR(64) NOT NULL,
-            actor_type VARCHAR(32) NULL,
-            actor_id VARCHAR(64) NULL,
-            target_type VARCHAR(64) NULL,
-            target_id VARCHAR(64) NULL,
-            status VARCHAR(32) NOT NULL,
-            attempt_no INT UNSIGNED NOT NULL DEFAULT 0,
-            scheduled_at VARCHAR(64) NULL,
-            completed_at VARCHAR(64) NULL,
-            correlation_id VARCHAR(36) NULL,
-            request_id VARCHAR(36) NULL,
-            provider VARCHAR(32) NULL,
-            provider_message_id VARCHAR(128) NULL,
-            error_code VARCHAR(32) NULL,
-            error_message TEXT NULL,
-            metadata JSON NULL,
-            occurred_at VARCHAR(64) NOT NULL
-        )');
+        $this->pdo->exec('ALTER TABLE maa_event_logging_delivery_operations MODIFY occurred_at VARCHAR(64) NOT NULL');
         $this->pdo->exec("INSERT INTO maa_event_logging_delivery_operations (event_id, channel, operation_type, status, metadata, occurred_at) VALUES ('x', 'c', 'o', 's', '{}', 'not-a-date')");
 
         $this->pdo->beginTransaction();
@@ -726,7 +705,6 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
             $this->assertTrue($this->pdo->inTransaction());
         } finally {
             $this->pdo->rollBack();
-            $this->pdo->exec('DROP TEMPORARY TABLE IF EXISTS maa_event_logging_delivery_operations');
         }
     }
 

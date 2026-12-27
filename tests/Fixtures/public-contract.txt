@@ -604,12 +604,14 @@ final class DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentExcept
     static incompleteCursor(): DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException
     static invalidId(string $field): DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException
     static dateOutOfRange(string $field): DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException
+    static invalidAge(int $max): DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException
 
 final class DeliveryOperations\Exception\DeliveryOperationsStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class DeliveryOperations\Factory\DeliveryOperationsFactory
     static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null): DeliveryOperations\Service\DeliveryOperationsRecorder
-    static createReader(PDO $pdo): DeliveryOperations\Service\DeliveryOperationsReader
+    static createReader(PDO $pdo, bool $includeArchive = false): DeliveryOperations\Service\DeliveryOperationsReader
+    static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): DeliveryOperations\Service\DeliveryOperationsArchiver
 
 interface DeliveryOperations\Repository\DeliveryOperationsAdminQueryInterface
     paginate(DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO $request): DeliveryOperations\DTO\DeliveryOperationsAdminPageResultDTO
@@ -626,22 +628,28 @@ interface DeliveryOperations\Repository\DeliveryOperationsWriterInterface
     write(DeliveryOperations\DTO\DeliveryOperationRecordDTO $dto): void
 
 final class DeliveryOperations\Repository\Mysql\DeliveryOperationsAdminQueryMysqlRepository : DeliveryOperations\Repository\DeliveryOperationsAdminQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     paginate(DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO $request): DeliveryOperations\DTO\DeliveryOperationsAdminPageResultDTO
 
 final class DeliveryOperations\Repository\Mysql\DeliveryOperationsQueryMysqlRepository : DeliveryOperations\Repository\DeliveryOperationsQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     find(DeliveryOperations\Criteria\DeliveryOperationsQueryDTO $query): array
     read(?DeliveryOperations\Criteria\DeliveryOperationsCursorDTO $cursor, int $limit = 100): iterable
 
 final class DeliveryOperations\Repository\Mysql\DeliveryOperationsReportMysqlRepository : DeliveryOperations\Repository\DeliveryOperationsReportInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     summarize(DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO $request, int $top = 10): DeliveryOperations\DTO\DeliveryOperationsSummaryDTO
     trend(DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 final class DeliveryOperations\Repository\Mysql\DeliveryOperationsWriterMysqlRepository : DeliveryOperations\Repository\DeliveryOperationsWriterInterface
     __construct(PDO $pdo)
     write(DeliveryOperations\DTO\DeliveryOperationRecordDTO $dto): void
+
+final readonly class DeliveryOperations\Service\DeliveryOperationsArchiver
+    __construct(DeliveryOperations\Repository\DeliveryOperationsArchiveInterface $archive, Maatify\SharedCommon\Contracts\ClockInterface $clock)
+    archive(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteArchived(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteWithoutArchiving(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
 
 class DeliveryOperations\Service\DeliveryOperationsDefaultPolicy : DeliveryOperations\Service\DeliveryOperationsPolicyInterface
     normalizeActorType(DeliveryOperations\Enum\DeliveryActorTypeInterface|string $actorType): string

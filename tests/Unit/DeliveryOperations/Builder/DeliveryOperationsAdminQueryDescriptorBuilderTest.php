@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\DeliveryOperations\Builder;
 
 use DateTimeImmutable;
+use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\Builder\DeliveryOperationsAdminQueryDescriptorBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -30,7 +31,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
         $this->assertEquals('SELECT COUNT(*) FROM maa_event_logging_delivery_operations', $descriptor->filteredCountSql);
         $this->assertEquals([], $descriptor->filteredCountParams);
 
-        $this->assertEquals('SELECT id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at FROM maa_event_logging_delivery_operations', $descriptor->dataSql);
+        $this->assertEquals('SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations', $descriptor->dataSql);
         $this->assertEquals([], $descriptor->dataParams);
     }
 
@@ -66,7 +67,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
 
         $descriptor = $this->builder->build($request);
 
-        $expectedWhere = ' WHERE id = :id AND event_id = :event_id AND channel = :channel AND operation_type = :operation_type AND actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND status = :status AND attempt_no >= :attempt_no_min AND attempt_no <= :attempt_no_max AND correlation_id = :correlation_id AND request_id = :request_id AND provider = :provider AND provider_message_id = :provider_message_id AND error_code = :error_code AND error_message LIKE :error_message_like ESCAPE \'\\\\\' AND scheduled_at >= :scheduled_after AND scheduled_at <= :scheduled_before AND completed_at >= :completed_after AND completed_at <= :completed_before AND occurred_at >= :after AND occurred_at <= :before AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_1) = 1 AND JSON_CONTAINS(metadata, :meta_value_1, :meta_path_value_1) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_2) = 1 AND JSON_CONTAINS(metadata, :meta_value_2, :meta_path_value_2) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_3) = 1 AND JSON_CONTAINS(metadata, :meta_value_3, :meta_path_value_3) = 1 AND actor_id IS NULL AND target_id IS NOT NULL';
+        $expectedWhere = ' WHERE id = :id AND event_id = :event_id AND channel = :channel AND operation_type = :operation_type AND actor_type = :actor_type AND actor_id = :actor_id AND target_type = :target_type AND target_id = :target_id AND status = :status AND attempt_no >= :attempt_no_min AND attempt_no <= :attempt_no_max AND correlation_id = :correlation_id AND request_id = :request_id AND provider = :provider AND provider_message_id = :provider_message_id AND error_code = :error_code AND error_message LIKE :error_message_like ESCAPE \'\\\\\' AND scheduled_at >= :scheduled_after AND scheduled_at <= :scheduled_before AND completed_at >= :completed_after AND completed_at <= :completed_before AND occurred_at >= :after AND occurred_at <= :before AND (SELECT JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_1) = 1 AND JSON_CONTAINS(metadata, :meta_value_1, :meta_path_value_1) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_2) = 1 AND JSON_CONTAINS(metadata, :meta_value_2, :meta_path_value_2) = 1 AND JSON_CONTAINS_PATH(metadata, \'one\', :meta_path_exists_3) = 1 AND JSON_CONTAINS(metadata, :meta_value_3, :meta_path_value_3) = 1 FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) = 1 AND actor_id IS NULL AND target_id IS NOT NULL';
 
         $expectedParams = [
             'id' => 5,
@@ -105,7 +106,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
 
         $this->assertEquals('SELECT COUNT(*) FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->filteredCountSql);
         $this->assertEquals($expectedParams, $descriptor->filteredCountParams);
-        $this->assertEquals('SELECT id, event_id, channel, operation_type, actor_type, actor_id, target_type, target_id, status, attempt_no, scheduled_at, completed_at, correlation_id, request_id, provider, provider_message_id, error_code, error_message, metadata, occurred_at FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->dataSql);
+        $this->assertEquals('SELECT ' . DeliveryOperationsRowMapper::COLUMNS . ', (SELECT large.metadata FROM maa_event_logging_delivery_operations large WHERE large.id = maa_event_logging_delivery_operations.id) AS metadata FROM maa_event_logging_delivery_operations' . $expectedWhere, $descriptor->dataSql);
         $this->assertEquals($expectedParams, $descriptor->dataParams);
     }
 
@@ -133,5 +134,13 @@ final class DeliveryOperationsAdminQueryDescriptorBuilderTest extends TestCase
         foreach ($columns as $field => $column) {
             yield $field => [$field, $column];
         }
+    }
+
+    public function testAnEmptyListOfMetadataFiltersAddsNoCondition(): void
+    {
+        $this->assertEquals(
+            $this->builder->build(new DeliveryOperationsAdminQueryRequestDTO()),
+            $this->builder->build(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: [], nullStateFilters: [])),
+        );
     }
 }
