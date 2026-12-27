@@ -17,18 +17,21 @@
 2. After a failed attempt, `afterFailure()` returns the status and time to record: `RETRYING` with the time of the next attempt, or `FAILED_PERMANENT` when no attempt is left. The host records them with `record()`.
 3. By default, a delivery has five attempts, the first one included, with waits of 1, 5, 15 and 60 minutes. The host can give other waits. Each wait must be longer than the one before, and their number sets the number of attempts.
 4. `claimDue()` returns the deliveries whose time has come. Before it returns one, it stores a new event with the status `SENDING` and the number of the attempt. When this event cannot be stored, the delivery is not returned.
-5. A claim ends after a time that the host can set, 10 minutes by default. When no other event of the delivery was recorded until then, it is due again, as the next attempt. After the last attempt, the package records `FAILED_PERMANENT` instead.
-6. `failedPermanently()` returns the deliveries whose last event has the status `FAILED_PERMANENT`.
-7. The last event of a delivery is its state. No event is changed, and there is no queue table.
+5. A claim ends after a time that the host can set, 10 minutes by default. When no result was recorded until then, the delivery is due again, as the next attempt. After the last attempt, the package records `FAILED_PERMANENT` instead.
+6. `failedPermanently()` returns the deliveries whose state is `FAILED_PERMANENT`.
+7. The last event of a delivery is its state. Only a `RETRYING` or `SENDING` event with a lower attempt number than an earlier event does not count, because it is the late result of an old attempt. No event is changed, and there is no queue table.
+8. The archiver moves or deletes the result of a delivery only after its `RETRYING` and `SENDING` events.
 
 ## Rationale
 
 - Recording in this domain fails open. If the next attempt depended only on the events of the host, a database that accepts no events would let the host send the same message again and again. A claim that must be stored first keeps the number of attempts limited.
 - The claim also keeps two runs from sending the same delivery.
+- A late failure that counted would start a delivery again that was already sent, and would add attempts beyond the limit. An archive that kept `SENDING` without its result would do the same.
 - A queue table would be a second source for the state of a delivery, and hosts that need a queue have one.
 
 ## Consequences
 
+- A delivery that failed permanently begins again only with a new `delivery_id`.
 - Sending stays with the host, and so does the content of the message.
-- A message can still be sent twice, when it was sent but the result was not recorded before the claim ended. Only an idempotency key at the provider prevents that.
+- A message can still be sent twice, when it was sent but the result was not recorded before the claim ended. A claim must therefore be longer than the longest attempt. Only an idempotency key at the provider prevents that.
 - `claimDue()` runs its own transactions, like the outbox worker and the archivers.

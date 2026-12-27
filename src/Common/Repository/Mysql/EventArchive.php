@@ -23,8 +23,13 @@ final readonly class EventArchive
 {
     private const int BATCH = 1000;
 
-    /** @param string $table Trusted name of the event table. */
-    public function __construct(private PDO $pdo, private string $table) {}
+    /**
+     * @param string $table Trusted name of the event table.
+     * @param string $condition Trusted SQL condition on `event`. A row leaves the event table only when it is true.
+     * @param string $hint Trusted optimizer hint for this condition. It names the time index, because with a condition MySQL
+     *     can sort the table instead, and a run would then lock every old row.
+     */
+    public function __construct(private PDO $pdo, private string $table, private string $condition = '', private string $hint = '') {}
 
     /**
      * @param bool $keepArchived Whether a row whose event the archive already has only leaves the event table. Otherwise
@@ -84,11 +89,12 @@ final readonly class EventArchive
      */
     private function batch(string $source, array $params, int $size, ?string $target, string $columns, bool $keepArchived): int
     {
+        [$condition, $hint] = $this->condition === '' || $source !== $this->table ? ['', ''] : [" AND $this->condition", " $this->hint"];
         // A skip scan of another index, which MySQL likes when that index has few values, would lock every old row to sort
         // them. In the order of the time index, only the chosen rows are locked.
         $ids = array_map(
             static fn(array $row): int => (new RowReader($row))->requiredInt('id'),
-            $this->rows("SELECT /*+ NO_SKIP_SCAN($source) */ id FROM $source WHERE occurred_at < :before ORDER BY occurred_at, id LIMIT $size FOR UPDATE SKIP LOCKED", $params),
+            $this->rows("SELECT /*+ NO_SKIP_SCAN(event)$hint */ id FROM $source event WHERE occurred_at < :before$condition ORDER BY occurred_at, id LIMIT $size FOR UPDATE SKIP LOCKED", $params),
         );
         if ($ids === []) {
             return 0;

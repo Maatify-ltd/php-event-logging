@@ -29,8 +29,16 @@ use Ramsey\Uuid\Uuid;
 final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryOperationsRetryInterface
 {
     private const string TABLE = 'maa_event_logging_delivery_operations';
-    /** An event without a delivery ID has no later event. */
-    private const string IS_LAST = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id AND later.id > ' . self::TABLE . '.id)';
+    private const string OPEN = "('RETRYING', 'SENDING')";
+    /**
+     * Whether an event is the state of its delivery. An event without a delivery ID always is.
+     *
+     * This is the last event, but the result of an earlier attempt can arrive late. A late failure must neither start an
+     * attempt again nor hide the newer state.
+     */
+    private const string IS_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = ' . self::TABLE . '.delivery_id AND ('
+        . 'other.id > ' . self::TABLE . '.id AND (other.status NOT IN ' . self::OPEN . ' OR other.attempt_no >= ' . self::TABLE . '.attempt_no)'
+        . ' OR other.id < ' . self::TABLE . '.id AND other.attempt_no > ' . self::TABLE . '.attempt_no AND ' . self::TABLE . '.status IN ' . self::OPEN . '))';
 
     private DeliveryOperationsRowMapper $mapper;
     private EventTables $tables;
@@ -46,9 +54,9 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         return $this->guard(function () use ($now, $limit): array {
             $this->requireOwnTransactions();
             $rows = $this->rows(
-                'SELECT id FROM ' . self::TABLE . ' WHERE status IN (:retrying, :sending) AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_LAST
+                'SELECT id FROM ' . self::TABLE . ' WHERE status IN ' . self::OPEN . ' AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_STATE
                 . ' ORDER BY scheduled_at, id LIMIT ' . max(1, $limit),
-                [':retrying' => DeliveryStatusEnum::RETRYING->value, ':sending' => DeliveryStatusEnum::SENDING->value, ':now' => DateTimeFormat::toUtcStorage($now)],
+                [':now' => DateTimeFormat::toUtcStorage($now)],
             );
 
             return array_map(static fn(array $row): int => (new RowReader($row))->requiredInt('id'), $rows);
@@ -71,7 +79,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
 
     public function failedPermanently(int $limit, ?DeliveryOperationsCursorDTO $cursor): array
     {
-        $where = ' WHERE status = :status AND ' . self::IS_LAST;
+        $where = ' WHERE status = :status AND ' . self::IS_STATE;
         $params = [':status' => DeliveryStatusEnum::FAILED_PERMANENT->value];
         if ($cursor !== null) {
             $where .= ' AND (occurred_at < :before OR (occurred_at = :at AND id < :id))';
@@ -92,14 +100,14 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         // Two runs can have found the same event. Only the one that locks it goes on, and a later one finds the new event,
         // because its snapshot starts with the second query.
         $locked = $this->rows('SELECT attempt_no FROM ' . self::TABLE . ' WHERE id = :id FOR UPDATE SKIP LOCKED', [':id' => $id]);
-        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_LAST, [':id' => $id]) === []) {
+        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_STATE, [':id' => $id]) === []) {
             return false;
         }
         $attempts = (new RowReader($locked[0]))->requiredInt('attempt_no');
         $starts = $attempts < $maxAttempts;
 
         $same = 'channel, operation_type, actor_type, actor_id, target_type, target_id, delivery_id, correlation_id, request_id, provider, metadata';
-        $error = $starts ? 'NULL, NULL' : "error_code, COALESCE(error_message, 'No result of the last attempt was recorded.')";
+        $error = $starts ? 'NULL, NULL' : "error_code, IF(status = 'SENDING', COALESCE(error_message, 'No result of the last attempt was recorded.'), error_message)";
         StatementExecutor::execute(
             $this->pdo,
             'INSERT INTO ' . self::TABLE . " (event_id, status, attempt_no, scheduled_at, occurred_at, error_code, error_message, $same)"

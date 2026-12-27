@@ -45,12 +45,23 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame(DeliveryStatusEnum::FAILED_PERMANENT, DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock(), [])->afterFailure(1)->status);
     }
 
-    public function testAChangeOfTheLocalTimeDoesNotChangeTheWait(): void
+    #[DataProvider('clockChanges')]
+    public function testAChangeOfTheLocalTimeDoesNotChangeTheWait(string $time): void
     {
-        $now = new DateTimeImmutable('2025-03-30 01:59:30', new DateTimeZone('Europe/Berlin'));
-        $scheduledAt = DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock($now))->afterFailure(4)->scheduledAt;
+        $now = (new DateTimeImmutable($time))->setTimezone(new DateTimeZone('Europe/Berlin'));
+        $retries = DeliveryOperationsFactory::createRetries(new FakePdo(), new FixedClock($now));
 
-        $this->assertSame($now->getTimestamp() + 3600, $scheduledAt?->getTimestamp());
+        foreach ([60, 300, 900, 3600] as $index => $wait) {
+            $this->assertSame($now->getTimestamp() + $wait, $retries->afterFailure($index + 1)->scheduledAt?->getTimestamp());
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function clockChanges(): iterable
+    {
+        yield 'to summer time' => ['2025-03-30T00:59:30Z'];
+        yield 'to winter time' => ['2025-10-26T00:59:30Z'];
+        yield 'in the repeated hour' => ['2025-10-26T00:30:00Z'];
     }
 
     /** @param array<int> $waits */

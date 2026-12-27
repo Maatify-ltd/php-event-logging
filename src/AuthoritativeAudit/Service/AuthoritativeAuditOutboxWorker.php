@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\AuthoritativeAudit\Service;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxRunResultDTO;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxStatusDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
@@ -107,6 +108,7 @@ final readonly class AuthoritativeAuditOutboxWorker
     {
         $seconds = min(self::LONGEST_RETRY_SECONDS, self::FIRST_RETRY_SECONDS * 2 ** min(10, $attempts - 1));
 
-        return $now->modify("+{$seconds} seconds");
+        // In another time zone than UTC, PHP adds an hour too much when the clocks go back.
+        return $now->setTimezone(new DateTimeZone('UTC'))->modify("+{$seconds} seconds");
     }
 }

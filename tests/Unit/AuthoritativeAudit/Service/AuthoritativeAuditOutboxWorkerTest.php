@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\AuthoritativeAudit\Service;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxRunResultDTO;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxStatusDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
@@ -14,6 +15,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditOutboxWork
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDOException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 #[CoversClass(AuthoritativeAuditOutboxWorker::class)]
@@ -47,9 +49,16 @@ final class AuthoritativeAuditOutboxWorkerTest extends TestCase
         );
     }
 
-    public function testTheWaitGrowsAndTheLastAttemptSetsTheEventAside(): void
+    /** @return iterable<string, array{DateTimeImmutable}> */
+    public static function times(): iterable
     {
-        $now = new DateTimeImmutable('2030-01-01T10:00:00Z');
+        yield 'UTC' => [new DateTimeImmutable('2030-01-01T10:00:00Z')];
+        yield 'before the clocks go back' => [(new DateTimeImmutable('2025-10-26T00:59:30Z'))->setTimezone(new DateTimeZone('Europe/Berlin'))];
+    }
+
+    #[DataProvider('times')]
+    public function testTheWaitGrowsAndTheLastAttemptSetsTheEventAside(DateTimeImmutable $now): void
+    {
         $due = array_combine(range(100, 110), range(0, 10));
         $queue = $this->createMock(AuthoritativeAuditOutboxQueueInterface::class);
         $queue->expects($this->once())->method('due')->with($now, 500)->willReturn($due);

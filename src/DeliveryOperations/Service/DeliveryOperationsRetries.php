@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\DeliveryOperations\Service;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsRetryDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
@@ -17,7 +19,8 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 /**
  * Tells a host when to try a failed delivery again. The host sends.
  *
- * The last event of a delivery is its state, so record every event with the `deliveryId` of its delivery. When an attempt
+ * The last event of a delivery is its state, so record every event with the `deliveryId` of its delivery. Only a failure
+ * that is recorded late, after a newer attempt has started, does not count. When an attempt
  * fails, record what `afterFailure()` returns. Call `claimDue()` regularly, such as every minute from cron, send each
  * delivery that it returns, and record the result. The next attempt gets the details of that event, such as its metadata.
  *
@@ -68,7 +71,7 @@ final readonly class DeliveryOperationsRetries
 
         return $wait === null
             ? new DeliveryOperationsRetryDTO(DeliveryStatusEnum::FAILED_PERMANENT, null)
-            : new DeliveryOperationsRetryDTO(DeliveryStatusEnum::RETRYING, $this->clock->now()->modify("+{$wait} seconds"));
+            : new DeliveryOperationsRetryDTO(DeliveryStatusEnum::RETRYING, self::later($this->clock->now(), $wait));
     }
 
     /**
@@ -85,7 +88,7 @@ final readonly class DeliveryOperationsRetries
      *
      * @param int $limit Most deliveries to look at. A limit below 1 is raised to 1.
      * @param int $claimSeconds How long the host needs at most to send one delivery and record the result. After that time,
-     *     a delivery without a later event is due again.
+     *     a delivery without a result is due again, so choose it safely longer than your longest attempt.
      * @return iterable<DeliveryOperationsViewDTO>
      * @throws DeliveryOperationsInvalidArgumentException When $claimSeconds is not from 1 to 31,536,000 (365 days).
      * @throws DeliveryOperationsStorageException While the result is iterated, when the database fails or a transaction is
@@ -114,12 +117,18 @@ final readonly class DeliveryOperationsRetries
         return $this->deliveries->failedPermanently($limit, $cursor);
     }
 
+    /** In another time zone than UTC, PHP adds an hour too much when the clocks go back. */
+    private static function later(DateTimeImmutable $time, int $seconds): DateTimeImmutable
+    {
+        return $time->setTimezone(new DateTimeZone('UTC'))->modify("+{$seconds} seconds");
+    }
+
     /** @return iterable<DeliveryOperationsViewDTO> */
     private function claims(int $limit, int $claimSeconds): iterable
     {
         foreach ($this->deliveries->due($this->clock->now(), $limit) as $id) {
             $now = $this->clock->now();
-            $delivery = $this->deliveries->claim($id, $now, $now->modify("+{$claimSeconds} seconds"), count($this->waits) + 1);
+            $delivery = $this->deliveries->claim($id, $now, self::later($now, $claimSeconds), count($this->waits) + 1);
             if ($delivery !== null) {
                 yield $delivery;
             }

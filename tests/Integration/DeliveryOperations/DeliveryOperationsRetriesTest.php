@@ -15,6 +15,7 @@ use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsRetryMysqlRepository;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
+use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use PDOException;
@@ -171,6 +172,16 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame([['E3', 'third', 3]], array_map(static fn(DeliveryOperationsViewDTO $event): array => [$event->errorCode, $event->errorMessage, $event->attemptNo], $failed));
     }
 
+    public function testARecordedFailureWithoutAMessageGetsNoOtherOne(): void
+    {
+        $this->failed('mail-1', attempt: 3, errorCode: 'SMTP_TIMEOUT');
+        $this->clock->add(60);
+
+        $this->assertSame([], self::attempts($this->retries([1, 2])->claimDue()));
+        $failed = $this->retries()->failedPermanently();
+        $this->assertSame([['SMTP_TIMEOUT', null]], array_map(static fn(DeliveryOperationsViewDTO $event): array => [$event->errorCode, $event->errorMessage], $failed));
+    }
+
     public function testOnlyTheLastEventOfADeliveryCounts(): void
     {
         $recorder = DeliveryOperationsFactory::create($this->pdo, $this->clock);
@@ -187,6 +198,137 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->clock->add(60);
 
         $this->assertSame(['mail-A'], array_column([...$this->retries()->claimDue()], 'deliveryId'));
+    }
+
+    /**
+     * @param list<string> $events
+     * @param list<int> $due
+     * @param list<int> $failed
+     */
+    #[DataProvider('lateResults')]
+    public function testALateFailureOfAnEarlierAttemptChangesNothing(array $events, array $due, array $failed): void
+    {
+        $recorder = DeliveryOperationsFactory::create($this->pdo, $this->clock);
+        foreach ($events as $event) {
+            [$status, $attempt] = explode(' ', $event);
+            $recorder->record('EMAIL', 'NOTIFICATION', $status, (int) $attempt, deliveryId: 'mail-1', scheduledAt: $this->clock->now());
+        }
+
+        $this->assertSame($failed, self::attempts($this->retries()->failedPermanently()));
+        $this->assertSame($due, self::attempts($this->retries()->claimDue()));
+    }
+
+    /** @return iterable<string, array{list<string>, list<int>, list<int>}> */
+    public static function lateResults(): iterable
+    {
+        yield 'after a newer success' => [['RETRYING 0', 'SENDING 1', 'SENDING 2', 'SENT 2', 'RETRYING 1'], [], []];
+        yield 'while a newer attempt has no result' => [['SENDING 1', 'SENDING 2', 'RETRYING 1'], [3], []];
+        yield 'after a permanent failure' => [['SENDING 5', 'FAILED_PERMANENT 5', 'RETRYING 4'], [], [5]];
+        yield 'of the same attempt' => [['SENDING 1', 'RETRYING 1'], [2], []];
+        yield 'after a success of the same attempt' => [['SENT 1', 'RETRYING 1'], [2], []];
+        yield 'success of an earlier attempt' => [['SENDING 1', 'SENDING 2', 'SENT 1'], [], []];
+        yield 'success without an attempt number' => [['SENDING 1', 'SENT 0'], [], []];
+        yield 'permanent failure without an attempt number' => [['SENDING 3', 'FAILED_PERMANENT 0'], [], [0]];
+        yield 'delivered after a permanent failure' => [['FAILED_PERMANENT 5', 'DELIVERED 0'], [], []];
+    }
+
+    public function testResultsThatAlwaysArriveLateAddNoAttempts(): void
+    {
+        $this->failed('mail-1', wait: 0, attempt: 0);
+        $recorder = DeliveryOperationsFactory::create($this->pdo, $this->clock);
+        $retries = $this->retries();
+
+        $attempts = [];
+        $late = null;
+        for ($run = 0; $run < 20; ++$run) {
+            foreach ($retries->claimDue(claimSeconds: 60) as $delivery) {
+                $attempts[] = $delivery->attemptNo;
+                if ($late !== null) {
+                    $retry = $retries->afterFailure($late);
+                    $recorder->record('EMAIL', 'NOTIFICATION', $retry->status, $late, deliveryId: 'mail-1', scheduledAt: $retry->scheduledAt);
+                }
+                $late = $delivery->attemptNo;
+            }
+            $this->clock->add(3600);
+        }
+
+        $this->assertSame([1, 2, 3, 4, 5], $attempts);
+        $this->assertSame([5], self::attempts($retries->failedPermanently()));
+    }
+
+    /** @param list<array{string, int, string}> $events */
+    #[DataProvider('archivedDeliveries')]
+    public function testArchivingNeverMakesAFinishedDeliveryDueAgain(array $events, int $limit): void
+    {
+        $archive = file_get_contents(__DIR__ . '/../../../schema/schema.' . self::TABLE . '_archive.sql');
+        $this->assertIsString($archive);
+        $this->pdo->exec($archive);
+        $insert = $this->pdo->prepare('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, status, attempt_no, delivery_id, scheduled_at, metadata, occurred_at)'
+            . " VALUES (UUID(), 'EMAIL', 'NOTIFICATION', ?, ?, 'mail-1', '2024-12-01', '{}', ?)");
+        foreach ($events as $event) {
+            $insert->execute($event);
+        }
+        $due = self::attempts($this->retries()->claimDue());
+
+        $archiver = DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock);
+        for ($run = 0; $run < 4; ++$run) {
+            $run % 2 === 0 ? $archiver->archive(1, $limit) : $archiver->deleteWithoutArchiving(1, $limit);
+            array_push($due, ...self::attempts($this->retries()->claimDue()));
+        }
+        $this->assertSame([], $due);
+        // Everything is older than one day in the end, and nothing stays behind.
+        $this->clock->add(86_400);
+        $result = DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->archive(1);
+        $this->assertFalse($result->hasMore);
+        $this->assertSame(0, $this->stored());
+    }
+
+    public function testAResultStaysWhileAnotherRunHoldsTheAttempt(): void
+    {
+        $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, status, attempt_no, delivery_id, scheduled_at, metadata, occurred_at) VALUES'
+            . " ('a', 'EMAIL', 'NOTIFICATION', 'SENDING', 1, 'mail-1', '2024-12-01', '{}', '2024-12-01'), ('b', 'EMAIL', 'NOTIFICATION', 'SENT', 1, 'mail-1', NULL, '{}', '2024-12-01')");
+        $other = MysqlTestDatabase::connect();
+        $other->beginTransaction();
+        $other->exec('DELETE FROM ' . self::TABLE . " WHERE event_id = 'a'");
+
+        $result = DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1);
+        $other->rollBack();
+
+        $this->assertSame([0, true], [$result->events, $result->hasMore]);
+        $this->assertSame([], self::attempts($this->retries()->claimDue()));
+        $this->assertSame(2, DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1)->events);
+    }
+
+    public function testAnArchivedResultIsDeletedWhateverTheOriginalTableHas(): void
+    {
+        $archive = file_get_contents(__DIR__ . '/../../../schema/schema.' . self::TABLE . '_archive.sql');
+        $this->assertIsString($archive);
+        $this->pdo->exec($archive);
+        $this->pdo->exec('INSERT INTO ' . self::TABLE . "_archive (id, event_id, channel, operation_type, status, delivery_id, metadata, occurred_at) VALUES (1, 'a', 'EMAIL', 'NOTIFICATION', 'SENT', 'mail-1', '{}', '2024-12-01')");
+        $this->failed('mail-1');
+
+        $this->assertSame(1, DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteArchived(1)->events);
+    }
+
+    /** @return iterable<string, array{list<array{string, int, string}>, int}> */
+    public static function archivedDeliveries(): iterable
+    {
+        foreach ([1, 2, 1000] as $limit) {
+            // The runs archive events from before 2024-12-31 10:00.
+            yield "clock of the claim ahead, limit $limit" => [[['SENDING', 1, '2024-12-31 10:00:01'], ['SENT', 1, '2024-12-31 09:59:59']], $limit];
+            yield "both old, clock ahead, limit $limit" => [[['SENDING', 1, '2024-12-30 10:00:01'], ['SENT', 1, '2024-12-30 09:59:59']], $limit];
+            yield "late failure, limit $limit" => [[['SENDING', 1, '2024-12-31 09:00:00'], ['SENDING', 2, '2024-12-31 09:10:00'], ['SENT', 2, '2024-12-31 09:59:00'], ['RETRYING', 1, '2024-12-31 10:01:00']], $limit];
+        }
+    }
+
+    public function testAClaimIsNotLongerWhenTheClocksGoBack(): void
+    {
+        $now = (new DateTimeImmutable('2025-10-26T00:59:30Z'))->setTimezone(new DateTimeZone('Europe/Berlin'));
+        $this->failed('mail-1');
+
+        $claimed = [...DeliveryOperationsFactory::createRetries($this->pdo, new FixedClock($now))->claimDue(claimSeconds: 600)];
+
+        $this->assertEquals([new DateTimeImmutable('2025-10-26T01:09:30Z')], array_column($claimed, 'scheduledAt'));
     }
 
     public function testTheLongestWaitingDeliveriesComeFirst(): void
@@ -394,7 +536,12 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $statement = $this->pdo->prepare('SELECT CONCAT(status, \' \', attempt_no) FROM ' . self::TABLE . ' WHERE delivery_id = ? ORDER BY id');
         $statement->execute([$delivery]);
 
-        return array_map(self::text(...), array_values($statement->fetchAll(PDO::FETCH_COLUMN)));
+        $steps = [];
+        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $step) {
+            $steps[] = self::text($step);
+        }
+
+        return $steps;
     }
 
     private function stored(): int
