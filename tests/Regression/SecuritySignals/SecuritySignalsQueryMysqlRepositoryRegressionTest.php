@@ -32,7 +32,7 @@ use RuntimeException;
 
 final class SecuritySignalsQueryMysqlRepositoryRegressionTest extends TestCase
 {
-    public function testPrimitiveInterfaceDtoViewAndRepositoryConstructorRemainUnchanged(): void
+    public function testPrimitiveInterfaceDtoViewAndRepositoryConstructorHaveTheirParameters(): void
     {
         $find = new ReflectionMethod(SecuritySignalsQueryInterface::class, 'find');
         $this->assertSame('find', $find->getName());
@@ -81,8 +81,7 @@ final class SecuritySignalsQueryMysqlRepositoryRegressionTest extends TestCase
         ], array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $viewConstructor->getParameters()));
 
         $repositoryConstructor = new ReflectionMethod(SecuritySignalsQueryMysqlRepository::class, '__construct');
-        $this->assertCount(1, $repositoryConstructor->getParameters());
-        $this->assertSame('pdo', $repositoryConstructor->getParameters()[0]->getName());
+        $this->assertSame(['pdo', 'includeArchive'], array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $repositoryConstructor->getParameters()));
         $this->assertSame('PDO', (string) $repositoryConstructor->getParameters()[0]->getType());
     }
 

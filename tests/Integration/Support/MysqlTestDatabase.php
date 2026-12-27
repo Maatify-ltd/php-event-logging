@@ -22,6 +22,7 @@ final class MysqlTestDatabase
         'maa_event_logging_delivery_operations',
         'maa_event_logging_diagnostics_telemetry',
         'maa_event_logging_security_signals',
+        'maa_event_logging_security_signals_archive',
     ];
 
     /** @param array<int, mixed> $options */

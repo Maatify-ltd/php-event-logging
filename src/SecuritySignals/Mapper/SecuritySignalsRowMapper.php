@@ -15,6 +15,10 @@ use Maatify\EventLogging\Exception\RowHydrationException;
  */
 final class SecuritySignalsRowMapper
 {
+    /** Every column that `map()` reads. */
+    public const string COLUMNS = 'id, event_id, actor_type, actor_id, signal_type, severity, '
+        . 'correlation_id, request_id, route_name, ip_address, user_agent, metadata, occurred_at';
+
     /**
      * @param array<string, mixed> $row
      *
