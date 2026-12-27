@@ -26,7 +26,7 @@
 ## Rationale
 
 - Recording in this domain fails open. If the next attempt depended only on the events of the host, a database that accepts no events would let the host send the same message again and again. A claim that must be stored first keeps the number of attempts limited.
-- The claim also keeps two runs from sending the same delivery.
+- The claim also keeps two runs from sending the same delivery while it lasts.
 - A late failure that counted would start a delivery again that was already sent, and would add attempts beyond the limit. An archive that kept `SENDING` without its result would do the same.
 - A queue table would be a second source for the state of a delivery, and hosts that need a queue have one.
 

@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\Tests\Integration\DeliveryOperations;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Fiber;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsCursorDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsViewDTO;
@@ -578,6 +579,51 @@ final class DeliveryOperationsRetriesTest extends TestCase
         }
     }
 
+    /** Each run stops before every statement, so that the statements of both alternate from different starting points. */
+    public function testOneOfTwoRunsAtTheSameTimeGetsTheDelivery(): void
+    {
+        $winners = [];
+        for ($ahead = 0; $ahead <= 20; ++$ahead) {
+            $delivery = "mail-$ahead";
+            foreach ([0, 1, 1, 2] as $attempt) {
+                $this->failed($delivery, wait: 0, attempt: $attempt);
+            }
+            $claims = [];
+            $runs = [];
+            foreach (['first', 'second'] as $name) {
+                $runs[$name] = new Fiber(function () use ($name, &$claims): void {
+                    $pdo = new InterruptedPdo('', static function (): void {
+                        Fiber::suspend();
+                    }, always: true);
+                    foreach (DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue() as $claim) {
+                        $claims[] = "$name $claim->attemptNo";
+                    }
+                });
+                $runs[$name]->start();
+            }
+            // Both know that the delivery is due before one of them starts to claim it.
+            for ($step = 0; $step < 2; ++$step) {
+                $runs['first']->resume();
+                $runs['second']->resume();
+            }
+            for ($step = 0; $step < $ahead && ! $runs['first']->isTerminated(); ++$step) {
+                $runs['first']->resume();
+            }
+            while (! $runs['first']->isTerminated() || ! $runs['second']->isTerminated()) {
+                foreach ($runs as $run) {
+                    if (! $run->isTerminated()) {
+                        $run->resume();
+                    }
+                }
+            }
+
+            $this->assertCount(1, $claims, "The first run was $ahead statements ahead.");
+            $this->assertSame(['RETRYING 0', 'RETRYING 1', 'RETRYING 1', 'RETRYING 2', 'SENDING 3'], $this->steps($delivery));
+            $winners = [...$winners, ...$claims];
+        }
+        $this->assertContains('first 3', $winners);
+    }
+
     public function testADeliveryWhoseClaimCannotBeStoredIsNotReturned(): void
     {
         $this->failed('mail-1');
@@ -778,11 +824,11 @@ final class MovingClock implements ClockInterface
     }
 }
 
-/** Runs something once, just before the first statement that begins with the given word. */
+/** Runs something just before the first statement that begins with the given word, or before all of them. */
 final class InterruptedPdo extends PDO
 {
     /** @param \Closure(): void $interruption */
-    public function __construct(private readonly string $word, private ?\Closure $interruption)
+    public function __construct(private readonly string $word, private ?\Closure $interruption, private readonly bool $always = false)
     {
         parent::__construct((string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'));
     }
@@ -792,7 +838,7 @@ final class InterruptedPdo extends PDO
     {
         if ($this->interruption !== null && str_starts_with($query, $this->word)) {
             $interruption = $this->interruption;
-            $this->interruption = null;
+            $this->interruption = $this->always ? $interruption : null;
             $interruption();
         }
 

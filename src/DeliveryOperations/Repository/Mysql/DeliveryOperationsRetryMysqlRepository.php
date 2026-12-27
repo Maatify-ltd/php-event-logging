@@ -107,25 +107,23 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     private function start(int $id, string $eventId, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): bool
     {
         // Two runs can work on one delivery, and see different events as its state when the host records one in between. The
-        // events that they know always have at least one in common, so only the run that locks all of them goes on. A
-        // later run then finds the new event.
-        $events = array_map(
-            static fn(array $row): int => (new RowReader($row))->requiredInt('id'),
-            $this->rows('SELECT id FROM ' . self::TABLE . ' WHERE delivery_id = (SELECT delivery_id FROM ' . self::TABLE . ' WHERE id = :id)', [':id' => $id]),
-        );
-        $locked = [];
-        foreach ($this->rows(
-            "SELECT event.id, event.attempt_no FROM JSON_TABLE(:ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) AS chosen"
-            . ' STRAIGHT_JOIN ' . self::TABLE . ' AS event ON event.id = chosen.id FOR UPDATE OF event SKIP LOCKED',
-            [':ids' => '[' . implode(', ', $events) . ']'],
-        ) as $row) {
-            $row = new RowReader($row);
-            $locked[$row->requiredInt('id')] = $row->requiredInt('attempt_no');
+        // events that they know always have at least one in common, so only a run that locks all of them goes on, and a later
+        // run then finds the new event. Every run locks them in the same order and stops at the first one that another run
+        // holds. Otherwise, each of two runs could hold an event that the other needs, and none would go on.
+        $attempts = 0;
+        foreach ($this->rows('SELECT id FROM ' . self::TABLE . ' WHERE delivery_id = (SELECT delivery_id FROM ' . self::TABLE . ' WHERE id = :id) ORDER BY id', [':id' => $id]) as $row) {
+            $event = (new RowReader($row))->requiredInt('id');
+            $locked = $this->rows('SELECT attempt_no FROM ' . self::TABLE . ' WHERE id = :id FOR UPDATE SKIP LOCKED', [':id' => $event]);
+            if ($locked === []) {
+                return false;
+            }
+            if ($event === $id) {
+                $attempts = (new RowReader($locked[0]))->requiredInt('attempt_no');
+            }
         }
-        if (count($locked) < count($events) || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_OPEN_STATE, [':id' => $id]) === []) {
+        if ($this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_OPEN_STATE, [':id' => $id]) === []) {
             return false;
         }
-        $attempts = $locked[$id];
         $starts = $attempts < $maxAttempts;
 
         $same = 'channel, operation_type, actor_type, actor_id, target_type, target_id, delivery_id, correlation_id, request_id, provider, metadata';

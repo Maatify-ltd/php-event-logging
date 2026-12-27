@@ -38,7 +38,8 @@ $recorder->record(
 );
 example_require_no_reports($logger);
 
-// Part 2: The job. Each delivery is claimed before the loop gets it, so two jobs never send the same one.
+// Part 2: The job. Each delivery is claimed before the loop gets it, so no other job gets the same one while the claim
+// lasts, 10 minutes by default. Sending and recording must take less time than that.
 foreach ($retries->claimDue() as $delivery) {
     $error = $send((string) $delivery->targetId);
     $next = $error === null ? null : $retries->afterFailure($delivery->attemptNo);
