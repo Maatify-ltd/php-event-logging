@@ -218,7 +218,7 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
             $this->pdo->exec("DELETE FROM $table");
         }
         $recorder = DeliveryOperationsFactory::create($this->pdo, new FixedClock(new DateTimeImmutable('2025-01-01T10:00:00Z')));
-        $metadata = ['a' => array_fill(0, 16380, 0.5)];
+        $metadata = ['a' => array_fill(0, 16370, 0.5), 'k' => 1];
         for ($i = 0; $i < 4; ++$i) {
             $recorder->record('email', 'send', 'failed', $i, metadata: $metadata, errorMessage: str_repeat('🙂', 16383));
         }
@@ -232,6 +232,9 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
                 $reader->find(new DeliveryOperationsQueryDTO(status: 'failed')),
                 $reader->paginate(new DeliveryOperationsAdminQueryRequestDTO(status: 'failed', sortDirection: 'ASC'))->items,
                 $reader->paginate(new DeliveryOperationsAdminQueryRequestDTO())->items,
+                $reader->paginate(new DeliveryOperationsAdminQueryRequestDTO(status: 'failed', metadataFilters: ['$.k' => 1], sortDirection: 'ASC'))->items,
+                $reader->paginate(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.k' => 1, '$.a' => 0.5], sortDirection: 'ASC'))->items,
+                $reader->paginate(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.k' => 1]))->items,
             ];
             foreach ($results as $events) {
                 self::assertCount(4, $events);

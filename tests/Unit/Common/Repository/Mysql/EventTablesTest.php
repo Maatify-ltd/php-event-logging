@@ -65,6 +65,24 @@ final class EventTablesTest extends TestCase
         ], $both->aggregate('COUNT(*)', 'id', '', []));
     }
 
+    public function testAConditionOnTheLargeColumnLooksItUpInTheSameTable(): void
+    {
+        $both = new EventTables('events', true, 'data');
+        $condition = $both->largeColumnCondition('data = :events');
+        $this->assertSame('(SELECT data = :events FROM events large WHERE large.id = events.id) = 1', $condition);
+
+        $archived = '(SELECT data = :events_archive FROM events_archive large WHERE large.id = events_archive.id) = 1';
+        $params = ['events' => 1, 'events_archive' => 1];
+        $this->assertSame(
+            ["SELECT (SELECT COUNT(*) FROM events WHERE $condition) + (SELECT COUNT(*) FROM events_archive WHERE $archived)", $params],
+            $both->count(" WHERE $condition", ['events' => 1]),
+        );
+        $this->assertSame(
+            ["SELECT n FROM ((SELECT id FROM events WHERE $condition) UNION ALL (SELECT id FROM events_archive WHERE $archived)) AS all_events", $params],
+            $both->aggregate('n', 'id', " WHERE $condition", ['events' => 1]),
+        );
+    }
+
     #[DataProvider('pages')]
     public function testAPageReadsEachTableUpToItsEnd(int|string|null $page, int|string|null $perPage, ?string $direction, string $order, int $limit): void
     {

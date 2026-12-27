@@ -160,20 +160,22 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
 
-        if ($request->metadataFilters !== null) {
+        if ($request->metadataFilters !== null && $request->metadataFilters !== []) {
+            $metadataConditions = [];
             $i = 1;
             foreach ($request->metadataFilters as $path => $value) {
                 $pathExistsParam = 'meta_path_exists_' . $i;
                 $pathValueParam = 'meta_path_value_' . $i;
                 $valParam = 'meta_value_' . $i;
 
-                $conditions[] = "JSON_CONTAINS_PATH(metadata, 'one', :{$pathExistsParam}) = 1 AND JSON_CONTAINS(metadata, :{$valParam}, :{$pathValueParam}) = 1";
+                $metadataConditions[] = "JSON_CONTAINS_PATH(metadata, 'one', :{$pathExistsParam}) = 1 AND JSON_CONTAINS(metadata, :{$valParam}, :{$pathValueParam}) = 1";
                 $mysqlPath = self::quotePath($path);
                 $params[$pathExistsParam] = $mysqlPath;
                 $params[$pathValueParam] = $mysqlPath;
                 $params[$valParam] = json_encode($value, \JSON_THROW_ON_ERROR);
                 $i++;
             }
+            $conditions[] = $this->tables->largeColumnCondition(implode(' AND ', $metadataConditions));
         }
 
         if ($request->nullStateFilters !== null) {

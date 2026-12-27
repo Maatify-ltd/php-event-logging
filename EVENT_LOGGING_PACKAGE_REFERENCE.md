@@ -671,9 +671,8 @@ The package does not provide:
 - a generic logger, recorder, repository or table, or anything that works across domains. The exceptions are only types: a [request context](#request-context) gives several domains the same request data, the [reports](#reports) share the types of their counts and periods, and the [archivers](#archiving-and-retention) share the type of their result;
 - controllers, routes, permissions, user interfaces, exports, translated text or the names behind actor IDs;
 - dashboards, free-text search or arbitrary filters;
-- a scheduler that runs the outbox worker or an archiver, or a retention period. The host sets the period.
-
-[Deferred scope](docs/architecture/DEFERRED_SCOPE.md) records which of these are still to come.
+- a scheduler that runs the outbox worker or an archiver, or a retention period. The host sets the period;
+- sending or retrying a delivery. [Deferred scope](docs/architecture/DEFERRED_SCOPE.md#delivery-retries) describes the support for retries that is still to come.
 
 Under the engineering standards, Operational Read / Reporting is **In Scope**, because the package owns the stored events of its six domains. Its current read contracts are the [cursor reads](#8-cursor-reads), [Admin Query](#9-admin-query) and [reports](#reports) of each domain.
 
