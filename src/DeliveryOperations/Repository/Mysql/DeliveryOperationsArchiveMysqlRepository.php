@@ -29,9 +29,10 @@ final readonly class DeliveryOperationsArchiveMysqlRepository implements Deliver
      * - A `RETRYING` or `SENDING` event waits for the later ones with a lower attempt number. These are late results that
      *   count for nothing only because of it.
      *
-     * MySQL would lock events that have to wait if the condition had no `OR` around `NOT EXISTS`.
+     * MySQL would lock events that have to wait if the condition had no `OR` around `NOT EXISTS`. Without the hint, it can read
+     * the whole table for each event while its statistics are old, such as after many events were added at once.
      */
-    private const string CONDITION = '(event.delivery_id IS NULL OR NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = event.delivery_id AND'
+    private const string CONDITION = '(event.delivery_id IS NULL OR NOT EXISTS (SELECT /*+ INDEX(other idx_delivery_ops_delivery) */ 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = event.delivery_id AND'
         . " IF(event.status IN ('RETRYING', 'SENDING'),"
         . " other.status IN ('RETRYING', 'SENDING') AND other.id > event.id AND other.attempt_no < event.attempt_no,"
         . " other.status IN ('RETRYING', 'SENDING') OR other.status = 'FAILED_PERMANENT' AND other.id < event.id)))";

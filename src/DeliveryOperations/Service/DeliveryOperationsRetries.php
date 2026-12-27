@@ -19,10 +19,11 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 /**
  * Tells a host when to try a failed delivery again. The host sends.
  *
- * The last event of a delivery is its state, so record every event with the `deliveryId` of its delivery. Only a failure
- * that is recorded late, after a newer attempt has started, does not count. When an attempt
- * fails, record what `afterFailure()` returns. Call `claimDue()` regularly, such as every minute from cron, send each
- * delivery that it returns, and record the result. The next attempt gets the details of that event, such as its metadata.
+ * The last event of a delivery is its state, so record every event with the `deliveryId` of its delivery. Only a
+ * `RETRYING` or `SENDING` event with a lower attempt number than an earlier event does not count, because it is the late
+ * result of an old attempt. When an attempt fails, record what `afterFailure()` returns. Call `claimDue()` regularly, such
+ * as every minute from cron, send each delivery that it returns, and record the result. The next attempt gets the details
+ * of that event, such as its metadata.
  *
  * Create it with {@see DeliveryOperationsFactory::createRetries()}.
  */
@@ -104,8 +105,8 @@ final readonly class DeliveryOperationsRetries
     }
 
     /**
-     * Returns the last events of the deliveries that failed permanently, newest first. A delivery that got a later event,
-     * such as when an operator sent it again, is not among them. An event without a `deliveryId` stands for itself.
+     * Returns the `FAILED_PERMANENT` events of the deliveries with this state, newest first. A delivery leaves the list when
+     * a later event becomes its state, such as a recorded success. An event without a `deliveryId` stands for itself.
      *
      * @param int $limit Most events to return. A limit below 1 is raised to 1.
      * @param DeliveryOperationsCursorDTO|null $cursor Time and ID of the last event already read, to get older ones.

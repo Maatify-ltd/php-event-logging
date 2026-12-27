@@ -74,6 +74,9 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         return $this->guard(function () use ($id, $now, $until, $maxAttempts): ?DeliveryOperationsViewDTO {
             $this->requireOwnTransactions();
             $eventId = Uuid::uuid4()->toString();
+            // The default level of MySQL can also lock the gap after the last row, and a recorder could wait for it. With this
+            // level, each query also sees what others have stored before it. It applies only to the next transaction.
+            StatementExecutor::execute($this->pdo, 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             if (! OwnTransaction::run($this->pdo, fn(): bool => $this->start($id, $eventId, $now, $until, $maxAttempts))) {
                 return null;
             }
@@ -103,13 +106,26 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
      */
     private function start(int $id, string $eventId, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): bool
     {
-        // Two runs can have found the same event. Only the one that locks it goes on, and a later one finds the new event,
-        // because its snapshot starts with the second query.
-        $locked = $this->rows('SELECT attempt_no FROM ' . self::TABLE . ' WHERE id = :id FOR UPDATE SKIP LOCKED', [':id' => $id]);
-        if ($locked === [] || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_OPEN_STATE, [':id' => $id]) === []) {
+        // Two runs can work on one delivery, and see different events as its state when the host records one in between. The
+        // events that they know always have at least one in common, so only the run that locks all of them goes on. A
+        // later run then finds the new event.
+        $events = array_map(
+            static fn(array $row): int => (new RowReader($row))->requiredInt('id'),
+            $this->rows('SELECT id FROM ' . self::TABLE . ' WHERE delivery_id = (SELECT delivery_id FROM ' . self::TABLE . ' WHERE id = :id)', [':id' => $id]),
+        );
+        $locked = [];
+        foreach ($this->rows(
+            "SELECT event.id, event.attempt_no FROM JSON_TABLE(:ids, '$[*]' COLUMNS (id BIGINT UNSIGNED PATH '$')) AS chosen"
+            . ' STRAIGHT_JOIN ' . self::TABLE . ' AS event ON event.id = chosen.id FOR UPDATE OF event SKIP LOCKED',
+            [':ids' => '[' . implode(', ', $events) . ']'],
+        ) as $row) {
+            $row = new RowReader($row);
+            $locked[$row->requiredInt('id')] = $row->requiredInt('attempt_no');
+        }
+        if (count($locked) < count($events) || $this->rows('SELECT 1 FROM ' . self::TABLE . ' WHERE id = :id AND ' . self::IS_OPEN_STATE, [':id' => $id]) === []) {
             return false;
         }
-        $attempts = (new RowReader($locked[0]))->requiredInt('attempt_no');
+        $attempts = $locked[$id];
         $starts = $attempts < $maxAttempts;
 
         $same = 'channel, operation_type, actor_type, actor_id, target_type, target_id, delivery_id, correlation_id, request_id, provider, metadata';

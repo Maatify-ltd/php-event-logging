@@ -416,29 +416,28 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->failed('old', wait: 0);
         $this->pdo->exec('UPDATE ' . self::TABLE . " SET occurred_at = '2024-12-02' WHERE delivery_id = 'old'");
         $free = null;
-        $pdo = new class (function () use (&$free): void {
+        $pdo = new InterruptedPdo('DELETE', function () use (&$free): void {
             $statement = MysqlTestDatabase::connect()->query('SELECT id FROM ' . self::TABLE . " WHERE status = 'SENT' FOR UPDATE SKIP LOCKED");
             $free = $statement === false ? null : count($statement->fetchAll());
-        }) extends PDO {
-            /** @param \Closure(): void $beforeTheDeletion */
-            public function __construct(private readonly \Closure $beforeTheDeletion)
-            {
-                parent::__construct((string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'));
-            }
-
-            /** @param array<int, mixed> $options */
-            public function prepare(string $query, array $options = []): \PDOStatement|false
-            {
-                if (str_starts_with($query, 'DELETE')) {
-                    ($this->beforeTheDeletion)();
-                }
-
-                return parent::prepare($query, $options);
-            }
-        };
+        });
 
         $this->assertSame(1, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1)->events);
         $this->assertSame(1000, $free);
+    }
+
+    /** MySQL then takes the table for almost empty, and would read all of it for each event. */
+    public function testARunReadsOnlyTheEventsOfEachDeliveryWhenTheStatisticsAreOld(): void
+    {
+        $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' STATS_AUTO_RECALC = 0');
+        $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
+        $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+            . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', 1, i, '{}', 'SENT', '2024-12-01' FROM n");
+        $pdo = MysqlTestDatabase::connect();
+
+        $this->assertSame(200, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1, 200)->events);
+        $statement = $pdo->query("SHOW SESSION STATUS LIKE 'Handler_read_rnd_next'");
+        $this->assertNotFalse($statement);
+        $this->assertLessThan(5000, (int) self::text($statement->fetchColumn(1)));
     }
 
     public function testAnArchivedResultIsDeletedWhateverTheOriginalTableHas(): void
@@ -530,6 +529,52 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame(['c'], array_column([...$otherRun->claimDue()], 'deliveryId'));
         foreach (['a', 'b', 'c'] as $delivery) {
             $this->assertSame(['RETRYING 1', 'SENDING 2'], $this->steps($delivery));
+        }
+    }
+
+    /**
+     * Another event of the delivery is stored while a run claims it, so a second run sees another state than the first.
+     *
+     * @param list<string> $steps
+     */
+    #[DataProvider('eventsDuringAClaim')]
+    public function testTwoRunsNeverStartTheSameAttemptOfADelivery(string $level, ?int $expired, int $attempt, array $steps): void
+    {
+        if ($expired !== null) {
+            $this->failed('mail-1', wait: 0, attempt: $expired);
+            $this->assertCount(1, [...$this->retries()->claimDue()]);
+            $this->clock->add(600);
+        }
+        // This event has a lower ID than the one that the first run finds, but is not visible until later.
+        $slow = MysqlTestDatabase::connect();
+        $slow->beginTransaction();
+        $this->failed('mail-1', wait: 0, attempt: $attempt, pdo: $slow);
+        if ($expired === null) {
+            $this->failed('mail-1', wait: 0, attempt: $attempt);
+        }
+
+        $second = null;
+        $pdo = new InterruptedPdo('INSERT', function () use ($slow, $level, $attempt, &$second): void {
+            $slow->commit();
+            $this->failed('mail-1', wait: 0, attempt: $attempt);
+            $other = MysqlTestDatabase::connect();
+            $other->exec("SET SESSION TRANSACTION ISOLATION LEVEL $level");
+            $second = self::attempts(DeliveryOperationsFactory::createRetries($other, $this->clock)->claimDue());
+        });
+        $pdo->exec("SET SESSION TRANSACTION ISOLATION LEVEL $level");
+
+        $this->assertSame([$attempt + 1], self::attempts(DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue()));
+        $this->assertSame([], $second);
+        $this->assertSame([], [...$this->retries()->claimDue()]);
+        $this->assertSame($steps, $this->steps('mail-1'));
+    }
+
+    /** @return iterable<string, array{string, int|null, int, list<string>}> */
+    public static function eventsDuringAClaim(): iterable
+    {
+        foreach (['REPEATABLE READ', 'READ COMMITTED', 'SERIALIZABLE'] as $level) {
+            yield "queued several times, $level" => [$level, null, 0, ['RETRYING 0', 'RETRYING 0', 'RETRYING 0', 'SENDING 1']];
+            yield "failure recorded after the claim ended, $level" => [$level, 0, 1, ['RETRYING 0', 'SENDING 1', 'RETRYING 1', 'RETRYING 1', 'SENDING 2']];
         }
     }
 
@@ -648,9 +693,9 @@ final class DeliveryOperationsRetriesTest extends TestCase
             : DeliveryOperationsFactory::createRetries($this->pdo, $this->clock, $waits);
     }
 
-    private function failed(string $delivery, int $wait = 60, int $attempt = 1, ?string $errorCode = null, ?string $errorMessage = null): void
+    private function failed(string $delivery, int $wait = 60, int $attempt = 1, ?string $errorCode = null, ?string $errorMessage = null, ?PDO $pdo = null): void
     {
-        DeliveryOperationsFactory::create($this->pdo, $this->clock)->record(
+        DeliveryOperationsFactory::create($pdo ?? $this->pdo, $this->clock)->record(
             'EMAIL',
             'NOTIFICATION',
             DeliveryStatusEnum::RETRYING,
@@ -730,5 +775,27 @@ final class MovingClock implements ClockInterface
     public function getTimezone(): DateTimeZone
     {
         return $this->now->getTimezone();
+    }
+}
+
+/** Runs something once, just before the first statement that begins with the given word. */
+final class InterruptedPdo extends PDO
+{
+    /** @param \Closure(): void $interruption */
+    public function __construct(private readonly string $word, private ?\Closure $interruption)
+    {
+        parent::__construct((string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'), (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'));
+    }
+
+    /** @param array<int, mixed> $options */
+    public function prepare(string $query, array $options = []): \PDOStatement|false
+    {
+        if ($this->interruption !== null && str_starts_with($query, $this->word)) {
+            $interruption = $this->interruption;
+            $this->interruption = null;
+            $interruption();
+        }
+
+        return parent::prepare($query, $options);
     }
 }

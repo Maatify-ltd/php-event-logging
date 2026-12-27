@@ -599,6 +599,7 @@ All events of one delivery have the same `deliveryId`, which the host chooses. T
 - Recording fails open. When the event of a failure that the host records itself is lost, the package does not know about it. `claimDue()` can return the first attempt as well: record `RETRYING` with `attemptNo` 0 and the time at which it is due.
 - Each claim has its own transaction. The connection must be in autocommit mode without an open transaction. Otherwise `claimDue()` throws `DeliveryOperationsStorageException` while it is iterated, and claims nothing more. The connection must also reach the database that records the events, not a replica.
 - The database account needs `SELECT`, `INSERT` and `UPDATE` on `maa_event_logging_delivery_operations`. `UPDATE` is only for the lock, and no event is changed. `failedPermanently()` needs only `SELECT`.
+- When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`. With `STATEMENT`, `claimDue()` throws and claims nothing.
 - Archived events are not looked at. Moving or deleting events of a delivery that still waits can end its retries or repeat an attempt, so archive only events that are older than all attempts of a delivery take.
 - `claimDue()` looks at all past `RETRYING` and `SENDING` events in the table, so it takes longer as they grow in number. The [archiver](#archiving-and-retention) keeps the table small.
 
