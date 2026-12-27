@@ -9,6 +9,7 @@ use JsonSerializable;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
+use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\EventLogging\Exception\RowHydrationException;
@@ -174,6 +175,7 @@ final class ReadContractsTest extends TestCase
                     'AuditTrail' => 'SELECT ' . AuditTrailRowMapper::COLUMNS . " FROM $table WHERE",
                     'SecuritySignals' => 'SELECT ' . SecuritySignalsRowMapper::COLUMNS . " FROM $table WHERE",
                     'BehaviorTrace' => 'SELECT ' . BehaviorTraceRowMapper::COLUMNS . " FROM $table WHERE",
+                    'DiagnosticsTelemetry' => 'SELECT ' . DiagnosticsTelemetryRowMapper::COLUMNS . " FROM $table WHERE",
                     default => "SELECT * FROM $table WHERE 1=1 AND",
                 }
                 . ' (occurred_at > :last_occurred_at OR (occurred_at = :last_occurred_at_eq AND id > :last_id))'

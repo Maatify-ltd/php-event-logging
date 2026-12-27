@@ -19,11 +19,12 @@ final class SchemaMetadataTest extends TestCase
             __DIR__ . '/../../schema/schema.maa_event_logging_behavior_trace_archive.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_delivery_operations.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_diagnostics_telemetry.sql',
+            __DIR__ . '/../../schema/schema.maa_event_logging_diagnostics_telemetry_archive.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_security_signals.sql',
             __DIR__ . '/../../schema/schema.maa_event_logging_security_signals_archive.sql',
         ];
 
-        $this->assertCount(10, $schemaFiles);
+        $this->assertCount(11, $schemaFiles);
 
         $columnCount = 0;
         foreach ($schemaFiles as $schemaFile) {
@@ -58,7 +59,7 @@ final class SchemaMetadataTest extends TestCase
     {
         $files = glob(__DIR__ . '/../../schema/*.sql');
         $this->assertIsArray($files);
-        $this->assertCount(10, $files);
+        $this->assertCount(11, $files);
 
         foreach ($files as $file) {
             $sql = (string) file_get_contents($file);
@@ -162,6 +163,15 @@ final class SchemaMetadataTest extends TestCase
                 'request_id, occurred_at',
             ],
             'diagnostics_telemetry' => [
+                'occurred_at, id',
+                'actor_type, actor_id, occurred_at',
+                'event_key, occurred_at',
+                'severity, occurred_at',
+                'correlation_id, occurred_at',
+                'request_id, occurred_at',
+                'route_name, occurred_at',
+            ],
+            'diagnostics_telemetry_archive' => [
                 'occurred_at, id',
                 'actor_type, actor_id, occurred_at',
                 'event_key, occurred_at',

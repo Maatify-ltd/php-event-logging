@@ -9,6 +9,7 @@ use DateTimeZone;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryQueryDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryCursorDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStorageException;
+use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\ThrowingStatementPdo;
@@ -26,7 +27,7 @@ class DiagnosticsTelemetryQueryMysqlRepositoryTest extends TestCase
 
         $this->assertNotNull($pdo->lastStatement);
         $this->assertEquals(
-            'SELECT * FROM maa_event_logging_diagnostics_telemetry  ORDER BY occurred_at DESC, id DESC LIMIT 50',
+            'SELECT ' . DiagnosticsTelemetryRowMapper::COLUMNS . ' FROM maa_event_logging_diagnostics_telemetry ORDER BY occurred_at DESC, id DESC LIMIT 50',
             $pdo->lastStatement->queryString,
         );
         $this->assertEmpty($pdo->lastStatement->executedParams);

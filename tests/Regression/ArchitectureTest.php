@@ -611,6 +611,7 @@ class ArchitectureTest extends TestCase
             'maa_event_logging_behavior_trace_archive',
             'maa_event_logging_delivery_operations',
             'maa_event_logging_diagnostics_telemetry',
+            'maa_event_logging_diagnostics_telemetry_archive',
             'maa_event_logging_security_signals',
             'maa_event_logging_security_signals_archive',
         ], $tables);

@@ -754,12 +754,14 @@ final class DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentEx
     static incompleteCursor(): DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException
     static invalidId(string $field): DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException
     static dateOutOfRange(string $field): DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException
+    static invalidAge(int $max): DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException
 
 final class DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class DiagnosticsTelemetry\Factory\DiagnosticsTelemetryFactory
     static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null): DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecorder
-    static createReader(PDO $pdo): DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader
+    static createReader(PDO $pdo, bool $includeArchive = false): DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader
+    static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): DiagnosticsTelemetry\Service\DiagnosticsTelemetryArchiver
 
 interface DiagnosticsTelemetry\Repository\DiagnosticsTelemetryAdminQueryInterface
     paginate(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO $request): DiagnosticsTelemetry\DTO\DiagnosticsTelemetryAdminPageResultDTO
@@ -776,22 +778,28 @@ interface DiagnosticsTelemetry\Repository\DiagnosticsTelemetryWriterInterface
     write(DiagnosticsTelemetry\DTO\DiagnosticsTelemetryRecordDTO $dto): void
 
 final class DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryAdminQueryMysqlRepository : DiagnosticsTelemetry\Repository\DiagnosticsTelemetryAdminQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     paginate(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO $request): DiagnosticsTelemetry\DTO\DiagnosticsTelemetryAdminPageResultDTO
 
 final class DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository : DiagnosticsTelemetry\Repository\DiagnosticsTelemetryQueryInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     find(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryQueryDTO $query): array
     read(?DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryCursorDTO $cursor, int $limit = 100): iterable
 
 final class DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryReportMysqlRepository : DiagnosticsTelemetry\Repository\DiagnosticsTelemetryReportInterface
-    __construct(PDO $pdo)
+    __construct(PDO $pdo, bool $includeArchive = false)
     summarize(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO $request, int $top = 10): DiagnosticsTelemetry\DTO\DiagnosticsTelemetrySummaryDTO
     trend(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 final class DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryWriterMysqlRepository : DiagnosticsTelemetry\Repository\DiagnosticsTelemetryWriterInterface
     __construct(PDO $pdo)
     write(DiagnosticsTelemetry\DTO\DiagnosticsTelemetryRecordDTO $dto): void
+
+final readonly class DiagnosticsTelemetry\Service\DiagnosticsTelemetryArchiver
+    __construct(DiagnosticsTelemetry\Repository\DiagnosticsTelemetryArchiveInterface $archive, Maatify\SharedCommon\Contracts\ClockInterface $clock)
+    archive(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteArchived(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
+    deleteWithoutArchiving(int $olderThanDays, int $limit = 10000): Common\DTO\RetentionRunResultDTO
 
 class DiagnosticsTelemetry\Service\DiagnosticsTelemetryDefaultPolicy : DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface
     normalizeActorType(DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType): DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\DiagnosticsTelemetry\Factory;
 
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryAdminQueryMysqlRepository;
+use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryArchiveMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryReportMysqlRepository;
+use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryArchiver;
 use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface;
@@ -15,7 +17,7 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecord
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the diagnostics telemetry recorder and reader with their MySQL storage. */
+/** Builds the diagnostics telemetry recorder, reader and archiver with their MySQL storage. */
 final class DiagnosticsTelemetryFactory
 {
     /**
@@ -32,13 +34,23 @@ final class DiagnosticsTelemetryFactory
         return new DiagnosticsTelemetryRecorder(new DiagnosticsTelemetryWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
     }
 
-    /** @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica. */
-    public static function createReader(PDO $pdo): DiagnosticsTelemetryReader
+    /**
+     * @param PDO $pdo Connection to read from. It can differ from the one that records, such as a read replica.
+     * @param bool $includeArchive Whether to read the archive table as well, which must then exist. Every method then
+     *     returns and counts the events of both tables as if they were in one.
+     */
+    public static function createReader(PDO $pdo, bool $includeArchive = false): DiagnosticsTelemetryReader
     {
         return new DiagnosticsTelemetryReader(
-            new DiagnosticsTelemetryAdminQueryMysqlRepository($pdo),
-            new DiagnosticsTelemetryQueryMysqlRepository($pdo),
-            new DiagnosticsTelemetryReportMysqlRepository($pdo),
+            new DiagnosticsTelemetryAdminQueryMysqlRepository($pdo, $includeArchive),
+            new DiagnosticsTelemetryQueryMysqlRepository($pdo, $includeArchive),
+            new DiagnosticsTelemetryReportMysqlRepository($pdo, $includeArchive),
         );
+    }
+
+    /** @param PDO $pdo Connection in autocommit mode to the database that records the events. */
+    public static function createArchiver(PDO $pdo, ClockInterface $clock): DiagnosticsTelemetryArchiver
+    {
+        return new DiagnosticsTelemetryArchiver(new DiagnosticsTelemetryArchiveMysqlRepository($pdo), $clock);
     }
 }
