@@ -502,6 +502,59 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
         $this->assertSame('m1', $res->items[0]->eventId);
     }
 
+    /** @param list<string> $expected */
+    #[DataProvider('metadataValues')]
+    public function testAMetadataFilterMatchesAnEqualValueOrAnArrayThatHasIt(string|int|float|bool|null $value, array $expected): void
+    {
+        foreach ([
+            'integer' => '1', 'float' => '1.0', 'other' => '2', 'text' => '"1"', 'other text' => '"1.0"', 'true' => 'true', 'null' => 'null',
+            'in a list' => '[2, 1]', 'text in a list' => '["1"]', 'null in a list' => '[null]', 'in a nested list' => '[[1]]', 'in an object' => '{"b": 1}', 'empty' => '[]',
+        ] as $eventId => $json) {
+            $this->insertLog(eventId: $eventId, metadata: "{\"a\": $json}");
+        }
+
+        $page = $this->repository->paginate(new DeliveryOperationsAdminQueryRequestDTO(perPage: 100, metadataFilters: ['$.a' => $value]));
+
+        $this->assertEqualsCanonicalizing($expected, array_column($page->items, 'eventId'));
+    }
+
+    /** @return iterable<string, array{string|int|float|bool|null, list<string>}> */
+    public static function metadataValues(): iterable
+    {
+        yield 'integer' => [1, ['integer', 'float', 'in a list', 'in a nested list']];
+        yield 'float' => [1.0, ['integer', 'float', 'in a list', 'in a nested list']];
+        yield 'text' => ['1', ['text', 'text in a list']];
+        yield 'boolean' => [true, ['true']];
+        yield 'null' => [null, ['null', 'null in a list']];
+        yield 'nothing' => [3, []];
+    }
+
+    public function testMariaDbComparesNumbersInMetadataOnlyApproximately(): void
+    {
+        $isMariaDb = MysqlTestDatabase::isMariaDb($this->pdo);
+        foreach (['tiny' => '0.0000000000001', 'small' => '0.00001', 'large' => '9007199254740993', 'negative' => '-9007199254740993'] as $eventId => $json) {
+            $this->insertLog(eventId: $eventId, metadata: "{\"a\": $json}");
+        }
+
+        foreach ([[0, 'tiny'], [9_007_199_254_740_992, 'large'], [-9_007_199_254_740_992, 'negative']] as [$value, $near]) {
+            $page = $this->repository->paginate(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.a' => $value]));
+            $this->assertSame($isMariaDb ? [$near] : [], array_column($page->items, 'eventId'));
+        }
+    }
+
+    public function testSomeMariaDbVersionsFindOnlyTextWithTheEscapesOfThePackage(): void
+    {
+        $this->insertLog(eventId: 'package', metadata: (string) json_encode(['a' => 'é/']));
+        $this->insertLog(eventId: 'other', metadata: '{"a": "é/"}');
+        $version = $this->pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+        $this->assertIsString($version);
+        $limited = MysqlTestDatabase::isMariaDb($this->pdo) && preg_match('/\b11\.[48]\./', $version) === 1;
+
+        $page = $this->repository->paginate(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.a' => 'é/']));
+
+        $this->assertEqualsCanonicalizing($limited ? ['package'] : ['package', 'other'], array_column($page->items, 'eventId'));
+    }
+
     public function testMetadataFilterMissingPath(): void
     {
         $this->insertLog(eventId: 'm1', metadata: '{"a": 1}');

@@ -636,6 +636,114 @@ final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
         yield 'no autocommit' => [static fn(PDO $pdo): bool => $pdo->setAttribute(PDO::ATTR_AUTOCOMMIT, 0)];
     }
 
+    public function testTheLogCanBeInAnotherDatabase(): void
+    {
+        $logPdo = MysqlTestDatabase::connect();
+        $name = $logPdo->query('SELECT DATABASE()');
+        $this->assertNotFalse($name);
+        $name = $name->fetchColumn();
+        $this->assertIsString($name);
+        $logPdo->exec("CREATE DATABASE {$name}_log");
+        try {
+            $logPdo->exec("USE {$name}_log");
+            // Each database has only the tables that the worker may use there.
+            $logPdo->exec('CREATE TABLE ' . self::LOG . " LIKE $name." . self::LOG);
+            $this->connection()->exec('DROP TABLE ' . self::LOG);
+            $this->record('first');
+            $this->connection()->exec('DELETE FROM ' . self::OUTBOX);
+            $this->record('second');
+            $worker = AuthoritativeAuditFactory::createOutboxWorker(MysqlTestDatabase::connect(), $this->clock(), $logPdo, 1);
+
+            $result = $worker->run();
+            $this->assertSame([1, 1, 1], [$result->copied, $result->failed, $result->status->setAside]);
+            $this->assertSame(1, $worker->retrySetAside());
+            $this->assertSame([1, 0], [$worker->status()->pending, $worker->status()->setAside]);
+
+            $reader = AuthoritativeAuditFactory::createReader($logPdo);
+            $this->assertSame(['second'], array_column([...$reader->read()], 'action'));
+        } finally {
+            $logPdo->exec("DROP DATABASE {$name}_log");
+        }
+    }
+
+    public function testTheWorkerAndTheRecorderNeedExactlyTheDocumentedPrivileges(): void
+    {
+        $recorder = [self::OUTBOX => ['INSERT'], self::PENDING => ['INSERT']];
+        $record = function (PDO $pdo): bool {
+            try {
+                AuthoritativeAuditFactory::create($pdo, $this->clock())->record('limited', 'LOW', 'ADMIN', 1, 'user', 7, [], 'correlation');
+            } catch (AuthoritativeAuditStorageException) {
+                return false;
+            }
+
+            return true;
+        };
+        $this->assertTrue(MysqlTestDatabase::withPrivileges($recorder, $record));
+        foreach (MysqlTestDatabase::withoutOne($recorder) as $missing => $others) {
+            $this->assertFalse(MysqlTestDatabase::withPrivileges($others, $record), "Without $missing");
+        }
+
+        $worker = [self::OUTBOX => ['SELECT'], self::PENDING => ['SELECT', 'UPDATE', 'DELETE'], self::LOG => ['SELECT', 'INSERT', 'UPDATE']];
+        $this->assertTrue(MysqlTestDatabase::withPrivileges($worker, $this->worksCompletely(...)));
+        foreach (MysqlTestDatabase::withoutOne($worker) as $missing => $others) {
+            $this->assertFalse(MysqlTestDatabase::withPrivileges($others, $this->worksCompletely(...)), "Without $missing");
+        }
+    }
+
+    /** Tells whether a worker with this connection copies an event, sets one aside that has no outbox row, and returns it to the queue. */
+    private function worksCompletely(PDO $pdo): bool
+    {
+        foreach ([self::OUTBOX, self::PENDING, self::LOG] as $table) {
+            $this->connection()->exec("DELETE FROM $table");
+        }
+        $this->record('orphan');
+        $this->connection()->exec('DELETE FROM ' . self::OUTBOX);
+        $this->record('good');
+        $worker = AuthoritativeAuditFactory::createOutboxWorker($pdo, $this->clock(), maxAttempts: 1);
+        try {
+            $result = $worker->run();
+
+            return [$result->copied, $result->failed] === [1, 1] && $worker->retrySetAside() === 1;
+        } catch (AuthoritativeAuditStorageException) {
+            return false;
+        }
+    }
+
+    /** MySQL adds a space after each number, so it returns more bytes than it received. */
+    public function testAPayloadJustBelowThePacketLimitIsStoredButMySqlCannotReturnIt(): void
+    {
+        $limit = $this->connection()->query('SELECT @@max_allowed_packet');
+        $this->assertNotFalse($limit);
+        $limit = $limit->fetchColumn();
+        $this->assertIsNumeric($limit);
+        $payload = range(1_000_000_000, 1_000_000_000 + intdiv((int) $limit, 11) - 1000);
+        $this->assertLessThan((int) $limit, strlen(json_encode($payload, JSON_THROW_ON_ERROR)));
+        $isMariaDb = MysqlTestDatabase::isMariaDb($this->connection());
+        $this->record('full', $payload);
+        $this->record('small', [1]);
+
+        $separate = AuthoritativeAuditFactory::createOutboxWorker(MysqlTestDatabase::connect(), $this->clock(), MysqlTestDatabase::connect())->run();
+        $this->assertSame($isMariaDb ? [2, 0] : [1, 1], [$separate->copied, $separate->failed]);
+        if (! $isMariaDb) {
+            $error = $this->state()[3];
+            $this->assertIsString($error);
+            $this->assertStringContainsString('22032 3140', $error);
+            // With one connection, the server copies the payload without returning it.
+            $this->assertSame(1, $this->worker('2030-01-01T11:00:00+00:00')->run()->copied);
+        }
+
+        $length = $this->connection()->query('SELECT JSON_LENGTH(changes) FROM ' . self::LOG . " WHERE action = 'full'");
+        $this->assertNotFalse($length);
+        $this->assertEquals(count($payload), $length->fetchColumn());
+        $changes = array_column([...AuthoritativeAuditFactory::createReader(MysqlTestDatabase::connect())->read()], 'changes', 'action');
+        $this->assertSame([1], $changes['small']);
+        $this->assertSame($isMariaDb ? $payload : null, $changes['full']);
+
+        $this->expectException(AuthoritativeAuditStorageException::class);
+        @AuthoritativeAuditFactory::create(MysqlTestDatabase::connect(), $this->clock())
+            ->record('too large', 'LOW', 'ADMIN', 1, 'user', 7, ['text' => str_repeat('x', (int) $limit)], 'correlation');
+    }
+
     public function testAMissingPendingTableFailsTheRunAndTheRecorder(): void
     {
         $this->connection()->exec('DROP TABLE ' . self::PENDING);

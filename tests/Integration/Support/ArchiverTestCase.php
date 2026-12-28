@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\Tests\Integration\Support;
 
 use Closure;
 use DateTimeImmutable;
+use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
@@ -300,6 +301,76 @@ abstract class ArchiverTestCase extends TestCase
         $this->assertSame(1, $this->runArchiver('archive', 2, null, $pdo)->events);
         $other->rollBack();
         $this->assertSame([[1], [5_000_000_000]], [$this->ids(static::table()), $this->ids(self::archiveTable())]);
+    }
+
+    public function testARunNeedsExactlyTheDocumentedPrivileges(): void
+    {
+        $privileges = [
+            static::table() => ['SELECT', 'DELETE'],
+            self::archiveTable() => static::storageException() === AuthoritativeAuditStorageException::class ? ['SELECT', 'INSERT'] : ['SELECT', 'DELETE', 'INSERT'],
+        ];
+        $failures = MysqlTestDatabase::withPrivileges($privileges, $this->failuresOfAllMethods(...));
+        $this->assertSame([], $failures);
+
+        foreach (MysqlTestDatabase::withoutOne($privileges) as $missing => $others) {
+            $failures = MysqlTestDatabase::withPrivileges($others, $this->failuresOfAllMethods(...));
+            $this->assertNotSame([], $failures, "Without $missing");
+        }
+    }
+
+    /** @return list<string> The methods that threw the storage exception, each with one old event in each table. */
+    private function failuresOfAllMethods(PDO $pdo): array
+    {
+        $failures = [];
+        foreach (static::methods() as [$method, $table]) {
+            $this->pdo->exec('DELETE FROM ' . static::table());
+            $this->pdo->exec('DELETE FROM ' . self::archiveTable());
+            $this->insert(1, '2025-01-01 10:00:00', $table);
+            try {
+                $this->assertSame(1, $this->runArchiver($method, 2, null, $pdo)->events);
+            } catch (Throwable $failure) {
+                $this->assertInstanceOf(static::storageException(), $failure);
+                $this->assertSame([1], $this->ids($table));
+                $failures[] = $method;
+            }
+        }
+
+        return $failures;
+    }
+
+    #[DataProvider('methods')]
+    public function testARunNeedsABinaryLogOfRows(string $method, string $table): void
+    {
+        foreach (['ROW', 'MIXED', null] as $id => $format) {
+            $this->insert($id + 1, '2025-01-01 10:00:00', $table);
+            $pdo = MysqlTestDatabase::connect();
+            if ($format !== null) {
+                $pdo->exec("SET SESSION binlog_format = '$format'");
+            }
+            $this->assertSame(1, $this->runArchiver($method, 2, null, $pdo)->events);
+        }
+
+        $this->insert(9, '2025-01-01 10:00:00', $table);
+        $before = [$this->rows(static::table()), $this->rows(self::archiveTable())];
+        $pdo = MysqlTestDatabase::connect();
+        $pdo->exec("SET SESSION binlog_format = 'STATEMENT'");
+        $this->assertInstanceOf(PDOException::class, $this->failureOf($method, $pdo)->getPrevious());
+        $this->assertSame($before, [$this->rows(static::table()), $this->rows(self::archiveTable())]);
+    }
+
+    #[DataProvider('methods')]
+    public function testAMissingIndexIsAStorageFailure(string $method, string $table): void
+    {
+        $this->insert(1, '2025-01-01 10:00:00', $table);
+        $statement = $this->pdo->query("SHOW INDEX FROM $table WHERE Column_name = 'occurred_at' AND Seq_in_index = 1");
+        $this->assertNotFalse($statement);
+        $index = $statement->fetchColumn(2);
+        $this->assertIsString($index);
+        $this->assertMatchesRegularExpression('/^idx_\w+_time$/', $index);
+        $this->pdo->exec("ALTER TABLE $table RENAME INDEX $index TO renamed");
+
+        $this->assertInstanceOf(PDOException::class, $this->failureOf($method)->getPrevious());
+        $this->assertSame([1], $this->ids($table));
     }
 
     /** The second run starts when the first one has copied its batch and is about to delete it. */

@@ -9,6 +9,7 @@ require __DIR__ . '/HarnessContainer.php';
 use Maatify\EventLogging\Adapter\EventLoggingBindings;
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
+use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
@@ -139,6 +140,98 @@ function harnessVerifyAuditTransaction(PDO $pdo, EventLoggingProvider $provider)
     harnessExpect([0, 0], $count($observer, $key), 'rows after a failed audit write');
 }
 
+/**
+ * Several cron processes of the host work on the same tables at the same time, while the host records more events.
+ *
+ * Together they must copy, claim and archive each event exactly once, whichever of them gets it.
+ */
+function harnessVerifyConcurrentWorkers(PDO $pdo, ClockInterface $clock): void
+{
+    $events = 300;
+    $audit = AuthoritativeAuditFactory::create($pdo, $clock);
+    $deliveries = DeliveryOperationsFactory::create($pdo, $clock);
+    $trail = AuditTrailFactory::create($pdo, new HarnessPastClock());
+    $record = static function (int $from, int $to) use ($audit, $deliveries, $trail, $clock): void {
+        for ($number = $from; $number <= $to; $number++) {
+            $audit->record('parallel.change', 'LOW', 'ADMIN', 1, 'item', $number, [], 'parallel');
+            $deliveries->record('email', 'notification', 'RETRYING', 0, deliveryId: "parallel-{$number}", scheduledAt: $clock->now());
+            $trail->record('parallel.view', 'USER', 1, 'item', $number, requestId: 'parallel');
+        }
+    };
+    $record(1, $events - 50);
+
+    $workers = [];
+    for ($number = 1; $number <= 4; $number++) {
+        $process = proc_open([PHP_BINARY, __DIR__ . '/worker.php'], [['pipe', 'r'], ['pipe', 'w'], STDERR], $pipes);
+        if (! is_resource($process)) {
+            throw new RuntimeException('A worker process did not start.');
+        }
+        $workers[] = [$process, $pipes];
+    }
+    foreach ($workers as [, $pipes]) {
+        harnessExpect("ready\n", fgets($pipes[1]), 'first line of a worker');
+    }
+    foreach ($workers as [, $pipes]) {
+        fwrite($pipes[0], "go\n");
+    }
+    $record($events - 49, $events);
+
+    $results = [];
+    foreach ($workers as [$process, $pipes]) {
+        /** @var array{copied: int, failed: int, claimed: list<string>, archived: int} $result */
+        $result = json_decode((string) stream_get_contents($pipes[1]), true, flags: JSON_THROW_ON_ERROR);
+        $results[] = $result;
+        fclose($pipes[0]);
+        fclose($pipes[1]);
+        harnessExpect(0, proc_close($process), 'exit code of a worker');
+    }
+    $busy = count(array_filter($results, static fn(array $result): bool => $result['copied'] > 0));
+    if ($busy < 2) {
+        throw new RuntimeException('Only one worker got events, so this run proves nothing about several of them.');
+    }
+
+    // What came too late for the workers, or was held by another one at that moment, waits for the next run.
+    $results[] = [
+        'copied' => AuthoritativeAuditFactory::createOutboxWorker($pdo, $clock)->run()->copied,
+        'failed' => 0,
+        'claimed' => array_map(
+            static fn(DeliveryOperationsViewDTO $delivery): string => $delivery->deliveryId . ' ' . $delivery->attemptNo,
+            iterator_to_array(DeliveryOperationsFactory::createRetries($pdo, $clock)->claimDue(1000), false),
+        ),
+        'archived' => AuditTrailFactory::createArchiver($pdo, $clock)->archive(30)->events,
+    ];
+
+    harnessExpect($events, array_sum(array_column($results, 'copied')), 'audit events copied by all workers');
+    harnessExpect(0, array_sum(array_column($results, 'failed')), 'failed copies of all workers');
+    $claimed = array_merge(...array_column($results, 'claimed'));
+    sort($claimed, SORT_NATURAL);
+    harnessExpect(array_map(static fn(int $number): string => "parallel-{$number} 1", range(1, $events)), $claimed, 'deliveries claimed by all workers');
+    harnessExpect($events, array_sum(array_column($results, 'archived')), 'events archived by all workers');
+
+    $found = AuthoritativeAuditFactory::createReader($pdo)->paginate(new AuthoritativeAuditAdminQueryRequestDTO(correlationId: 'parallel'))->filtered;
+    harnessExpect($events, $found, 'audit events in the log after all workers');
+    $request = new AuditTrailAdminQueryRequestDTO(requestId: 'parallel');
+    harnessExpect(
+        [0, $events],
+        [AuditTrailFactory::createReader($pdo)->paginate($request)->filtered, AuditTrailFactory::createReader($pdo, includeArchive: true)->paginate($request)->filtered],
+        'audit trail events left in the original table, and in both tables',
+    );
+}
+
+/** The time of events that are old enough to be archived. */
+final class HarnessPastClock implements ClockInterface
+{
+    public function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable('-60 days', $this->getTimezone());
+    }
+
+    public function getTimezone(): DateTimeZone
+    {
+        return new DateTimeZone('UTC');
+    }
+}
+
 $run = harnessEnvironment('EVENT_LOGGING_HARNESS_RUN');
 
 $packageFile = (new ReflectionClass(EventLoggingProviderFactory::class))->getFileName();
@@ -226,6 +319,8 @@ try {
     harnessExpect([1, 2, 2, true], [count($page->items), $page->total, $page->totalPages, $page->hasNext], 'admin page');
     harnessExpect(0, $logger->errors, 'fallback logger use while storage works');
 
+    harnessVerifyConcurrentWorkers($pdo, $clock);
+
     // With no storage, AuthoritativeAudit fails closed and the other five domains report to the host logger.
     harnessDropSchema($pdo);
     $provider = $container->get(EventLoggingProvider::class);
@@ -238,7 +333,7 @@ try {
     harnessRecordAll($provider, 'consumer-failure', false);
     harnessExpect(5, $logger->errors, 'fallback logger calls without storage');
 
-    echo "Consumer Verification Harness passed for clean run {$run}: six domains, two entry points, host transactions.\n";
+    echo "Consumer Verification Harness passed for clean run {$run}: six domains, two entry points, host transactions, several workers.\n";
 } finally {
     $pdo->exec('DROP TABLE IF EXISTS consumer_changes');
     harnessDropSchema($pdo);
