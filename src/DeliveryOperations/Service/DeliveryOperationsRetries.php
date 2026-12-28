@@ -31,6 +31,7 @@ final readonly class DeliveryOperationsRetries
 {
     /** Seconds before the second attempt, the third and so on. */
     public const array DEFAULT_WAITS = [60, 300, 900, 3600];
+    /** Longest wait and longest claim: 365 days. */
     private const int MAX_SECONDS = 31_536_000;
     /** @var list<int> */
     private array $waits;
@@ -129,7 +130,12 @@ final readonly class DeliveryOperationsRetries
         return $time->setTimezone(new DateTimeZone('UTC'))->modify("+{$seconds} seconds");
     }
 
-    /** @return iterable<DeliveryOperationsViewDTO> */
+    /**
+     * Claims while it is iterated, so its failures appear there.
+     *
+     * @return iterable<DeliveryOperationsViewDTO>
+     * @throws DeliveryOperationsStorageException When the database fails or a transaction is open.
+     */
     private function claims(int $limit, int $claimSeconds): iterable
     {
         foreach ($this->deliveries->due($this->clock->now(), $limit) as $id) {

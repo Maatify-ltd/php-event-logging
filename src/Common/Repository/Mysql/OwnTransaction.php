@@ -21,7 +21,8 @@ final class OwnTransaction
 
     /**
      * Error numbers with which the server refuses a transaction only because of what another connection does at the same time:
-     * a row has changed since the transaction started to read, as MariaDB reports from version 11.8 on, or a deadlock.
+     * a row has changed since the transaction started to read, or a deadlock. MariaDB reports the first one when
+     * `innodb_snapshot_isolation` is on, which is the default in 11.8 but not in 11.4.
      */
     private const array CONFLICTS = [1020, 1213];
 

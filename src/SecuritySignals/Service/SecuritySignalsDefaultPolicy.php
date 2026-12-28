@@ -10,6 +10,7 @@ use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalSeverityEnum;
 /** Default rules for security signals. */
 class SecuritySignalsDefaultPolicy implements SecuritySignalsPolicyInterface
 {
+    /** Largest JSON text in bytes. */
     private const MAX_METADATA_SIZE = 65535;
 
     /** Uppercases text and keeps an unlisted actor type. Blank text becomes `ANONYMOUS`. */

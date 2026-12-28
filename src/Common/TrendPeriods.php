@@ -95,6 +95,10 @@ final readonly class TrendPeriods
         return array_map(static fn(DateTimeImmutable $start, int $count): TrendPointDTO => new TrendPointDTO($start, $count), $this->starts, $events);
     }
 
+    /**
+     * The start of the period that contains the date of $local. For hours it is the start of that date, from which
+     * {@see self::next()} reaches every hour.
+     */
     private static function first(DateTimeImmutable $local, TrendIntervalEnum $interval): DateTimeImmutable
     {
         [$year, $month, $day, $weekday] = self::date($local);
@@ -106,6 +110,12 @@ final readonly class TrendPeriods
         };
     }
 
+    /**
+     * The start of the period after the one that starts at $start.
+     *
+     * An hour that starts at a full hour of the local clock lasts 60 minutes. When the time zone changes its offset by a part
+     * of an hour, the next one starts at another minute. It is shorter, so that the later ones start at full hours again.
+     */
     private static function next(DateTimeImmutable $start, TrendIntervalEnum $interval): DateTimeImmutable
     {
         if ($interval === TrendIntervalEnum::HOUR) {

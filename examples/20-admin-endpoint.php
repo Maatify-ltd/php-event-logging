@@ -58,6 +58,7 @@ final readonly class ExampleAdmin
     }
 }
 
+/** The query string is not valid. The message is safe to show, and the endpoint answers with the status 422. */
 final class ExampleBadRequest extends RuntimeException {}
 
 /** @param array<mixed> $query The query string, such as $_GET. PHP turns `?page[]=1` into an array. */

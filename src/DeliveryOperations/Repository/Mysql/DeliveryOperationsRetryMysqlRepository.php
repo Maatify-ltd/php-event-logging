@@ -29,6 +29,7 @@ use Ramsey\Uuid\Uuid;
 final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryOperationsRetryInterface
 {
     private const string TABLE = 'maa_event_logging_delivery_operations';
+    /** Statuses of a delivery that is not finished. It is due again when the scheduled time of the event has come. */
     private const string OPEN = "('RETRYING', 'SENDING')";
     /**
      * Condition for an open event that is the state of its delivery. The state is the last event, without the late results of

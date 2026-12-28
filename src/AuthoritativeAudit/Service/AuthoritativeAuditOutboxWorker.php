@@ -105,6 +105,11 @@ final readonly class AuthoritativeAuditOutboxWorker
         $this->queue->fail($id, $attempts, TextLimiter::limit($error, 255), $now, $attempts >= $this->maxAttempts ? null : $this->nextAttempt($now, $attempts));
     }
 
+    /**
+     * The wait doubles after each failed attempt, from 1 minute up to 60.
+     *
+     * @param int $attempts Number of failed attempts so far, from 1.
+     */
     private function nextAttempt(DateTimeImmutable $now, int $attempts): DateTimeImmutable
     {
         $seconds = min(self::LONGEST_RETRY_SECONDS, self::FIRST_RETRY_SECONDS * 2 ** min(10, $attempts - 1));

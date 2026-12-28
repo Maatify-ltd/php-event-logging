@@ -68,7 +68,11 @@ final class StatementExecutor
         return null;
     }
 
-    /** PDO reports both the end of a result and a failed fetch as false; only the SQLSTATE tells them apart. */
+    /**
+     * PDO reports both the end of a result and a failed fetch as false; only the SQLSTATE tells them apart.
+     *
+     * @throws PDOException When the last fetch failed.
+     */
     private static function assertFetched(PDOStatement $statement): void
     {
         if ($statement->errorCode() !== PDO::ERR_NONE) {

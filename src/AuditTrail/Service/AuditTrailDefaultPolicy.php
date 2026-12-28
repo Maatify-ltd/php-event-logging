@@ -9,6 +9,7 @@ use Maatify\EventLogging\AuditTrail\Enum\AuditTrailActorTypeEnum;
 /** Default rules for audit trail events. */
 class AuditTrailDefaultPolicy implements AuditTrailPolicyInterface
 {
+    /** Largest JSON text in bytes. */
     private const MAX_METADATA_SIZE = 65535;
 
     /** Uppercases text and keeps an unlisted actor type. Blank text becomes `ANONYMOUS`. */

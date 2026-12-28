@@ -36,6 +36,9 @@ interface DeliveryOperationsRetryInterface
     public function claim(int $id, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): ?DeliveryOperationsViewDTO;
 
     /**
+     * Returns the `FAILED_PERMANENT` events that are the state of their delivery, newest first.
+     *
+     * @param DeliveryOperationsCursorDTO|null $cursor Returns only events older than this position.
      * @return array<DeliveryOperationsViewDTO>
      * @throws DeliveryOperationsStorageException
      */
