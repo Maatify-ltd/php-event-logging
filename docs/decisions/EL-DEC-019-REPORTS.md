@@ -30,7 +30,7 @@
 3. `after` and `before` are required in a report. A list has at most 100 entries, and a trend has at most 1000 periods.
 4. Reports only read. They need no change of a table.
 5. DeliveryOperations counts events and not messages, because one message has several events.
-6. The domains are implemented one at a time, in the order of the [roadmap](https://github.com/Maatify/php-event-logging/blob/218507da90681214c46fe1fbfea220ead655c056/docs/roadmap/ADMIN_QUERY_API_ROADMAP.md) of that time.
+6. The domains are implemented one at a time, in the order of the [roadmap](https://github.com/Maatify/php-event-logging/blob/2fdffb771703b0dba2dc048a412d9db8c8004ae9/docs/roadmap/ADMIN_QUERY_API_ROADMAP.md) of that time.
 
 ## Rationale
 

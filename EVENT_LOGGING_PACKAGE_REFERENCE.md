@@ -662,9 +662,9 @@ DTOs are immutable and implement `JsonSerializable`:
 | `{Domain}AdminQueryInvalidArgumentException` | An Admin Query request is invalid, or a [report](#reports) gets an invalid argument or a request without its dates |
 | `{Domain}AdminQueryExecutionException` | `maatify/php-persistence` rejects the pagination configuration or the query definition, before the database is involved |
 
-The static methods of these classes, such as `invalidId()`, are for the package only and are not part of the public contract. They can change in any release.
+The static methods that this package declares in these classes, such as `invalidId()`, are for the package only and are not part of the public contract. They can change in any release.
 
-All of them implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, or an exception of the pagination library or the row mapper. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. The storage exception for a connection that the outbox worker cannot use has no `getPrevious()`.
+All these exceptions implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, or an exception of the pagination library or the row mapper. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. The storage exception for a connection that the outbox worker cannot use has no `getPrevious()`.
 
 Two calls throw an exception of PHP itself, which does not implement the interface: `MetadataSanitizer::sanitize()` throws `JsonException` for an array above its limits, which the recorders handle, and the definitions of `EventLoggingBindings` throw `LogicException` when the container has no `get()` method.
 
@@ -713,7 +713,7 @@ A recorder calls the policy of its domain before it stores an event. Reading nev
 
 - [Text limits](#text-limits) says what happens to an actor type or severity that is too long for its column.
 - The recorder of AuthoritativeAudit makes no other check of the payload. A custom policy that must reject secrets or deep nesting, as the default does, has to check both itself.
-- An exception from a policy reaches the caller in AuthoritativeAudit. In the other five domains, the event is not stored and the fallback logger receives a report.
+- An exception from a policy reaches the caller in AuthoritativeAudit. In the other five domains, the event is not stored and the fallback logger receives an error. Only a `JsonException` from `validateMetadataSize()` has another effect: the metadata is replaced as if it could not be encoded, the event is recorded, and the logger receives a warning.
 
 A custom writer must throw when it cannot store the event, in every domain. In a fail-open domain, a writer that hides its failure also hides it from the fallback logger. An AuthoritativeAudit writer must also write inside the caller's transaction. The outbox worker copies only events that are in the outbox and in the pending table. The [delivery retries](#delivery-retries) read and store events only in the package's own table, without the recorder, its policy or a custom writer.
 

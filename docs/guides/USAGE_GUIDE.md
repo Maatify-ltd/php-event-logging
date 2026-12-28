@@ -586,7 +586,7 @@ These periods are starting points and not rules. After this time, archive or del
 | DiagnosticsTelemetry | 30 | Short technical value |
 | DeliveryOperations | 180 | Disputes with providers |
 
-When a person asks you to erase their data, prefer to anonymize the events of the five domains other than AuthoritativeAudit, and do not remove the history of AuthoritativeAudit. The package has no method for this. Use your own SQL to replace the IDs of the person, the IP address, the user agent and personal details in the metadata, also in the archive tables. Your legal duties depend on where you operate, so write down your own policy.
+When a person asks you to erase their data, prefer to anonymize the events of the five domains other than AuthoritativeAudit, and do not remove the history of AuthoritativeAudit. The package has no method for this. Use your own SQL to replace the IDs of the person, the IP address, the user agent and personal details in every other field, such as the metadata, the error message of DeliveryOperations and the referrer path of AuditTrail. Change the archive tables as well. Your legal duties depend on where you operate, so write down your own policy.
 
 ### Archive authoritative audit events
 

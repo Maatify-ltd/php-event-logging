@@ -72,7 +72,7 @@ A change that comes after this review follows the pinned standards in its own pu
 
 ### Phase D — Roadmap & Deferred-Commitment Closure
 
-**Complete.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. Phases 0 to 5 of Admin Query are complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
+**Complete.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. The work on Admin Query is complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
 
 [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) then added the work that EL-DEC-009 had moved to a later release. All of it is done:
 
@@ -84,7 +84,7 @@ A change that comes after this review follows the pinned standards in its own pu
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
 | Closure: test measurements | Implemented, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided |
 | Closure: host integration documentation | Implemented in the [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) |
-| Closure: check of the host repositories | Complete on 2026-12-28. No maintained host uses the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed), and none uses this package yet. Those that log events use `maatify/event-logging` `v1.0.0`, and each moves in its own repository |
+| Closure: check of the host repositories | Complete on 2026-12-28. No maintained host uses the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed), and none uses this package yet. Those that log events use `maatify/event-logging` `v1.0.0`, and record DeliveryOperations events through its recorder. Each moves in its own repository |
 | MariaDB support | Implemented, as [EL-DEC-023](../decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided |
 | Guide for the move from `maatify/event-logging` `v1.0.0` | Implemented in the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md) |
 
@@ -94,7 +94,7 @@ A commitment that appears later needs a classification by the Owner.
 
 ### Phase E — Current-Release Scope Closure Audit
 
-**Complete.** The audit ran on 2026-12-28 at commit `218507da90681214c46fe1fbfea220ead655c056`, after the work that EL-DEC-017 added. It found no unfinished Runtime work and no open issue or pull request. Its findings were about documents only, and the pull request that records this result corrects them. The audit searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
+**Complete.** The audit ran on 2026-12-28 at commit `218507da90681214c46fe1fbfea220ead655c056`, after the work that EL-DEC-017 added. It found no unfinished Runtime work and no open issue or pull request. The documents that did not match the finished work were corrected together with this result. Two questions about the repository are still open for the Owner, and Phase F lists them. The audit searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
 
 Phase F repeats this check on the exact state that is to be released.
 
@@ -138,6 +138,8 @@ Required checks include all applicable package gates at that future exact head, 
 - current documentation/runtime alignment;
 - release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are empty today;
+- the Owner's decision whether `main` gets branch protection with the [`CI Gate`](../../TESTING_STRATEGY.md) check. It has none today;
+- the Owner's decision about the old branches on GitHub, because Packagist offers branches as `dev-` versions;
 - final current-release commitment inventory with zero unresolved items.
 
 All evidence must correspond to the exact release-candidate state. Historical green CI does not substitute for this gate.
