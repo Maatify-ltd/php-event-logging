@@ -10,8 +10,8 @@ use Maatify\EventLogging\Common\SecretKeyName;
 /** Default rules for authoritative audit events. */
 class AuthoritativeAuditDefaultPolicy implements AuthoritativeAuditPolicyInterface
 {
-    /** Nested levels that a MySQL JSON column accepts. */
-    private const int MAX_DEPTH = 100;
+    /** Nested levels that the JSON columns of all supported databases accept. MariaDB 11.4 has the lowest limit. */
+    private const int MAX_DEPTH = 31;
 
     /**
      * Uppercases the value. Hosts may use actor types beyond the package's own.
@@ -30,7 +30,7 @@ class AuthoritativeAuditDefaultPolicy implements AuthoritativeAuditPolicyInterfa
     /**
      * Rejects a payload with `password`, `secret` or `token` in an array key, or with a key that names a one-time code or
      * a session secret, such as `otp` or `session_id`, unless its value is a boolean or null. Keys of nested arrays count
-     * too. Also rejects a payload whose arrays have more than 100 nested levels, as an array that contains itself always
+     * too. Also rejects a payload whose arrays have more than 31 nested levels, as an array that contains itself always
      * has.
      *
      * It does not inspect values or the properties of objects, so the host must not pass secrets there.

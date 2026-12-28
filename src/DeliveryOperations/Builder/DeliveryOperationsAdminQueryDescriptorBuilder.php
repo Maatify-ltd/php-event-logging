@@ -220,7 +220,7 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
     }
 
     /**
-     * Quotes each key of a path already validated by the request, since MySQL rejects an unquoted key that starts with a digit.
+     * Quotes each key of a path already validated by the request, since the database rejects an unquoted key that starts with a digit.
      */
     private static function quotePath(string $path): string
     {

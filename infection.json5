@@ -21,7 +21,7 @@
     // - DeliveryOperationsRetryMysqlRepository, `$attempts = 0`: it is only used when the event was found.
     // - EventArchive, default of `$keepArchived`: it has no effect without an archive table, and all others pass it.
     // - FailOpenReporter, `?->`: without a logger, the error is caught like that of a failing logger.
-    // - RowReader, JSON depth 512: MySQL stores at most 100 levels.
+    // - RowReader, JSON depth 512: the MySQL server of these tests stores at most 100 levels.
     // - TextLimiter, `return` of valid text: the code after it returns the same text.
     // - UrlSanitizer, order of the separators: it makes no difference between the brackets of a pattern.
     // - UrlSanitizer, other changes of the separators and the cast: they matter only with settings that need a new PHP

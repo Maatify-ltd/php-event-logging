@@ -23,7 +23,7 @@ use PDO;
 use PDOException;
 
 /**
- * Counts the events of the MySQL table `maa_event_logging_authoritative_audit_log`, and of its archive table if the host wants
+ * Counts the events of the table `maa_event_logging_authoritative_audit_log`, and of its archive table if the host wants
  * it. It never starts or ends a transaction.
  */
 final class AuthoritativeAuditReportMysqlRepository implements AuthoritativeAuditReportInterface

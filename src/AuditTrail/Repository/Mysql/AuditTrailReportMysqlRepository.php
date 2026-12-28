@@ -23,7 +23,7 @@ use PDO;
 use PDOException;
 
 /**
- * Counts the events of the MySQL table `maa_event_logging_audit_trail`, and of its archive table if the host wants it. It
+ * Counts the events of the table `maa_event_logging_audit_trail`, and of its archive table if the host wants it. It
  * never starts or ends a transaction.
  */
 final class AuditTrailReportMysqlRepository implements AuditTrailReportInterface

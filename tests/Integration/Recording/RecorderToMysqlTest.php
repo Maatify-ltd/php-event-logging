@@ -47,9 +47,11 @@ use Maatify\EventLogging\DiagnosticsTelemetry\DTO\DiagnosticsTelemetryRecordDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationRecordDTO;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsDefaultPolicy;
 use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
+use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use PDO;
 use PDOException;
+use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use stdClass;
 
@@ -154,7 +156,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
                     $column = strtolower((string) preg_replace('/[A-Z]/', '_$0', $field));
                     $expected[$column] = match (true) {
                         $stored instanceof DateTimeImmutable => $stored->format('Y-m-d H:i:s.u'),
-                        $stored === ['n' => 1], $stored === '{"n":1}' => '{"n": 1}',
+                        $stored === ['n' => 1] => '{"n":1}',
                         default => $stored,
                     };
                 }
@@ -164,6 +166,9 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
                 $this->assertMatchesRegularExpression('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $row['event_id'], $domain);
                 $ids[] = $row['event_id'];
                 unset($row['id'], $row['event_id']);
+                $json = $domain === 'AuthoritativeAudit' ? 'payload' : 'metadata';
+                $this->assertIsString($row[$json]);
+                $row[$json] = MysqlTestDatabase::withoutBlanks($row[$json]);
                 ksort($expected);
                 ksort($row);
                 $this->assertSame($expected, $row, "$domain, $variant");
@@ -209,7 +214,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         }
     }
 
-    public function testMetadataKeysAboveTheLimitOfMysqlAreReported(): void
+    public function testMetadataKeysAboveTheLimitOfTheDatabaseAreReported(): void
     {
         $pdo = $this->connection();
         $logger = new SpyLogger();
@@ -224,7 +229,8 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         $recorder->record('email', 'send', 'sent', metadata: [str_repeat('x', 65_535) => 1]);
         $this->assertSame([], $logger->logs);
         $recorder->record('email', 'send', 'sent', metadata: [str_repeat('x', 65_536) => 1]);
-        $this->assertSame(['error'], array_column($logger->logs, 'level'));
+        // MariaDB has no limit for keys.
+        $this->assertSame(MysqlTestDatabase::isMariaDb($pdo) ? [] : ['error'], array_column($logger->logs, 'level'));
     }
 
     public function testOversizedMultibyteTextIsStoredInsteadOfLosingTheEvent(): void
@@ -310,8 +316,8 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
     {
         $pdo = $this->connection();
         $clock = $this->clock();
-        $deepest = [];
-        for ($level = 1; $level < 100; $level++) {
+        $deepest = ['a' => 1];
+        for ($level = 1; $level < 31; $level++) {
             $deepest = ['a' => $deepest];
         }
         $logger = new SpyLogger();
@@ -327,7 +333,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         foreach (['audit_trail', 'security_signals', 'behavior_trace', 'diagnostics_telemetry', 'delivery_operations'] as $table) {
             $statement = $pdo->query("SELECT JSON_DEPTH(metadata) FROM maa_event_logging_$table ORDER BY id");
             $this->assertNotFalse($statement);
-            $this->assertEquals([100, 2], $statement->fetchAll(PDO::FETCH_COLUMN), $table);
+            $this->assertEquals([32, 2], $statement->fetchAll(PDO::FETCH_COLUMN), $table);
         }
 
         (new DiagnosticsTelemetryRecorder(new DiagnosticsTelemetryWriterMysqlRepository($pdo), $clock))->record('boot', 'INFO', 'USER', durationMs: 4_294_967_296);
@@ -351,7 +357,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         foreach (['audit_trail', 'security_signals', 'behavior_trace', 'diagnostics_telemetry', 'delivery_operations'] as $table) {
             $statement = $pdo->query("SELECT metadata FROM maa_event_logging_$table");
             $this->assertNotFalse($statement);
-            $this->assertSame(['{"value": {"id": 5}}'], $statement->fetchAll(PDO::FETCH_COLUMN), $table);
+            $this->assertSame(['{"value":{"id":5}}'], self::json($statement), $table);
         }
     }
 
@@ -377,13 +383,13 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
     {
         $pdo = $this->connection();
         // PHP gives a private property this name when an object returns `(array) $this`.
-        $value = new SingleUseMetadata(["\0Host\0id" => 5, 'tags' => (object) ['0' => 'a'], 'options' => new stdClass()]);
+        $value = new SingleUseMetadata(['tags' => (object) ['0' => 'a'], 'options' => new stdClass(), "\0Host\0id" => 5]);
         (new DeliveryOperationsRecorder(new DeliveryOperationsWriterMysqlRepository($pdo), $this->clock()))
             ->record('email', 'send', 'sent', metadata: ['value' => $value]);
 
         $statement = $pdo->query('SELECT metadata FROM maa_event_logging_delivery_operations');
         $this->assertNotFalse($statement);
-        $this->assertSame('{"value": {"tags": {"0": "a"}, "options": {}, "\u0000Host\u0000id": 5}}', $statement->fetchColumn());
+        $this->assertSame(['{"value":{"tags":{"0":"a"},"options":{},"\u0000Host\u0000id":5}}'], self::json($statement));
         $this->assertSame(1, (new DeliveryOperationsAdminQueryMysqlRepository($pdo))
             ->paginate(new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.value.tags.0' => 'a']))->filtered);
     }
@@ -451,7 +457,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         $this->assertSame([], $logger->logs);
         $statement = $pdo->query("SELECT COALESCE(JSON_LENGTH(metadata, '$.value.list'), metadata) FROM maa_event_logging_delivery_operations ORDER BY id");
         $this->assertNotFalse($statement);
-        $this->assertSame(['100001', '{"token": "[redacted]"}', '{"otp": "[redacted]"}'], $statement->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame(['100001', '{"token":"[redacted]"}', '{"otp":"[redacted]"}'], self::json($statement));
     }
 
     public function testAWriterStoresTheJsonTextItReceivesAndReportsInvalidText(): void
@@ -476,7 +482,7 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
             $write('{"a":{"0":1.5}}');
             $statement = $pdo->query("SELECT metadata FROM maa_event_logging_$table");
             $this->assertNotFalse($statement);
-            $this->assertSame(['{"a": {"0": 1.5}}'], $statement->fetchAll(PDO::FETCH_COLUMN), $table);
+            $this->assertSame(['{"a":{"0":1.5}}'], self::json($statement), $table);
         }
     }
 
@@ -583,5 +589,17 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         }
 
         return $this->pdo;
+    }
+
+    /** @return list<string> */
+    private static function json(PDOStatement $statement): array
+    {
+        $values = [];
+        foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $value) {
+            self::assertIsString($value);
+            $values[] = MysqlTestDatabase::withoutBlanks($value);
+        }
+
+        return $values;
     }
 }

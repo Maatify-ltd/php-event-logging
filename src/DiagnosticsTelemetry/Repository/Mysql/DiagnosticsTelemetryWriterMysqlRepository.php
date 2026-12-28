@@ -12,7 +12,7 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStor
 use PDO;
 use PDOException;
 
-/** Writes diagnostics telemetry events to the MySQL table `maa_event_logging_diagnostics_telemetry`. */
+/** Writes diagnostics telemetry events to the table `maa_event_logging_diagnostics_telemetry`. */
 final class DiagnosticsTelemetryWriterMysqlRepository implements DiagnosticsTelemetryWriterInterface
 {
     private const TABLE_NAME = 'maa_event_logging_diagnostics_telemetry';

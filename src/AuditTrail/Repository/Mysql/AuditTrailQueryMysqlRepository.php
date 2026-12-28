@@ -17,7 +17,7 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 use PDO;
 use PDOException;
 
-/** Reads audit trail events from the MySQL table `maa_event_logging_audit_trail`, and from its archive table if the host wants it. */
+/** Reads audit trail events from the table `maa_event_logging_audit_trail`, and from its archive table if the host wants it. */
 final class AuditTrailQueryMysqlRepository implements AuditTrailQueryInterface
 {
     private AuditTrailRowMapper $mapper;

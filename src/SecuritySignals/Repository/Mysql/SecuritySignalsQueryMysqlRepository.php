@@ -17,7 +17,7 @@ use Maatify\EventLogging\SecuritySignals\Repository\SecuritySignalsQueryInterfac
 use PDO;
 use PDOException;
 
-/** Reads security signals from the MySQL table `maa_event_logging_security_signals`, and from its archive table if the host wants it. */
+/** Reads security signals from the table `maa_event_logging_security_signals`, and from its archive table if the host wants it. */
 final class SecuritySignalsQueryMysqlRepository implements SecuritySignalsQueryInterface
 {
     private readonly SecuritySignalsRowMapper $mapper;

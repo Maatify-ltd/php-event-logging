@@ -20,6 +20,7 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -423,7 +424,7 @@ final class DeliveryOperationsRetriesTest extends TestCase
 
     public function testARunDoesNotLockTheEventsThatHaveToWait(): void
     {
-        $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
+        MysqlTestDatabase::allowLongRecursion($this->pdo);
         // An old success of each delivery, which waits for the newer attempt that is not old enough.
         foreach (["'SENT', '2024-12-01'", "'SENDING', '2025-01-01'"] as $event) {
             $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
@@ -441,11 +442,74 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame(1000, $free);
     }
 
-    /** MySQL then takes the table for almost empty, and would read all of it for each event. */
-    public function testARunReadsOnlyTheEventsOfEachDeliveryWhenTheStatisticsAreOld(): void
+    /** In a small table, the database would rather read every event than look up the chosen ones, and lock them all. */
+    #[TestWith([5])]
+    #[TestWith([50])]
+    public function testARunLocksOnlyTheEventsThatItRemoves(int $events): void
+    {
+        foreach (range(1, $events) as $delivery) {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+                . " VALUES (UUID(), 'c', 'o', 1, '$delivery', '{}', 'SENT', '2024-12-01')");
+        }
+        $free = [];
+        $count = function () use (&$free): void {
+            $this->pdo->beginTransaction();
+            $statement = $this->pdo->query('SELECT id FROM ' . self::TABLE . ' FOR UPDATE SKIP LOCKED');
+            $this->assertNotFalse($statement);
+            $free[] = count($statement->fetchAll());
+            $this->pdo->rollBack();
+        };
+
+        foreach (['DELETE event', 'COMMIT'] as $moment) {
+            $this->assertSame(1, DeliveryOperationsFactory::createArchiver(new InterruptedPdo($moment, $count), $this->clock)->deleteWithoutArchiving(1, 1)->events);
+        }
+        $this->assertSame([$events - 1, $events - 2], $free);
+    }
+
+    /** The first events are held by another run, so the run looks for later ones, by time and then by ID. */
+    public function testARunPassesEventsThatAnotherRunHolds(): void
+    {
+        foreach (['b', 'c', 'd', 'a', 'young'] as $delivery) {
+            $time = ['a' => '2024-12-01', 'young' => '2025-01-01'][$delivery] ?? '2024-12-02';
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+                . " VALUES (UUID(), 'c', 'o', 1, '$delivery', '{}', 'SENT', '$time')");
+        }
+        $other = MysqlTestDatabase::connect();
+        $other->beginTransaction();
+        $held = $other->query('SELECT delivery_id FROM ' . self::TABLE . " WHERE delivery_id IN ('a', 'b') FOR UPDATE");
+        $this->assertNotFalse($held);
+        $held->fetchAll();
+
+        $this->assertSame(1, DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1, 1)->events);
+        $statement = $this->pdo->query('SELECT delivery_id FROM ' . self::TABLE . ' ORDER BY id');
+        $this->assertNotFalse($statement);
+        $this->assertSame(['b', 'd', 'a', 'young'], $statement->fetchAll(PDO::FETCH_COLUMN));
+        $other->rollBack();
+    }
+
+    /** The run finds the event without a lock, so the retries can start before it is locked. */
+    public function testAnEventThatHasToWaitSinceItWasFoundStays(): void
+    {
+        foreach (['late', 'free'] as $delivery) {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+                . " VALUES (UUID(), 'c', 'o', 1, '$delivery', '{}', 'SENT', '2024-12-01')");
+        }
+        $pdo = new InterruptedPdo('SELECT event.id FROM (', function (): void {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, attempt_no, delivery_id, metadata, status, occurred_at)'
+                . " VALUES (UUID(), 'c', 'o', 2, 'late', '{}', 'RETRYING', '2025-01-01')");
+        });
+
+        $this->assertSame(1, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1)->events);
+        $statement = $this->pdo->query('SELECT delivery_id FROM ' . self::TABLE . ' ORDER BY id');
+        $this->assertNotFalse($statement);
+        $this->assertSame(['late', 'late'], $statement->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** While the statistics are old, the database takes the table for almost empty, and would read all of it for each event. */
+    public function testARunDoesNotReadTheWholeTable(): void
     {
         $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' STATS_AUTO_RECALC = 0');
-        $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
+        MysqlTestDatabase::allowLongRecursion($this->pdo);
         // A permanent failure of each delivery, and then the late result of an older attempt.
         foreach (["2, 'FAILED_PERMANENT'", "1, 'RETRYING'"] as $event) {
             $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, delivery_id, metadata, occurred_at, attempt_no, status)'
@@ -458,6 +522,14 @@ final class DeliveryOperationsRetriesTest extends TestCase
 
         $this->assertSame(200, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1, 200)->events);
         $this->assertLessThan(5000, self::rowsRead($pdo));
+
+        // With new statistics, MySQL would rather read and sort the whole table than follow the index.
+        $statement = $pdo->query('ANALYZE TABLE ' . self::TABLE);
+        $this->assertNotFalse($statement);
+        $statement->fetchAll();
+        $before = self::rowsRead($pdo);
+        $this->assertSame(200, DeliveryOperationsFactory::createArchiver($pdo, $this->clock)->deleteWithoutArchiving(1, 200)->events);
+        $this->assertLessThan(3000, self::rowsRead($pdo) - $before);
     }
 
     /** Rows that the connection has read by going through a whole table. */

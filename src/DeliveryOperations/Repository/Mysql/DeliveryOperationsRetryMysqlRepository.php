@@ -22,7 +22,7 @@ use PDOException;
 use Ramsey\Uuid\Uuid;
 
 /**
- * Uses the MySQL table `maa_event_logging_delivery_operations`. It only adds events and changes none.
+ * Uses the table `maa_event_logging_delivery_operations`. It only adds events and changes none.
  *
  * @internal
  */
@@ -41,11 +41,11 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     /**
      * Condition for a result that is the state of its delivery: every later event is the late result of an old attempt. An
      * event with a higher number that comes even later is no late result itself, so its place does not matter.
-     * Without the hints, MySQL can read the whole table for each result while its statistics are old, such as after many
-     * events were added at once.
+     * Without FORCE INDEX, the database can read the whole table for each result while its statistics are old, such as after
+     * many events were added at once.
      */
-    private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT /*+ INDEX(later idx_delivery_ops_delivery) */ 1 FROM ' . self::TABLE . ' later WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
-        . ' AND later.id > ' . self::TABLE . '.id AND (later.status NOT IN ' . self::OPEN . ' OR NOT EXISTS (SELECT /*+ INDEX(higher idx_delivery_ops_delivery) */ 1 FROM ' . self::TABLE . ' higher'
+    private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later FORCE INDEX (idx_delivery_ops_delivery) WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
+        . ' AND later.id > ' . self::TABLE . '.id AND (later.status NOT IN ' . self::OPEN . ' OR NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' higher FORCE INDEX (idx_delivery_ops_delivery)'
         . ' WHERE higher.delivery_id = later.delivery_id AND higher.attempt_no > later.attempt_no)))';
 
     private DeliveryOperationsRowMapper $mapper;
@@ -76,10 +76,9 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         return $this->guard(function () use ($id, $now, $until, $maxAttempts): ?DeliveryOperationsViewDTO {
             $this->requireOwnTransactions();
             $eventId = Uuid::uuid4()->toString();
-            // The default level of MySQL can also lock the gap after the last row, and a recorder could wait for it. With this
-            // level, each query also sees what others have stored before it. It applies only to the next transaction.
-            StatementExecutor::execute($this->pdo, 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
-            if (! OwnTransaction::run($this->pdo, fn(): bool => $this->start($id, $eventId, $now, $until, $maxAttempts))) {
+            // The default level of the database can also lock the gap after the last row, and a recorder could wait for it. With
+            // `READ COMMITTED`, each query also sees what others have stored before it.
+            if (! OwnTransaction::run($this->pdo, fn(): bool => $this->start($id, $eventId, $now, $until, $maxAttempts), readCommitted: true)) {
                 return null;
             }
 

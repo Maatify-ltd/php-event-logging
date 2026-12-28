@@ -14,7 +14,7 @@ use PDO;
 use PDOException;
 
 /**
- * Uses the MySQL tables `maa_event_logging_diagnostics_telemetry` and `maa_event_logging_diagnostics_telemetry_archive`.
+ * Uses the tables `maa_event_logging_diagnostics_telemetry` and `maa_event_logging_diagnostics_telemetry_archive`.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final readonly class DiagnosticsTelemetryArchiveMysqlRepository implements Diagn
 
     public function __construct(PDO $pdo)
     {
-        $this->events = new EventArchive($pdo, 'maa_event_logging_diagnostics_telemetry');
+        $this->events = new EventArchive($pdo, 'maa_event_logging_diagnostics_telemetry', 'idx_diag_telemetry_time');
     }
 
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO

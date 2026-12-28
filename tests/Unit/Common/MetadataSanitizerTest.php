@@ -123,7 +123,7 @@ class MetadataSanitizerTest extends TestCase
     public function testRejectsMoreLevelsThanMysqlCanStore(): void
     {
         $metadata = [];
-        for ($level = 1; $level < 100; $level++) {
+        for ($level = 1; $level < 31; $level++) {
             $metadata = ['a' => $metadata];
         }
         $this->assertSame($metadata, MetadataSanitizer::sanitize($metadata));

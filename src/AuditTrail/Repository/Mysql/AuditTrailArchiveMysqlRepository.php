@@ -14,7 +14,7 @@ use PDO;
 use PDOException;
 
 /**
- * Uses the MySQL tables `maa_event_logging_audit_trail` and `maa_event_logging_audit_trail_archive`.
+ * Uses the tables `maa_event_logging_audit_trail` and `maa_event_logging_audit_trail_archive`.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final readonly class AuditTrailArchiveMysqlRepository implements AuditTrailArchi
 
     public function __construct(PDO $pdo)
     {
-        $this->events = new EventArchive($pdo, 'maa_event_logging_audit_trail');
+        $this->events = new EventArchive($pdo, 'maa_event_logging_audit_trail', 'idx_el_audit_trail_time');
     }
 
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO

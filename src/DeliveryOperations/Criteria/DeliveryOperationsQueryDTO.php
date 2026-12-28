@@ -26,7 +26,7 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
      * @param \DateTimeImmutable|null $before Latest event time, inclusive.
      * @param \DateTimeImmutable|null $cursorOccurredAt Time of the last event already read. Needs `$cursorId`.
      * @param int|null $cursorId ID of the last event already read. Needs `$cursorOccurredAt`.
-     * @param int $limit Page size; the MySQL adapter raises values below 1 to 1.
+     * @param int $limit Page size; the reader of the package raises values below 1 to 1.
      * @throws DeliveryOperationsInvalidArgumentException When an ID is not valid, only one of the two cursor
      *     values is given, or the UTC year of a date is not from 0 to 9999.
      */

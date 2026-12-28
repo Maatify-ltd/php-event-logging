@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Runs one command against a new, disposable MySQL server and removes the server afterwards.
+# Runs one command against a new, disposable MySQL or MariaDB server and removes the server afterwards.
 # Usage: bash tests/Infrastructure/with-mysql.sh COMMAND [ARGUMENT...]
 
 set -euo pipefail
@@ -55,7 +55,7 @@ export EVENT_LOGGING_TEST_MYSQL_DSN="mysql:host=127.0.0.1;port=${endpoint##*:};d
 
 php -r '
   $pdo = new PDO(getenv("EVENT_LOGGING_TEST_MYSQL_DSN"), getenv("EVENT_LOGGING_TEST_MYSQL_USER"), getenv("EVENT_LOGGING_TEST_MYSQL_PASSWORD"));
-  echo "MySQL server version: ", $pdo->query("SELECT VERSION()")->fetchColumn(), PHP_EOL;
+  echo "Database server version: ", $pdo->query("SELECT VERSION()")->fetchColumn(), PHP_EOL;
 '
 
 "$@"

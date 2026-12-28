@@ -36,7 +36,7 @@ final class MetadataEncoderTest extends TestCase
     public function testRejectsMoreLevelsThanMysqlCanStore(): void
     {
         $metadata = [];
-        for ($level = 1; $level < 100; $level++) {
+        for ($level = 1; $level < 31; $level++) {
             $metadata = ['a' => $metadata];
         }
         $this->assertStringStartsWith('{"a":', MetadataEncoder::encode($metadata));

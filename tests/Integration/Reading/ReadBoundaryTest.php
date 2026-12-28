@@ -447,7 +447,12 @@ final class ReadBoundaryTest extends MysqlIntegrationTestCase
         $pdo->exec("RENAME TABLE $table TO read_boundary_source");
 
         try {
-            $pdo->exec("CREATE VIEW $table AS SELECT t.*, (SELECT s.id FROM read_boundary_source s WHERE s.id $order t.id) AS broken FROM read_boundary_source t");
+            // MariaDB does not calculate a column that the read does not ask for, so a column of the package fails.
+            $columns = $pdo->query('SELECT * FROM read_boundary_source');
+            $this->assertNotFalse($columns);
+            $names = array_diff(array_keys((array) $columns->fetchAll(PDO::FETCH_ASSOC)[0]), ['event_id']);
+            $pdo->exec("CREATE VIEW $table AS SELECT " . implode(', ', $names)
+                . ", CONCAT(event_id, LEFT((SELECT s.id FROM read_boundary_source s WHERE s.id $order t.id), 0)) AS event_id FROM read_boundary_source t");
             $exception = $this->failureOf(fn() => iterator_to_array($read($this->silentUnbufferedConnection())));
 
             $this->assertInstanceOf($storageException, $exception);

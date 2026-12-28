@@ -27,7 +27,7 @@ This package must not copy or replace the mechanics of `maatify/php-persistence`
 - `total` counts the rows that the package's mandatory conditions allow. There are none today, so it counts everything that the reader reads: the whole table, or both tables with the [archive](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention).
 - `filtered` and the page of events use the same conditions and parameters, which one method builds.
 - A mandatory condition that is added later, such as an ownership or visibility rule, must apply to all three queries.
-- Every domain must prove this agreement with focused Unit tests and with Integration tests on real MySQL that use native prepared statements. The proof covers mandatory conditions, null handling, date boundaries, type and ID pairs, and parameter normalization, where they apply to the domain.
+- Every domain must prove this agreement with focused Unit tests and with Integration tests on real MySQL and MariaDB that use native prepared statements. The proof covers mandatory conditions, null handling, date boundaries, type and ID pairs, and parameter normalization, where they apply to the domain.
 
 **Safe SQL.**
 

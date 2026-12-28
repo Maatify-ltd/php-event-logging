@@ -18,7 +18,7 @@ use PDO;
 use PDOException;
 
 /**
- * Reads diagnostics telemetry events from the MySQL table `maa_event_logging_diagnostics_telemetry`, and from its archive
+ * Reads diagnostics telemetry events from the table `maa_event_logging_diagnostics_telemetry`, and from its archive
  * table if the host wants it.
  */
 final class DiagnosticsTelemetryQueryMysqlRepository implements DiagnosticsTelemetryQueryInterface

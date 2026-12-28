@@ -4,14 +4,14 @@ This guide shows how to use `maatify/php-event-logging` in a host application. T
 
 ## Is this package a good fit?
 
-Use it when a PHP application needs to store events in MySQL, keep different kinds of events apart, and read them back for administrators, exports or investigations.
+Use it when a PHP application needs to store events in MySQL or MariaDB, keep different kinds of events apart, and read them back for administrators, exports or investigations.
 
 It does not provide screens, routes, permissions or a general-purpose logger. The host builds these on top of the package.
 
 You need:
 
 - PHP `^8.4` with `ext-json`, `ext-mbstring`, `ext-pdo` and `ext-pdo_mysql`;
-- a MySQL database, version 8.0 or later, and a `PDO` connection that uses `utf8mb4` and [strict SQL mode](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#12-database-schema);
+- a MySQL database, version 8.0 or later, or a MariaDB database, version 11.4 or later, and a `PDO` connection that uses `utf8mb4` and [strict SQL mode](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#12-database-schema);
 - a clock that implements `Maatify\SharedCommon\Contracts\ClockInterface`. `Maatify\SharedCommon\Infrastructure\SystemClock` is ready to use;
 - optionally, a PSR-3 logger that receives recording problems.
 
@@ -68,7 +68,7 @@ composer install
 
 Then create the tables. Apply the files of the domains you use from [`schema/`](../../schema/README.md) with your own migration tool. In an installed copy they are in `vendor/maatify/php-event-logging/schema/`.
 
-To run the examples, create an empty MySQL database, apply every file in `schema/` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
+To run the examples, create an empty MySQL or MariaDB database, apply every file in `schema/` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
 
 ## Create the recorders
 
@@ -250,7 +250,7 @@ If your container gives you a recorder, call `withRequestContext()` on the recor
 
 Pass a PSR-3 logger when you create the provider or the recorder. It receives an error for each event that was not stored, and a warning when metadata was replaced, a SecuritySignals severity was blank or a DiagnosticsTelemetry duration was out of range. Without a logger, you cannot tell that an event was lost.
 
-A report names the class and codes of the failure, such as the SQLSTATE and the MySQL error number, and never its message. If `record()` rejected the event, the report has a `reason`, such as a blank event key. It also carries the request and correlation ID of the event, when it has them. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#7-failure-behavior) lists the context keys.
+A report names the class and codes of the failure, such as the SQLSTATE and the error number of the database, and never its message. If `record()` rejected the event, the report has a `reason`, such as a blank event key. It also carries the request and correlation ID of the event, when it has them. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#7-failure-behavior) lists the context keys.
 
 ## Get the readers
 
@@ -499,7 +499,7 @@ try {
 
 **Result:** The file has the events that were visible at the first read, newest first. The AuditTrail has an event that says who exported them, and the file contains this event as well.
 
-**Boundary:** AuditTrail recording never throws, so the export continues when its own event is not stored. Do not start the export inside another transaction, because MySQL then rejects the isolation level. `find()` has [fewer filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) than a page in some domains, such as DeliveryOperations. Reject an export that uses one of the others, or it contains more events than the screen.
+**Boundary:** AuditTrail recording never throws, so the export continues when its own event is not stored. Do not start the export inside another transaction, because the database then rejects the isolation level. `find()` has [fewer filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) than a page in some domains, such as DeliveryOperations. Reject an export that uses one of the others, or it contains more events than the screen.
 
 ## Retry failed deliveries
 

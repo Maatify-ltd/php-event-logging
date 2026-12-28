@@ -23,7 +23,7 @@ A query across domains needs a separate architecture decision. Reporting must no
 
 ## Phase 6 — Host integration documentation and validation
 
-**Status:** The documentation is complete. The check of the host repositories has not started. Both are part of the closure work in EL-DEC-017.
+**Status:** The documentation is complete. The check of the host repositories is in progress. Both are part of the closure work in EL-DEC-017.
 
 - The [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) and [example 20](../../examples/20-admin-endpoint.php) show how a host authorizes, filters, sorts, pages and exposes Admin Query and the reports. Controllers, routes, permissions, screens, translated text and exports stay with the host.
 - Search the maintained host repositories for the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed). The search covers imports, construction, implementations of the interface, calls, DTOs, factories, bindings, tests and documentation.

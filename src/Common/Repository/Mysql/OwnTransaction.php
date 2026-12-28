@@ -16,6 +16,15 @@ use Throwable;
  */
 final class OwnTransaction
 {
+    /** How often a transaction is tried. Every conflict means that another connection got further. */
+    private const int TRIES = 5;
+
+    /**
+     * Error numbers with which the server refuses a transaction only because of what another connection does at the same time:
+     * a row has changed since the transaction started to read, as MariaDB reports from version 11.8 on, or a deadlock.
+     */
+    private const array CONFLICTS = [1020, 1213];
+
     /**
      * Tells whether the connection is in autocommit mode without an open transaction.
      *
@@ -35,11 +44,35 @@ final class OwnTransaction
 
     /**
      * @template T
-     * @param callable(): T $work
+     * @param callable(): T $work Runs again, in a new transaction, when another connection was in the way.
+     * @param bool $readCommitted Whether to use this isolation level instead of that of the connection.
      * @return T
      * @throws PDOException Also when PDO only returns false.
      */
-    public static function run(PDO $pdo, callable $work): mixed
+    public static function run(PDO $pdo, callable $work, bool $readCommitted = false): mixed
+    {
+        for ($try = 1; ; $try++) {
+            if ($readCommitted) {
+                // This applies only to the next transaction.
+                StatementExecutor::execute($pdo, 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
+            }
+            try {
+                return self::runOnce($pdo, $work);
+            } catch (PDOException $failure) {
+                if ($try === self::TRIES || ! in_array($failure->errorInfo[1] ?? null, self::CONFLICTS, true)) {
+                    throw $failure;
+                }
+            }
+        }
+    }
+
+    /**
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     * @throws PDOException
+     */
+    private static function runOnce(PDO $pdo, callable $work): mixed
     {
         if (! $pdo->beginTransaction()) {
             throw new PDOException('The transaction could not be started.');

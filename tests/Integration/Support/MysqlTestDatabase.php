@@ -63,6 +63,25 @@ final class MysqlTestDatabase
         }
     }
 
+    public static function isMariaDb(PDO $pdo): bool
+    {
+        $version = $pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+
+        return is_string($version) && str_contains($version, 'MariaDB');
+    }
+
+    /** Allows a `WITH RECURSIVE` query with 5000 steps on this connection. */
+    public static function allowLongRecursion(PDO $pdo): void
+    {
+        $pdo->exec('SET SESSION ' . (self::isMariaDb($pdo) ? 'max_recursive_iterations' : 'cte_max_recursion_depth') . ' = 5000');
+    }
+
+    /** MySQL writes blanks between the parts of a stored JSON value, and MariaDB keeps the text that it received. */
+    public static function withoutBlanks(string $json): string
+    {
+        return str_replace([': ', ', '], [':', ','], $json);
+    }
+
     /** Drops every package table. An open transaction is rolled back first. */
     public static function dropTables(PDO $pdo): void
     {

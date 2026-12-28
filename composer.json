@@ -1,6 +1,6 @@
 {
   "name": "maatify/php-event-logging",
-  "description": "Records audit, access, security, behavior, diagnostics and delivery events in isolated MySQL logging domains",
+  "description": "Records audit, access, security, behavior, diagnostics and delivery events in isolated MySQL or MariaDB logging domains",
   "keywords": [
     "event-logging",
     "logging",

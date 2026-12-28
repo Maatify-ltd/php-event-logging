@@ -12,7 +12,7 @@ use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceStorageException;
 use PDO;
 use PDOException;
 
-/** Writes behavior trace events to the MySQL table `maa_event_logging_behavior_trace`. */
+/** Writes behavior trace events to the table `maa_event_logging_behavior_trace`. */
 final class BehaviorTraceWriterMysqlRepository implements BehaviorTraceWriterInterface
 {
     private const TABLE_NAME = 'maa_event_logging_behavior_trace';

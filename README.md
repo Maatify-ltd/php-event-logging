@@ -24,7 +24,7 @@
 
 **Status:** Development / Pre-Stable. The name is registered on [Packagist](https://packagist.org/packages/maatify/php-event-logging), but no version has been published yet.
 
-`maatify/php-event-logging` is a framework-agnostic PHP library. It records events in six separate logging domains, stores them in MySQL and reads them back for administrators, exports and investigations.
+`maatify/php-event-logging` is a framework-agnostic PHP library. It records events in six separate logging domains, stores them in MySQL or MariaDB and reads them back for administrators, exports and investigations.
 
 </div>
 
@@ -45,7 +45,7 @@
 
 * PHP `^8.4`, verified on 8.4, 8.5 and 8.6
 * `ext-json`, `ext-mbstring`, `ext-pdo` and `ext-pdo_mysql`
-* MySQL 8.0 or later, verified on 8.0 and 8.4, with a `PDO` connection that uses `utf8mb4` and [strict SQL mode](EVENT_LOGGING_PACKAGE_REFERENCE.md#12-database-schema)
+* MySQL 8.0 or later, verified on 8.0 and 8.4, or MariaDB 11.4 or later, verified on 11.4, 11.8 and 12.3, with a `PDO` connection that uses `utf8mb4` and [strict SQL mode](EVENT_LOGGING_PACKAGE_REFERENCE.md#12-database-schema)
 
 Composer also installs these libraries, with the versions in [`composer.json`](composer.json):
 
@@ -164,7 +164,7 @@ The [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md) has the complete inv
 ## ✅ Quality Status
 
 * PHPStan at level `max`
-* Unit, Regression and MySQL Integration tests on PHP 8.4, 8.5 and 8.6
+* Unit, Regression and MySQL Integration tests on PHP 8.4, 8.5 and 8.6, and MariaDB Integration tests on PHP 8.4
 * A Consumer Verification Harness that installs the package and runs every example
 
 [Testing Strategy](TESTING_STRATEGY.md) lists every quality gate.
