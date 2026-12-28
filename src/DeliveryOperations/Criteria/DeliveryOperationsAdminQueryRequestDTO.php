@@ -61,8 +61,12 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      *     it.
      * @param string|null $sortDirection `ASC` or `DESC`, in any letter case; another value of up to 4 characters
      *     means `DESC`.
+     * @param int|null $id Row ID of the event. A float or a bool is not valid.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
      * @param int|null $attemptNoMin Lowest attempt number, inclusive.
      * @param int|null $attemptNoMax Highest attempt number, inclusive.
+     * @param int|string|null $deliveryId ID of the delivery. A float or a bool is not valid.
      * @param string|null $errorMessageLike Text of up to 128 characters that the error message contains. `%` and `_`
      *     have no special meaning.
      * @param array<string, string|int|float|bool|null>|null $metadataFilters Up to five JSON paths with the value to
@@ -88,18 +92,18 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
         int|string|null $perPage = null,
         ?string $sortBy = null,
         ?string $sortDirection = null,
-        ?int $id = null,
+        int|float|bool|null $id = null,
         ?string $eventId = null,
         ?string $channel = null,
         ?string $operationType = null,
         ?string $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         ?string $targetType = null,
-        int|string|null $targetId = null,
+        int|string|float|bool|null $targetId = null,
         ?string $status = null,
         ?int $attemptNoMin = null,
         ?int $attemptNoMax = null,
-        int|string|null $deliveryId = null,
+        int|string|float|bool|null $deliveryId = null,
         ?string $correlationId = null,
         ?string $requestId = null,
         ?string $provider = null,
@@ -146,7 +150,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
         }
         $this->sortDirection = $normSortDir;
 
-        if ($id !== null && $id <= 0) {
+        if ($id !== null && (! is_int($id) || $id <= 0)) {
             throw DeliveryOperationsAdminQueryInvalidArgumentException::invalidId('id');
         }
         $this->id = $id;
@@ -363,7 +367,7 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      *
      * @throws DeliveryOperationsAdminQueryInvalidArgumentException When the ID is not valid.
      */
-    private static function normalizeNullableId(int|string|null $id, string $field): ?string
+    private static function normalizeNullableId(int|string|float|bool|null $id, string $field): ?string
     {
         $id = HostId::trim($id);
         if ($id !== null && ! HostId::isValid($id)) {

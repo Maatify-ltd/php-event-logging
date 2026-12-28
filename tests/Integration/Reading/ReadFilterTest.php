@@ -238,7 +238,7 @@ final class ReadFilterTest extends TestCase
 
     private static function isHostId(string $domain, string $path, string $field): bool
     {
-        return str_ends_with($field, 'Id') && self::type($domain, $path, $field) === 'string|int|null';
+        return str_ends_with($field, 'Id') && self::type($domain, $path, $field) === 'string|int|float|bool|null';
     }
 
     private static function type(string $domain, string $path, string $field): string

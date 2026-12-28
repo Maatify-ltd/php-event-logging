@@ -24,7 +24,9 @@ final readonly class RecordAuthoritativeAuditCommand
 
     /**
      * @param AuthoritativeAuditRiskLevelEnum|string $riskLevel Checked by the recorder, not here.
-     * @param int|string|null $targetId Affected resource; null when the target has no ID.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId Affected resource; null when the target has no ID. A float or a bool is not
+     *     valid.
      * @param array<mixed> $payload Minimal details of the change. Must not contain secrets; the default policy finds
      *     them only by array key, not in values or objects.
      * @param string $correlationId Connects the event with related logs.
@@ -35,9 +37,9 @@ final readonly class RecordAuthoritativeAuditCommand
         public string $action,
         public AuthoritativeAuditRiskLevelEnum|string $riskLevel,
         public AuthoritativeAuditActorTypeInterface|string $actorType,
-        int|string|null $actorId,
+        int|string|float|bool|null $actorId,
         public string $targetType,
-        int|string|null $targetId,
+        int|string|float|bool|null $targetId,
         public array $payload,
         public string $correlationId,
     ) {

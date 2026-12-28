@@ -5,7 +5,7 @@ final readonly class AuditTrail\Command\RecordAuditTrailCommand
     public ?string $actorId
     public ?string $entityId
     public ?string $subjectId
-    __construct(public string $eventKey, public AuditTrail\Enum\AuditTrailActorTypeEnum|string $actorType, string|int|null $actorId, public string $entityType, string|int|null $entityId, public ?string $subjectType = null, string|int|null $subjectId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null, public ?string $referrerRouteName = null, public ?string $referrerPath = null, public ?string $referrerHost = null)
+    __construct(public string $eventKey, public AuditTrail\Enum\AuditTrailActorTypeEnum|string $actorType, string|int|float|bool|null $actorId, public string $entityType, string|int|float|bool|null $entityId, public ?string $subjectType = null, string|int|float|bool|null $subjectId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null, public ?string $referrerRouteName = null, public ?string $referrerPath = null, public ?string $referrerHost = null)
 
 final readonly class AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO : JsonSerializable
     public ?string $actorType
@@ -23,7 +23,7 @@ final readonly class AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO : JsonSe
     public string|int|null $perPage
     public ?string $sortBy
     public ?string $sortDirection
-    __construct(?string $actorType = null, string|int|null $actorId = null, ?string $eventKey = null, ?string $entityType = null, string|int|null $entityId = null, ?string $subjectType = null, string|int|null $subjectId = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
+    __construct(?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $eventKey = null, ?string $entityType = null, string|int|float|bool|null $entityId = null, ?string $subjectType = null, string|int|float|bool|null $subjectId = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
     jsonSerialize(): array
 
 final readonly class AuditTrail\Criteria\AuditTrailCursorDTO : JsonSerializable
@@ -34,7 +34,7 @@ final readonly class AuditTrail\Criteria\AuditTrailQueryDTO : JsonSerializable
     public ?string $actorId
     public ?string $entityId
     public ?string $subjectId
-    __construct(public ?string $actorType = null, string|int|null $actorId = null, public ?string $eventKey = null, public ?string $entityType = null, string|int|null $entityId = null, public ?string $subjectType = null, string|int|null $subjectId = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $eventKey = null, public ?string $entityType = null, string|int|float|bool|null $entityId = null, public ?string $subjectType = null, string|int|float|bool|null $subjectId = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class AuditTrail\DTO\AuditTrailAdminPageResultDTO : IteratorAggregate, JsonSerializable, Traversable
@@ -145,13 +145,13 @@ final readonly class AuditTrail\Service\AuditTrailReader : AuditTrail\Repository
 class AuditTrail\Service\AuditTrailRecorder
     __construct(AuditTrail\Repository\AuditTrailWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?AuditTrail\Service\AuditTrailPolicyInterface $policy = null)
     withRequestContext(Common\RequestContext $context): static
-    record(string $eventKey, AuditTrail\Enum\AuditTrailActorTypeEnum|string $actorType, string|int|null $actorId, string $entityType, string|int|null $entityId, ?string $subjectType = null, string|int|null $subjectId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?string $referrerRouteName = null, ?string $referrerPath = null, ?string $referrerHost = null): void
+    record(string $eventKey, AuditTrail\Enum\AuditTrailActorTypeEnum|string $actorType, string|int|float|bool|null $actorId, string $entityType, string|int|float|bool|null $entityId, ?string $subjectType = null, string|int|float|bool|null $subjectId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?string $referrerRouteName = null, ?string $referrerPath = null, ?string $referrerHost = null): void
     recordCommand(AuditTrail\Command\RecordAuditTrailCommand $command): void
 
 final readonly class AuthoritativeAudit\Command\RecordAuthoritativeAuditCommand
     public ?string $targetId
     public ?string $actorId
-    __construct(public string $action, public AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum|string $riskLevel, public AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType, string|int|null $actorId, public string $targetType, string|int|null $targetId, public array $payload, public string $correlationId)
+    __construct(public string $action, public AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum|string $riskLevel, public AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType, string|int|float|bool|null $actorId, public string $targetType, string|int|float|bool|null $targetId, public array $payload, public string $correlationId)
 
 final readonly class AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO : JsonSerializable
     public ?string $eventId
@@ -167,7 +167,7 @@ final readonly class AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryReq
     public string|int|null $perPage
     public ?string $sortBy
     public ?string $sortDirection
-    __construct(?string $eventId = null, ?string $actorType = null, string|int|null $actorId = null, ?string $targetType = null, string|int|null $targetId = null, ?string $action = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
+    __construct(?string $eventId = null, ?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $targetType = null, string|int|float|bool|null $targetId = null, ?string $action = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
     jsonSerialize(): array
 
 final readonly class AuthoritativeAudit\Criteria\AuthoritativeAuditCursorDTO : JsonSerializable
@@ -177,7 +177,7 @@ final readonly class AuthoritativeAudit\Criteria\AuthoritativeAuditCursorDTO : J
 final readonly class AuthoritativeAudit\Criteria\AuthoritativeAuditQueryDTO : JsonSerializable
     public ?string $actorId
     public ?string $targetId
-    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|null $actorId = null, public ?string $targetType = null, string|int|null $targetId = null, public ?string $action = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $targetType = null, string|int|float|bool|null $targetId = null, public ?string $action = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class AuthoritativeAudit\DTO\AuthoritativeAuditAdminPageResultDTO : IteratorAggregate, JsonSerializable, Traversable
@@ -301,13 +301,13 @@ final readonly class AuthoritativeAudit\Service\AuthoritativeAuditReader : Autho
 
 class AuthoritativeAudit\Service\AuthoritativeAuditRecorder
     __construct(AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null)
-    record(string $action, AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum|string $riskLevel, AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType, string|int|null $actorId, string $targetType, string|int|null $targetId, array $payload, string $correlationId): void
+    record(string $action, AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum|string $riskLevel, AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType, string|int|float|bool|null $actorId, string $targetType, string|int|float|bool|null $targetId, array $payload, string $correlationId): void
     recordCommand(AuthoritativeAudit\Command\RecordAuthoritativeAuditCommand $command): void
 
 final readonly class BehaviorTrace\Command\RecordBehaviorTraceCommand
     public ?string $actorId
     public ?string $entityId
-    __construct(public string $action, public BehaviorTrace\Enum\BehaviorTraceActorTypeInterface|string $actorType, string|int|null $actorId = null, public ?string $entityType = null, string|int|null $entityId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null)
+    __construct(public string $action, public BehaviorTrace\Enum\BehaviorTraceActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, public ?string $entityType = null, string|int|float|bool|null $entityId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null)
 
 final readonly class BehaviorTrace\Criteria\BehaviorTraceAdminQueryRequestDTO : JsonSerializable
     public ?string $actorType
@@ -323,7 +323,7 @@ final readonly class BehaviorTrace\Criteria\BehaviorTraceAdminQueryRequestDTO : 
     public string|int|null $perPage
     public ?string $sortBy
     public ?string $sortDirection
-    __construct(?string $actorType = null, string|int|null $actorId = null, ?string $action = null, ?string $entityType = null, string|int|null $entityId = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
+    __construct(?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $action = null, ?string $entityType = null, string|int|float|bool|null $entityId = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
     jsonSerialize(): array
 
 final readonly class BehaviorTrace\Criteria\BehaviorTraceCursorDTO : JsonSerializable
@@ -333,7 +333,7 @@ final readonly class BehaviorTrace\Criteria\BehaviorTraceCursorDTO : JsonSeriali
 final readonly class BehaviorTrace\Criteria\BehaviorTraceQueryDTO : JsonSerializable
     public ?string $actorId
     public ?string $entityId
-    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|null $actorId = null, public ?string $entityType = null, string|int|null $entityId = null, public ?string $action = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $entityType = null, string|int|float|bool|null $entityId = null, public ?string $action = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class BehaviorTrace\DTO\BehaviorTraceAdminPageResultDTO : IteratorAggregate, JsonSerializable, Traversable
@@ -448,7 +448,7 @@ final readonly class BehaviorTrace\Service\BehaviorTraceReader : BehaviorTrace\R
 class BehaviorTrace\Service\BehaviorTraceRecorder
     __construct(BehaviorTrace\Repository\BehaviorTraceWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?BehaviorTrace\Service\BehaviorTracePolicyInterface $policy = null)
     withRequestContext(Common\RequestContext $context): static
-    record(string $action, BehaviorTrace\Enum\BehaviorTraceActorTypeInterface|string $actorType, string|int|null $actorId = null, ?string $entityType = null, string|int|null $entityId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
+    record(string $action, BehaviorTrace\Enum\BehaviorTraceActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, ?string $entityType = null, string|int|float|bool|null $entityId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
     recordCommand(BehaviorTrace\Command\RecordBehaviorTraceCommand $command): void
 
 final readonly class Common\DTO\ActorCountDTO : JsonSerializable
@@ -487,7 +487,7 @@ final readonly class DeliveryOperations\Command\RecordDeliveryOperationCommand
     public ?string $actorId
     public ?string $targetId
     public ?string $deliveryId
-    __construct(public DeliveryOperations\Enum\DeliveryChannelEnum|string $channel, public DeliveryOperations\Enum\DeliveryOperationTypeEnum|string $operationType, public DeliveryOperations\Enum\DeliveryStatusEnum|string $status, public int $attemptNo = 0, public DeliveryOperations\Enum\DeliveryActorTypeInterface|string|null $actorType = null, string|int|null $actorId = null, public ?string $targetType = null, string|int|null $targetId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, string|int|null $deliveryId = null, public ?DateTimeImmutable $scheduledAt = null, public ?DateTimeImmutable $completedAt = null, public ?string $provider = null, public ?string $providerMessageId = null, public ?string $errorCode = null, public ?string $errorMessage = null)
+    __construct(public DeliveryOperations\Enum\DeliveryChannelEnum|string $channel, public DeliveryOperations\Enum\DeliveryOperationTypeEnum|string $operationType, public DeliveryOperations\Enum\DeliveryStatusEnum|string $status, public int $attemptNo = 0, public DeliveryOperations\Enum\DeliveryActorTypeInterface|string|null $actorType = null, string|int|float|bool|null $actorId = null, public ?string $targetType = null, string|int|float|bool|null $targetId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, string|int|float|bool|null $deliveryId = null, public ?DateTimeImmutable $scheduledAt = null, public ?DateTimeImmutable $completedAt = null, public ?string $provider = null, public ?string $providerMessageId = null, public ?string $errorCode = null, public ?string $errorMessage = null)
 
 final readonly class DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO : JsonSerializable
     public string|int|null $page
@@ -520,7 +520,7 @@ final readonly class DeliveryOperations\Criteria\DeliveryOperationsAdminQueryReq
     public ?DateTimeImmutable $after
     public ?DateTimeImmutable $before
     public ?array $nullStateFilters
-    __construct(string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null, ?int $id = null, ?string $eventId = null, ?string $channel = null, ?string $operationType = null, ?string $actorType = null, string|int|null $actorId = null, ?string $targetType = null, string|int|null $targetId = null, ?string $status = null, ?int $attemptNoMin = null, ?int $attemptNoMax = null, string|int|null $deliveryId = null, ?string $correlationId = null, ?string $requestId = null, ?string $provider = null, ?string $providerMessageId = null, ?string $errorCode = null, ?string $errorMessageLike = null, ?array $metadataFilters = null, ?DateTimeImmutable $scheduledAfter = null, ?DateTimeImmutable $scheduledBefore = null, ?DateTimeImmutable $completedAfter = null, ?DateTimeImmutable $completedBefore = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, ?array $nullStateFilters = null)
+    __construct(string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null, int|float|bool|null $id = null, ?string $eventId = null, ?string $channel = null, ?string $operationType = null, ?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $targetType = null, string|int|float|bool|null $targetId = null, ?string $status = null, ?int $attemptNoMin = null, ?int $attemptNoMax = null, string|int|float|bool|null $deliveryId = null, ?string $correlationId = null, ?string $requestId = null, ?string $provider = null, ?string $providerMessageId = null, ?string $errorCode = null, ?string $errorMessageLike = null, ?array $metadataFilters = null, ?DateTimeImmutable $scheduledAfter = null, ?DateTimeImmutable $scheduledBefore = null, ?DateTimeImmutable $completedAfter = null, ?DateTimeImmutable $completedBefore = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, ?array $nullStateFilters = null)
     jsonSerialize(): array
 
 final readonly class DeliveryOperations\Criteria\DeliveryOperationsCursorDTO : JsonSerializable
@@ -531,7 +531,7 @@ final readonly class DeliveryOperations\Criteria\DeliveryOperationsQueryDTO : Js
     public ?string $actorId
     public ?string $targetId
     public ?string $deliveryId
-    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|null $actorId = null, public ?string $targetType = null, string|int|null $targetId = null, public ?string $channel = null, public ?string $operationType = null, public ?string $status = null, string|int|null $deliveryId = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $targetType = null, string|int|float|bool|null $targetId = null, public ?string $channel = null, public ?string $operationType = null, public ?string $status = null, string|int|float|bool|null $deliveryId = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class DeliveryOperations\DTO\DeliveryOperationRecordDTO : JsonSerializable
@@ -682,7 +682,7 @@ final readonly class DeliveryOperations\Service\DeliveryOperationsReader : Deliv
 class DeliveryOperations\Service\DeliveryOperationsRecorder
     __construct(DeliveryOperations\Repository\DeliveryOperationsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null)
     withRequestContext(Common\RequestContext $context): static
-    record(DeliveryOperations\Enum\DeliveryChannelEnum|string $channel, DeliveryOperations\Enum\DeliveryOperationTypeEnum|string $operationType, DeliveryOperations\Enum\DeliveryStatusEnum|string $status, int $attemptNo = 0, DeliveryOperations\Enum\DeliveryActorTypeInterface|string|null $actorType = null, string|int|null $actorId = null, ?string $targetType = null, string|int|null $targetId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, string|int|null $deliveryId = null, ?DateTimeImmutable $scheduledAt = null, ?DateTimeImmutable $completedAt = null, ?string $provider = null, ?string $providerMessageId = null, ?string $errorCode = null, ?string $errorMessage = null): void
+    record(DeliveryOperations\Enum\DeliveryChannelEnum|string $channel, DeliveryOperations\Enum\DeliveryOperationTypeEnum|string $operationType, DeliveryOperations\Enum\DeliveryStatusEnum|string $status, int $attemptNo = 0, DeliveryOperations\Enum\DeliveryActorTypeInterface|string|null $actorType = null, string|int|float|bool|null $actorId = null, ?string $targetType = null, string|int|float|bool|null $targetId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, string|int|float|bool|null $deliveryId = null, ?DateTimeImmutable $scheduledAt = null, ?DateTimeImmutable $completedAt = null, ?string $provider = null, ?string $providerMessageId = null, ?string $errorCode = null, ?string $errorMessage = null): void
     recordCommand(DeliveryOperations\Command\RecordDeliveryOperationCommand $command): void
 
 final readonly class DeliveryOperations\Service\DeliveryOperationsRetries
@@ -694,7 +694,7 @@ final readonly class DeliveryOperations\Service\DeliveryOperationsRetries
 
 final readonly class DiagnosticsTelemetry\Command\RecordDiagnosticsTelemetryCommand
     public ?string $actorId
-    __construct(public string $eventKey, public DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityInterface|string $severity, public DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType, string|int|null $actorId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null, public ?int $durationMs = null)
+    __construct(public string $eventKey, public DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityInterface|string $severity, public DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null, public ?int $durationMs = null)
 
 final readonly class DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO : JsonSerializable
     public ?string $actorType
@@ -709,7 +709,7 @@ final readonly class DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQuer
     public string|int|null $perPage
     public ?string $sortBy
     public ?string $sortDirection
-    __construct(?string $actorType = null, string|int|null $actorId = null, ?string $eventKey = null, ?string $severity = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
+    __construct(?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $eventKey = null, ?string $severity = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
     jsonSerialize(): array
 
 final readonly class DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryCursorDTO : JsonSerializable
@@ -718,7 +718,7 @@ final readonly class DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryCursorDTO
 
 final readonly class DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryQueryDTO : JsonSerializable
     public ?string $actorId
-    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|null $actorId = null, public ?string $eventKey = null, public ?string $severity = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $eventKey = null, public ?string $severity = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class DiagnosticsTelemetry\DTO\DiagnosticsTelemetryAdminPageResultDTO : IteratorAggregate, JsonSerializable, Traversable
@@ -849,7 +849,7 @@ final readonly class DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader : D
 class DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecorder
     __construct(DiagnosticsTelemetry\Repository\DiagnosticsTelemetryWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null)
     withRequestContext(Common\RequestContext $context): static
-    record(string $eventKey, DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityInterface|string $severity, DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType, string|int|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?int $durationMs = null): void
+    record(string $eventKey, DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityInterface|string $severity, DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?int $durationMs = null): void
     recordCommand(DiagnosticsTelemetry\Command\RecordDiagnosticsTelemetryCommand $command): void
 
 interface Exception\EventLoggingExceptionInterface : Stringable, Throwable
@@ -879,7 +879,7 @@ final class Factory\EventLoggingProviderFactory
 
 final readonly class SecuritySignals\Command\RecordSecuritySignalCommand
     public ?string $actorId
-    __construct(public string $signalType, public SecuritySignals\Enum\SecuritySignalSeverityEnum|string $severity, public SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType, string|int|null $actorId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null)
+    __construct(public string $signalType, public SecuritySignals\Enum\SecuritySignalSeverityEnum|string $severity, public SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType, string|int|float|bool|null $actorId = null, public ?array $metadata = null, public ?string $correlationId = null, public ?string $requestId = null, public ?string $routeName = null, public ?string $ipAddress = null, public ?string $userAgent = null)
 
 final readonly class SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO : JsonSerializable
     public ?string $actorType
@@ -894,7 +894,7 @@ final readonly class SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDT
     public string|int|null $perPage
     public ?string $sortBy
     public ?string $sortDirection
-    __construct(?string $actorType = null, string|int|null $actorId = null, ?string $signalType = null, ?string $severity = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
+    __construct(?string $actorType = null, string|int|float|bool|null $actorId = null, ?string $signalType = null, ?string $severity = null, ?string $requestId = null, ?string $correlationId = null, ?DateTimeImmutable $after = null, ?DateTimeImmutable $before = null, string|int|null $page = null, string|int|null $perPage = null, ?string $sortBy = null, ?string $sortDirection = null)
     jsonSerialize(): array
 
 final readonly class SecuritySignals\Criteria\SecuritySignalsCursorDTO : JsonSerializable
@@ -903,7 +903,7 @@ final readonly class SecuritySignals\Criteria\SecuritySignalsCursorDTO : JsonSer
 
 final readonly class SecuritySignals\Criteria\SecuritySignalsQueryDTO : JsonSerializable
     public ?string $actorId
-    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|null $actorId = null, public ?string $signalType = null, public ?string $severity = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
+    __construct(public ?DateTimeImmutable $after = null, public ?DateTimeImmutable $before = null, public ?string $actorType = null, string|int|float|bool|null $actorId = null, public ?string $signalType = null, public ?string $severity = null, public ?string $requestId = null, public ?string $correlationId = null, public ?DateTimeImmutable $cursorOccurredAt = null, public ?int $cursorId = null, public int $limit = 50)
     jsonSerialize(): mixed
 
 final readonly class SecuritySignals\DTO\SecuritySignalRecordDTO : JsonSerializable
@@ -1022,5 +1022,5 @@ final readonly class SecuritySignals\Service\SecuritySignalsReader : SecuritySig
 class SecuritySignals\Service\SecuritySignalsRecorder
     __construct(SecuritySignals\Repository\SecuritySignalsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null)
     withRequestContext(Common\RequestContext $context): static
-    record(string $signalType, SecuritySignals\Enum\SecuritySignalSeverityEnum|string $severity, SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType, string|int|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
+    record(string $signalType, SecuritySignals\Enum\SecuritySignalSeverityEnum|string $severity, SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType, string|int|float|bool|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
     recordCommand(SecuritySignals\Command\RecordSecuritySignalCommand $command): void

@@ -473,6 +473,6 @@ final class ReadContractsTest extends TestCase
     /** Page numbers also accept both types, but only an ID of the host becomes text. */
     private static function isHostId(ReflectionParameter $parameter): bool
     {
-        return str_ends_with($parameter->getName(), 'Id') && (string) $parameter->getType() === 'string|int|null';
+        return str_ends_with($parameter->getName(), 'Id') && (string) $parameter->getType() === 'string|int|float|bool|null';
     }
 }

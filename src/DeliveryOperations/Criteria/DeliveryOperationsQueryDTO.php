@@ -24,6 +24,9 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
     /**
      * @param \DateTimeImmutable|null $after Earliest event time, inclusive.
      * @param \DateTimeImmutable|null $before Latest event time, inclusive.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
+     * @param int|string|null $deliveryId ID of the delivery. A float or a bool is not valid.
      * @param \DateTimeImmutable|null $cursorOccurredAt Time of the last event already read. Needs `$cursorId`.
      * @param int|null $cursorId ID of the last event already read. Needs `$cursorOccurredAt`.
      * @param int $limit Page size; the reader of the package raises values below 1 to 1.
@@ -34,13 +37,13 @@ final readonly class DeliveryOperationsQueryDTO implements \JsonSerializable
         public ?\DateTimeImmutable $after = null,
         public ?\DateTimeImmutable $before = null,
         public ?string $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?string $targetType = null,
-        int|string|null $targetId = null,
+        int|string|float|bool|null $targetId = null,
         public ?string $channel = null,
         public ?string $operationType = null,
         public ?string $status = null,
-        int|string|null $deliveryId = null,
+        int|string|float|bool|null $deliveryId = null,
         public ?string $requestId = null,
         public ?string $correlationId = null,
         public ?\DateTimeImmutable $cursorOccurredAt = null,

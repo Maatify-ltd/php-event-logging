@@ -30,10 +30,12 @@ final readonly class RecordDeliveryOperationCommand
     /**
      * @param int $attemptNo Number of this attempt; 0 when nothing was attempted yet. An event with a number above
      *     4,294,967,295 is not stored.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
      * @param int|string|null $deliveryId Your own ID of the delivery, the same for all its events and different for every
-     *     other delivery. Retries need it: {@see DeliveryOperationsRetries}.
+     *     other delivery. Retries need it: {@see DeliveryOperationsRetries}. A float or a bool is not valid.
      * @param DateTimeImmutable|null $scheduledAt When the work is due. An event with a date that the database cannot store, such as
      *     one after the year 9999, is not stored.
      * @param DateTimeImmutable|null $completedAt When the work ended, with the same limit as `$scheduledAt`.
@@ -47,13 +49,13 @@ final readonly class RecordDeliveryOperationCommand
         public DeliveryStatusEnum|string $status,
         public int $attemptNo = 0,
         public DeliveryActorTypeInterface|string|null $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?string $targetType = null,
-        int|string|null $targetId = null,
+        int|string|float|bool|null $targetId = null,
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,
-        int|string|null $deliveryId = null,
+        int|string|float|bool|null $deliveryId = null,
         public ?DateTimeImmutable $scheduledAt = null,
         public ?DateTimeImmutable $completedAt = null,
         public ?string $provider = null,

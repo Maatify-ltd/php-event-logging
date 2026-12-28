@@ -70,9 +70,10 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - Commands and query DTOs throw `{Domain}InvalidArgumentException` instead of the native `InvalidArgumentException`. A query DTO with only one of the two cursor values is now rejected.
 - The IDs of actors, entities, subjects and targets are text, so that a host can use UUIDs and other text IDs:
   - Recorders, commands and filters accept an integer or text of 1 to 64 visible ASCII characters. IDs are compared exactly, including letter case.
+  - A float or a bool, such as `1.5` or `true`, is rejected as an invalid ID, also from a file without `strict_types`. PHP used to turn both into the ID 1. The `id` filter of the DeliveryOperations Admin Query rejects them as well.
   - `find()` queries now reject an invalid ID. An integer below 1 used to find nothing.
   - Commands and record, view and query objects hold the ID as text, also in JSON: `123` became `"123"`. A custom writer receives text.
-  - A subclass of a recorder that overrides `record()` must accept `int|string|null` for the IDs. Otherwise PHP does not load it.
+  - A subclass of a recorder that overrides `record()` must accept `int|string|float|bool|null` for the IDs. Otherwise PHP does not load it.
   - The columns are `VARCHAR(64) COLLATE utf8mb4_bin` instead of `BIGINT`. A host that already created the tables must change every such column with `ALTER TABLE … MODIFY` and the full column definition from `schema/`, because `MODIFY` drops what it does not repeat, such as the comment. For example: `ALTER TABLE maa_event_logging_audit_trail MODIFY actor_id VARCHAR(64) COLLATE utf8mb4_bin NULL COMMENT 'Host-provided actor identifier; no foreign key.'`. The columns are:
     - `actor_id` in all tables, which include the outbox and the log of `AuthoritativeAudit` but not its pending table;
     - `target_id` in that outbox and log, and in `DeliveryOperations`;

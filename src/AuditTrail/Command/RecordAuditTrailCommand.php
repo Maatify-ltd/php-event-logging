@@ -24,9 +24,12 @@ final readonly class RecordAuditTrailCommand
 
     /**
      * @param string $eventKey What happened, such as `customer.export`.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
      * @param string $entityType Kind of resource that was accessed.
+     * @param int|string|null $entityId ID of the entity. A float or a bool is not valid.
      * @param string|null $subjectType Kind of person or record whose data was accessed, when it differs from the
      *     entity.
+     * @param int|string|null $subjectId ID of the subject. A float or a bool is not valid.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
      * @param string|null $referrerPath Path or URL that led here. Only its path is recorded.
@@ -35,11 +38,11 @@ final readonly class RecordAuditTrailCommand
     public function __construct(
         public string $eventKey,
         public string|AuditTrailActorTypeEnum $actorType,
-        int|string|null $actorId,
+        int|string|float|bool|null $actorId,
         public string $entityType,
-        int|string|null $entityId,
+        int|string|float|bool|null $entityId,
         public ?string $subjectType = null,
-        int|string|null $subjectId = null,
+        int|string|float|bool|null $subjectId = null,
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,

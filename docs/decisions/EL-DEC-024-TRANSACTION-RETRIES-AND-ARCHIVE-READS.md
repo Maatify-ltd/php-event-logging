@@ -18,7 +18,7 @@ The pinned Package Building Standard §11 gives reusable transaction and paginat
 ## Decision
 
 1. `maatify/php-persistence` starts, commits and rolls back every transaction that this package owns. The package never calls these methods of PDO itself.
-2. The package keeps only the loop around it: up to five tries in all, only for the errors 1020 and 1213, with `READ COMMITTED` set before each try where a job needs it. The runner's own retries stay off, so that only one of the two repeats the work. There is no further try when the rollback has failed, or when PDO reports a failed start or `COMMIT` only as `false`, which names no error.
+2. The package keeps only the loop around it: up to five tries in all, only for the errors 1020 and 1213, with `READ COMMITTED` set before each try where a job needs it. The runner's own retries stay off, so that only one of the two repeats the work. There is no further try when the transaction is still open after the rollback, or when PDO reports a failed start or `COMMIT` only as `false`, which names no error.
 3. The package never joins a transaction of the host in these jobs. It checks this itself, because the runner would join it.
 4. The package keeps the limit for the rows that a page takes from each table. The paginator still decides the page and applies the final order, limit and offset.
 5. When a released version of the library covers one of these needs, the package uses it and removes its own code.

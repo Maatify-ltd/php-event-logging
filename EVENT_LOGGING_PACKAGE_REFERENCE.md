@@ -259,12 +259,12 @@ In the five fail-open domains `record()` catches this exception. Code that const
 
 The IDs of actors, entities, subjects and targets, and the `deliveryId` of DeliveryOperations, come from the host. They have no foreign keys, and these rules apply in all six domains:
 
-- An ID is an integer from 1, or text of 1 to 64 visible ASCII characters without spaces, such as a UUID or a ULID. Another value is rejected. An ID is never cut.
+- An ID is an integer from 1, or text of 1 to 64 visible ASCII characters without spaces, such as a UUID or a ULID. Another value is rejected. A float and a bool, such as `1.0` or `true`, are rejected as an invalid ID, whether or not the calling file declares `strict_types`. An ID is never cut.
 - An integer is stored as its decimal text, so `123` and `"123"` are the same ID. Text is not read as a number, so `"0123"` is another ID.
 - An ID that the package returns, serializes or passes to a custom writer is always text or null.
 - IDs are compared exactly, including letter case. The host must always write an ID in the same form.
 
-The row ID and the cursor belong to the package and are integers.
+The row ID and the cursor belong to the package and are integers. The `id` filter of DeliveryOperations rejects a float and a bool in the same way.
 
 ### Text limits
 

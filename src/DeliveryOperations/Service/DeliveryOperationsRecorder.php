@@ -75,7 +75,10 @@ class DeliveryOperationsRecorder
      * An invalid value is reported with its reason and the event is not stored. Nothing is thrown, except the
      * `TypeError` of PHP for an argument that does not have the declared type.
      *
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
      * @param array<mixed>|null $metadata
+     * @param int|string|null $deliveryId ID of the delivery. A float or a bool is not valid.
      */
     public function record(
         DeliveryChannelEnum|string $channel,
@@ -83,13 +86,13 @@ class DeliveryOperationsRecorder
         DeliveryStatusEnum|string $status,
         int $attemptNo = 0,
         DeliveryActorTypeInterface|string|null $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         ?string $targetType = null,
-        int|string|null $targetId = null,
+        int|string|float|bool|null $targetId = null,
         ?array $metadata = null,
         ?string $correlationId = null,
         ?string $requestId = null,
-        int|string|null $deliveryId = null,
+        int|string|float|bool|null $deliveryId = null,
         ?DateTimeImmutable $scheduledAt = null,
         ?DateTimeImmutable $completedAt = null,
         ?string $provider = null,

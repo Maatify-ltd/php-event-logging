@@ -23,7 +23,9 @@ final readonly class RecordBehaviorTraceCommand
 
     /**
      * @param string $action What was done, such as `customer.update`.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
      * @param string|null $entityType Kind of resource that was changed.
+     * @param int|string|null $entityId ID of the entity. A float or a bool is not valid.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
      * @throws BehaviorTraceInvalidArgumentException When the action is blank, or an ID is not valid.
@@ -31,9 +33,9 @@ final readonly class RecordBehaviorTraceCommand
     public function __construct(
         public string $action,
         public BehaviorTraceActorTypeInterface|string $actorType,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?string $entityType = null,
-        int|string|null $entityId = null,
+        int|string|float|bool|null $entityId = null,
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,

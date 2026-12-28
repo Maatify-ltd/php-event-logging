@@ -42,7 +42,7 @@ final class HostIdTest extends TestCase
     {
         foreach (RecordedEvents::all() as $domain => $event) {
             foreach ((new ReflectionMethod($event['command'], '__construct'))->getParameters() as $parameter) {
-                if ((string) $parameter->getType() === 'string|int|null') {
+                if ((string) $parameter->getType() === 'string|int|float|bool|null') {
                     yield "$domain {$parameter->getName()}" => [$domain, $event, $parameter->getName()];
                 }
             }

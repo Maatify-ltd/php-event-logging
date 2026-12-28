@@ -23,6 +23,7 @@ final readonly class RecordSecuritySignalCommand
 
     /**
      * @param string $signalType What was noticed, such as `failed_login`.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
      * @throws SecuritySignalsInvalidArgumentException When the signal type is blank, or the actor ID is not valid.
@@ -31,7 +32,7 @@ final readonly class RecordSecuritySignalCommand
         public string $signalType,
         public string|SecuritySignalSeverityEnum $severity,
         public string|SecuritySignalActorTypeEnum $actorType,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,
