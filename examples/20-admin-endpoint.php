@@ -70,7 +70,8 @@ function example_end_of_day(DateTimeImmutable $day): DateTimeImmutable
 }
 
 /**
- * @param array<mixed> $query
+ * @param string $path `/events` for a page of events, or `/events/report` for a report.
+ * @param array<mixed> $query The query string, such as $_GET.
  * @return array{int, array<string, mixed>} The status code and the data of the JSON response.
  */
 function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin, AuditTrailReader $events): array
@@ -130,6 +131,8 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
     }
 }
 
+// The rest of this file sends sample requests to the endpoint and prints the answers. Do not copy it.
+
 $events = EventLoggingProviderFactory::createReader(example_pdo())->auditTrail();
 $today = new DateTimeImmutable('today', new DateTimeZone('Africa/Cairo'));
 $all = new ExampleAdmin(mayReadEvents: true);
@@ -164,10 +167,19 @@ foreach ($requests as $name => [$path, $query, $admin]) {
     preg_match_all('/"(error|eventKey|page|total|filtered|actors)":("[^"]+"|\d+)/', $json, $found, PREG_SET_ORDER);
     $values = array_map(static fn(array $value): string => $value[1] . '=' . $value[2], $found);
     if (isset($data['days'])) {
-        $values[] = 'days=' . substr_count($json, '"start"');
+        preg_match_all('/"start":"[^"]+","events":(\d+)/', $json, $days);
+        $values[] = 'days=' . count($days[1]);
+        $values[] = 'eventsOfDays=' . array_sum(array_map(intval(...), $days[1]));
     }
     echo "$name: $status " . implode(' ', $values) . "\n";
     $failed = $failed || $status === 500;
+}
+
+try {
+    new ExampleAdmin(mayReadEvents: true, onlyEntityType: ' ');
+    echo "An administrator with a blank entity type was accepted.\n";
+} catch (LogicException $e) {
+    echo 'Blank entity type: ' . $e->getMessage() . "\n";
 }
 
 exit($failed ? 1 : 0);

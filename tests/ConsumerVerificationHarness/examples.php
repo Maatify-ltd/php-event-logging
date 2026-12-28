@@ -64,9 +64,10 @@ $expected = [
         'ID without its type: 422 error="The filters are not valid."',
         'Page as an array: 422 error="page must be a single value."',
         'Impossible date: 422 error="from must be a date such as 2026-04-30."',
-        'Report: 200 actors=1 days=7',
-        'Report, only orders: 200 actors=0 days=7',
+        'Report: 200 actors=1 days=7 eventsOfDays=2',
+        'Report, only orders: 200 actors=0 days=7 eventsOfDays=0',
         'Report of 32 days: 422 error="A report needs from and to, and at most 31 days."',
+        'Blank entity type: The entity type must not be blank.',
     ]), []],
 ];
 
@@ -116,6 +117,10 @@ try {
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
     }
+    // The endpoint must hide the reason of the failure, and name only the class of the exception in its log.
+    [, $output] = harnessRunExample('20-admin-endpoint.php');
+    harnessExpect(true, str_contains($output, "Reading events failed: Maatify\\EventLogging\\AuditTrail\\Exception\\AuditTrailStorageException\nAll events: 500 error=\"The events cannot be read now.\"\n"), "answer of the endpoint without tables ({$output})");
+    harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the endpoint without tables ({$output})");
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
 
     echo 'All ' . count($expected) . " examples ran successfully, and 15 of them failed as expected without tables.\n";
