@@ -1,7 +1,7 @@
 # Testing Strategy
 
 This document describes every verification gate of `maatify/php-event-logging`, the local command that runs it,
-and the job in [`.github/workflows/ci.yml`](https://github.com/Maatify/php-event-logging/blob/main/.github/workflows/ci.yml)
+and the job in [`.github/workflows/ci.yml`](https://github.com/Maatify-ltd/php-event-logging/blob/main/.github/workflows/ci.yml)
 that runs the same command.
 
 The repository is a reusable Composer library and deliberately does not track `composer.lock`. Dependency
@@ -41,7 +41,7 @@ Run the commands from the repository root, after
 | Release artifact, only for a release | `composer verify:release -- <version> <full-commit-sha>` | [Release Artifact Verification](#release-artifact-verification), started by hand |
 
 `composer format` applies the style with PHP CS Fixer and the non-risky ruleset in
-[`.php-cs-fixer.dist.php`](https://github.com/Maatify/php-event-logging/blob/main/.php-cs-fixer.dist.php).
+[`.php-cs-fixer.dist.php`](https://github.com/Maatify-ltd/php-event-logging/blob/main/.php-cs-fixer.dist.php).
 
 `composer test` runs Unit, Regression and Integration.
 

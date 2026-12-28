@@ -1,6 +1,6 @@
 # Repository Decision Index
 
-This is the canonical current-state discovery surface for durable engineering decisions in `Maatify/php-event-logging`, as required by the pinned [Decision Governance Standard](https://github.com/Maatify/php-event-logging/blob/fea06a0c6cc417337e16d8c840b17aed5e82d9be/docs/php-engineering-standards/standards/governance/DECISION_GOVERNANCE_STANDARD_AR.md).
+This is the canonical current-state discovery surface for durable engineering decisions in `Maatify-ltd/php-event-logging`, as required by the pinned [Decision Governance Standard](https://github.com/Maatify-ltd/php-event-logging/blob/fea06a0c6cc417337e16d8c840b17aed5e82d9be/docs/php-engineering-standards/standards/governance/DECISION_GOVERNANCE_STANDARD_AR.md).
 
 | Decision ID | Title | Status | Scope / Concern | Decision Record | Canonical Contract / Current Owner | Supersedes | Superseded By |
 |---|---|---|---|---|---|---|---|
@@ -30,6 +30,6 @@ This is the canonical current-state discovery surface for durable engineering de
 
 ## Owner decisions recorded before this index
 
-The Owner decisions about Admin Query were made before this index existed. The [Admin Query architecture](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#owner-decisions) records them, and they keep their authority under [AGENTS.md](https://github.com/Maatify/php-event-logging/blob/main/AGENTS.md) §2. They have no Decision IDs here. Check them during Decision Preflight for work on Admin Query.
+The Owner decisions about Admin Query were made before this index existed. The [Admin Query architecture](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#owner-decisions) records them, and they keep their authority under [AGENTS.md](https://github.com/Maatify-ltd/php-event-logging/blob/main/AGENTS.md) §2. They have no Decision IDs here. Check them during Decision Preflight for work on Admin Query.
 
 Registering any of them as a Decision Record requires a separate Owner-approved scope.

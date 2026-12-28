@@ -62,7 +62,7 @@ Composer also installs these libraries, with the versions in [`composer.json`](c
 No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. To try the package, use its repository:
 
 ```bash
-git clone https://github.com/Maatify/php-event-logging.git
+git clone https://github.com/Maatify-ltd/php-event-logging.git
 cd php-event-logging
 composer install
 ```

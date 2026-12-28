@@ -16,7 +16,7 @@ Phase D of the release closure sequence requires that every open commitment is e
 
 ### Required before the first release
 
-1. **Failure reports.** The report of a fail-open recorder to the PSR-3 logger contains the class and code of the exception and the SQLSTATE, and never the message of the exception. This is the direction for [issue #24](https://github.com/Maatify/php-event-logging/issues/24).
+1. **Failure reports.** The report of a fail-open recorder to the PSR-3 logger contains the class and code of the exception and the SQLSTATE, and never the message of the exception. This is the direction for [issue #24](https://github.com/Maatify-ltd/php-event-logging/issues/24).
 2. **One-time codes and session secrets.** The five fail-open domains mask such values, and AuthoritativeAudit rejects a payload that contains them. The Package Reference lists the [names that count](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#names-of-one-time-codes-and-session-secrets).
 3. **MySQL versions.** The minimum is MySQL 8.0. CI also tests 8.4.
 4. **Contact address.** It becomes `support@maatify.dev`, as the Documentation Lifecycle Standard §7 requires, after the Owner has confirmed that the mailbox works.
@@ -25,8 +25,8 @@ Phase D of the release closure sequence requires that every open commitment is e
 
 ### Moved to a later release
 
-1. Phases 5 and 6 of the [Admin Query roadmap](https://github.com/Maatify/php-event-logging/blob/d326ec7aaf41b1b16daadee3dadb562192668934/docs/roadmap/ADMIN_QUERY_API_ROADMAP.md): reports, dashboard summaries, and the host integration work that follows them.
-2. The capabilities in [Deferred scope](https://github.com/Maatify/php-event-logging/blob/d326ec7aaf41b1b16daadee3dadb562192668934/docs/architecture/DEFERRED_SCOPE.md): the outbox worker, archiving, delivery retries, the further test measurements and separate packages. Retention stays with the host.
+1. Phases 5 and 6 of the [Admin Query roadmap](https://github.com/Maatify-ltd/php-event-logging/blob/d326ec7aaf41b1b16daadee3dadb562192668934/docs/roadmap/ADMIN_QUERY_API_ROADMAP.md): reports, dashboard summaries, and the host integration work that follows them.
+2. The capabilities in [Deferred scope](https://github.com/Maatify-ltd/php-event-logging/blob/d326ec7aaf41b1b16daadee3dadb562192668934/docs/architecture/DEFERRED_SCOPE.md): the outbox worker, archiving, delivery retries, the further test measurements and separate packages. Retention stays with the host.
 3. `read()` in the four domains that do not have it. Whether they get it is decided before the first Stable release, because adding it later would break hosts that implement the reading interface.
 
 No later release is planned for these items yet.

@@ -9,7 +9,7 @@
 - **Upstream Repository:** `https://github.com/Maatify-ltd/php-engineering-standards.git`
 - **Adoption Commit:** `00b71f00231aaaca820703f40e429093cfebee2c`
 - **Adoption Date:** `2026-12-23`
-- **Artifact facts:** المستودع `Maatify/php-event-logging` هو root لمكتبة Composer مستقلة قابلة لإعادة الاستخدام (`maatify/php-event-logging`، namespace `Maatify\EventLogging\`)، تملك persistence من نوع MySQL/PDO وschemas وPHP source واختبارات ووثائق دائمة.
+- **Artifact facts:** المستودع `Maatify-ltd/php-event-logging` هو root لمكتبة Composer مستقلة قابلة لإعادة الاستخدام (`maatify/php-event-logging`، namespace `Maatify\EventLogging\`)، تملك persistence من نوع MySQL/PDO وschemas وPHP source واختبارات ووثائق دائمة.
 
 ## Pinned Adoption Control Set
 
