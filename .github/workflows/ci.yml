@@ -55,6 +55,7 @@ jobs:
           import os
           import subprocess
 
+          # Tests read the listed documents, so a change of one of them needs the tests as well.
           def is_relevant(path):
               return (
                   path.startswith(("src/", "tests/", "examples/", "schema/", ".github/workflows/"))
@@ -63,6 +64,8 @@ jobs:
                       ".php-cs-fixer.dist.php",
                       "EVENT_LOGGING_PACKAGE_REFERENCE.md",
                       "composer.json",
+                      "docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md",
+                      "docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md",
                       "infection.json5",
                       "phpstan.neon",
                       "phpunit.xml.dist",
@@ -139,6 +142,10 @@ jobs:
             if [[ "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
               base_sha="$(git rev-list --max-parents=0 "$head_sha")"
             fi
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            # No pull request belongs to a commit of main. A squash merge adds one commit, so its parent is the base.
+            head_sha="${{ github.sha }}"
+            base_sha="$(git rev-parse --verify "${head_sha}^1")"
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             head_sha="${{ github.sha }}"
             open_prs="$(gh pr list \
@@ -221,7 +228,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find src tests examples -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
+          find src tests examples .php-cs-fixer.dist.php -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
 
       - name: Check style, analyse and audit
         shell: bash
