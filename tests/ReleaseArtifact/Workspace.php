@@ -37,7 +37,9 @@ final readonly class Workspace
     {
         $clone = $this->path . '/clone';
         $this->run(['git', 'clone', '--quiet', '--no-checkout', '--', $repository, $clone], $this->path);
-        if (!in_array($sha, explode("\n", $this->run(['git', 'rev-list', '--all'], $clone)), true)) {
+        // The clone copies all objects, but not the remote branches, so the commit can be there without a reference.
+        $objects = $this->run(['git', 'cat-file', '--batch-all-objects', '--batch-check=%(objectname) %(objecttype)'], $clone);
+        if (!str_contains("\n{$objects}", "\n{$sha} commit\n")) {
             return null;
         }
         $this->run(['git', 'checkout', '--quiet', '--detach', $sha], $clone);

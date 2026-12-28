@@ -332,6 +332,25 @@ final class PublishedArtifactVerifierTest extends TestCase
         $this->assertStringStartsWith('"composer update" failed: ', $failures[0][1]);
     }
 
+    /** As after `git fetch` without `git pull`. */
+    public function testTheCloneCanHaveTheCommitOnlyInARemoteBranch(): void
+    {
+        $this->git('update-ref', 'refs/remotes/origin/main', $this->sha);
+        $this->git('checkout', '--quiet', '--orphan', 'old');
+        $this->commit(['src/A.php' => "<?php // old\n"]);
+        $published = $this->work->path . '/published';
+        $this->work->run(['git', 'clone', '--quiet', '--bare', '--', $this->origin, $published], $this->work->path);
+        $this->git('tag', '--delete', 'v' . self::TARGET);
+        foreach (explode("\n", trim($this->git('for-each-ref', '--format=%(refname:short)', 'refs/heads'))) as $branch) {
+            if ($branch !== 'old') {
+                $this->git('branch', '--quiet', '-D', $branch);
+            }
+        }
+        $this->offer['source'] = ['type' => 'git', 'url' => $published, 'reference' => $this->sha];
+
+        $this->assertSame([], $this->verifier($published)->verify(self::TARGET, $this->sha, $this->qualification(), $this->acceptance())['failures']);
+    }
+
     #[DataProvider('brokenCommands')]
     public function testACheckThatCannotFinishNeverPasses(string $command, string $argument, string $problem): void
     {
@@ -357,7 +376,7 @@ final class PublishedArtifactVerifierTest extends TestCase
     public static function brokenCommands(): iterable
     {
         yield 'clone' => ['git', 'clone', '"git clone" failed: No space'];
-        yield 'commits of the clone' => ['git', 'rev-list', '"git rev-list" failed: No space'];
+        yield 'commits of the clone' => ['git', 'cat-file', '"git cat-file" failed: No space'];
         yield 'checkout' => ['git', 'checkout', '"git checkout" failed: No space'];
         yield 'Composer' => ['composer', '--version', '"composer --version" failed: No space'];
     }
