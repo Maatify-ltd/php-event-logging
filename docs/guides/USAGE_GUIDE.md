@@ -68,6 +68,8 @@ composer install
 
 Then create the tables. Apply the files of the domains you use from [`schema/`](../../schema/README.md) with your own migration tool. In an installed copy they are in `vendor/maatify/php-event-logging/schema/`.
 
+If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](UPGRADE_FROM_EVENT_LOGGING_1.0.md) instead.
+
 To run the examples, create an empty MySQL or MariaDB database, apply every file in `schema/` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
 
 ## Create the recorders

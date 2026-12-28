@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). It moves the tables as a whole, so you do not need the single `ALTER TABLE` statements below.
+
 ### Added
 - Added Admin Query public API with package-owned request/result DTOs and MySQL repository for all six domains (DeliveryOperations, DiagnosticsTelemetry, AuthoritativeAudit, AuditTrail, BehaviorTrace, SecuritySignals).
 - Added `maatify/php-persistence` for deterministic offset pagination mechanics.
@@ -23,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the section "Show events in your application" to the Usage Guide, and `examples/20-admin-endpoint.php`. They show the permission check, the filters of a query string, the status codes, reports and a CSV export in a host application.
 - Added support for MariaDB from version 11.4, with the same code and schema files as for MySQL. CI tests 11.4, 11.8 and 12.3. For this, metadata and payloads may have at most 31 nested levels on every database.
 - The outbox worker, the archivers and the delivery retries start their own transaction again when it fails only because of a deadlock or a row that another connection changed. They try it up to five times in all.
+- Added a guide for the [upgrade from `maatify/event-logging` 1.0.0](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), with the new names and the statements that move the stored events. CI runs these statements on tables of that version.
+- Composer refuses to install this package together with `maatify/event-logging`, because both use the namespace `Maatify\EventLogging`.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 

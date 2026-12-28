@@ -53,6 +53,9 @@
     "psr/log": "^3.0",
     "ramsey/uuid": "^4.9"
   },
+  "conflict": {
+    "maatify/event-logging": "*"
+  },
   "require-dev": {
     "composer/semver": "^3.4",
     "friendsofphp/php-cs-fixer": "^3.95",
