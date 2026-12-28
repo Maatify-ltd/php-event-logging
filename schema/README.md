@@ -2,7 +2,7 @@
 
 [Storage and Schema](../docs/architecture/STORAGE_AND_SCHEMA.md) explains the design rules, and the [Package Reference](../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) covers archiving and retention.
 
-This directory holds one SQL file per logging domain, and one for each optional archive table. Each file's header records the policies of its tables.
+This directory holds one SQL file per logging domain, and one for each optional archive table. Each file's header records the policies of its tables. [`basic-tables.sql`](basic-tables.sql) is a copy of the six domain files in one, for a new database.
 
 ## Canonical table names
 
@@ -23,8 +23,8 @@ This directory holds one SQL file per logging domain, and one for each optional 
 
 ## Applying the schema
 
-The package does not run migrations. Apply the files of the domains you use with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. If you have tables of `maatify/event-logging` 1.0.0, follow the [upgrade guide](../docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). AuthoritativeAudit needs the three tables of its first file. If its log is in another database, create that whole file there as well, or only the log table. The archive table then belongs there too.
+The package does not run migrations. Apply `basic-tables.sql`, or only the files of the domains you use, with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. If you have tables of `maatify/event-logging` 1.0.0, follow the [upgrade guide](../docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). AuthoritativeAudit needs the three tables of its first file. If its log is in another database, create that whole file there as well, or only the log table. The archive table then belongs there too.
 
 ## Ownership
 
-Each domain has its own storage model and failure policy, so there is no shared generic log table. The files here are the only copies.
+Each domain has its own storage model and failure policy, so there is no shared generic log table. The files of the domains and archives are the source, and `basic-tables.sql` must always equal the domain files, which a test checks.

@@ -58,7 +58,7 @@ final class SchemaMetadataTest extends TestCase
 
     public function testEverySchemaHeaderDocumentsItsPolicies(): void
     {
-        $files = glob(__DIR__ . '/../../schema/*.sql');
+        $files = glob(__DIR__ . '/../../schema/schema.*.sql');
         $this->assertIsArray($files);
         $this->assertCount(12, $files);
 
@@ -87,7 +87,7 @@ final class SchemaMetadataTest extends TestCase
     public function testEveryTableKeepsTheIndexesOfItsSearches(): void
     {
         $indexes = [];
-        foreach (glob(__DIR__ . '/../../schema/*.sql') ?: [] as $file) {
+        foreach (glob(__DIR__ . '/../../schema/schema.*.sql') ?: [] as $file) {
             preg_match_all('/^CREATE TABLE maa_event_logging_(\w+)(.*?)^\)/ms', (string) file_get_contents($file), $tables, PREG_SET_ORDER);
             foreach ($tables as [, $table, $body]) {
                 preg_match_all('/^\s+INDEX \w+ \((.*?)\)/m', $body, $columns);
@@ -212,6 +212,25 @@ final class SchemaMetadataTest extends TestCase
                 'request_id, occurred_at',
             ],
         ], $indexes);
+    }
+
+    /** The file for a quick start must create the same tables as the separate files. */
+    public function testTheFileWithAllBasicTablesIsACopyOfTheSeparateFiles(): void
+    {
+        $files = array_filter(
+            glob(__DIR__ . '/../../schema/schema.*.sql') ?: [],
+            static fn(string $file): bool => !str_ends_with($file, '_archive.sql'),
+        );
+        $this->assertCount(6, $files);
+        $names = implode('', array_map(static fn(string $file): string => '--   - ' . basename($file) . "\n", $files));
+        $copy = implode("\n", array_map(file_get_contents(...), $files));
+
+        $this->assertSame(
+            "-- The tables of all six domains in one file, for a new database.\n--\n"
+            . "-- This is a copy of these files. Apply either this file or the separate ones:\n{$names}--\n"
+            . "-- The optional archive tables are not here. README.md in this directory lists every file.\n\n{$copy}",
+            file_get_contents(__DIR__ . '/../../schema/basic-tables.sql'),
+        );
     }
 
     public function testNoSqlFileLivesUnderSource(): void

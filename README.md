@@ -67,7 +67,9 @@ cd php-event-logging
 composer install
 ```
 
-Then create the tables from the SQL files in [`schema/`](schema/README.md). The package does not run migrations.
+Then create the tables of all domains with [`schema/basic-tables.sql`](schema/basic-tables.sql), or those of single domains with [their own files](schema/README.md). The package does not run migrations.
+
+The [quick start](docs/guides/USAGE_GUIDE.md#quick-start) leads from here to a first event on your screen, with a complete script to copy.
 
 ---
 
@@ -98,6 +100,7 @@ Reading is separate and needs only a connection:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 $events = EventLoggingProviderFactory::createReader($pdo);
 

@@ -176,6 +176,9 @@ the package in it as a dependency. In each run:
   transaction open for the consumer;
 - `verify.php` also starts four processes with `worker.php`, which copy audit events, claim deliveries and archive events
   from the same tables at the same time, and checks that together they handle each event exactly once;
+- `examples.php` creates the tables from `basic-tables.sql` and the files of the archives. It runs the script of the
+  [quick start](docs/guides/USAGE_GUIDE.md#quick-start) as it is in the guide, with another connection, and checks that
+  the jobs of example 21 delete only the events that are older than their period;
 - `examples.php` runs every file in `examples/` and checks its output and the rows it stores, then checks that
   the examples that store or read events exit with an error when the tables are missing. An example that is
   not listed there fails the run.

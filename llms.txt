@@ -7,7 +7,7 @@ You are reading this as a consumer of the package. Only the documented public AP
 ## Documentation
 
 - [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md): The canonical contract, with the complete public API, behavior, limits and exceptions.
-- [Usage Guide](docs/guides/USAGE_GUIDE.md): Installation, wiring, choosing a domain, recording, reading, reports, endpoints for administrators, delivery retries and archiving.
+- [Usage Guide](docs/guides/USAGE_GUIDE.md): Quick start, installation, wiring, choosing a domain, recording, reading, reports, endpoints for administrators, delivery retries, archiving and cron jobs.
 - [Upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md): The move from `maatify/event-logging` 1.0.0, with the new names and the SQL for the stored events.
 - [README](README.md): Overview, installation and quick usage.
 - [Examples](examples/): Runnable scripts that use the public API.

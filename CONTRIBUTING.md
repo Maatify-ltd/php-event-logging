@@ -23,7 +23,7 @@ When navigating the project, you will encounter the following directories:
 * `tests/` — Contains Unit, Integration, and Regression tests.
 * `docs/` — Contains the Usage Guide and architecture documents.
 * `examples/` — Contains standalone example scripts that CI runs. [Examples](#examples) lists their rules.
-* `schema/` — Contains one SQL schema file per domain and an index of them.
+* `schema/` — Contains one SQL schema file per domain, one per optional archive table, `basic-tables.sql` with a copy of the domain files, and an index of them.
 
 ## Local Verification Before a Pull Request
 

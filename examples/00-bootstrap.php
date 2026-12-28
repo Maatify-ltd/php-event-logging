@@ -12,8 +12,8 @@ use Psr\Log\AbstractLogger;
  *
  * The package never opens a connection itself: the host supplies PDO, a clock and an optional PSR-3 logger.
  *
- * To run the examples, create an empty MySQL or MariaDB database, apply the files in schema/ to it, then set
- * DB_DSN, DB_USER and DB_PASSWORD.
+ * To run the examples, create an empty MySQL or MariaDB database, apply schema/basic-tables.sql and
+ * schema/schema.maa_event_logging_audit_trail_archive.sql to it, then set DB_DSN, DB_USER and DB_PASSWORD.
  */
 
 function example_pdo(): PDO

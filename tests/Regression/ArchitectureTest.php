@@ -50,7 +50,8 @@ class ArchitectureTest extends TestCase
         $files = [];
         foreach ($regex as $file) {
             if (is_array($file) && isset($file[0]) && is_string($file[0])) {
-                if (str_contains($file[0], '/schema/')) {
+                // SchemaMetadataTest proves that basic-tables.sql is a copy of the others.
+                if (str_contains($file[0], '/schema/schema.')) {
                     $files[] = $file[0];
                 }
             }
