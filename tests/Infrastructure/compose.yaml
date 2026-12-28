@@ -2,9 +2,9 @@ services:
   mysql:
     image: ${EVENT_LOGGING_TEST_DATABASE:-mysql:8.0.46}
     # The binary log is on, with the default format of the server, because its format can stop a statement. A small packet
-    # keeps the events small that reach its limit. The other settings give up only durability: the data is discarded after
-    # every run.
-    command: ["--log-bin=binlog", "--server-id=1", "--sync-binlog=0", "--max-allowed-packet=4M", "--innodb-flush-log-at-trx-commit=0", "--innodb-doublewrite=OFF"]
+    # keeps the events small that reach its limit, but it must hold twice the sort buffer of MariaDB, which is 2 MB. The
+    # other settings give up only durability: the data is discarded after every run.
+    command: ["--log-bin=binlog", "--server-id=1", "--sync-binlog=0", "--max-allowed-packet=8M", "--innodb-flush-log-at-trx-commit=0", "--innodb-doublewrite=OFF"]
     environment:
       MYSQL_RANDOM_ROOT_PASSWORD: "yes" # The image of MariaDB knows the MYSQL_ names too.
       MYSQL_DATABASE: event_logging_test

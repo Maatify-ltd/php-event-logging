@@ -128,7 +128,7 @@ their own database server and need no setup. All use
 
 1. check the prerequisites;
 2. start MySQL 8.0.46, or the image that `EVENT_LOGGING_TEST_DATABASE` names, under a unique Compose project, on a free loopback port, with a random password,
-   in-memory storage, a binary log in the default format of the server, and `max_allowed_packet` of 4 MB;
+   in-memory storage, a binary log in the default format of the server, and `max_allowed_packet` of 8 MB;
 3. wait until the test user can run a query;
 4. print the version of the server and run the command;
 5. fail if the command left a table behind, or if the server refused a connection because too many were open;

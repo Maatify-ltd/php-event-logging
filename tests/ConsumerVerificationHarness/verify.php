@@ -150,7 +150,18 @@ function harnessVerifyConcurrentWorkers(PDO $pdo, ClockInterface $clock): void
     $events = 300;
     $audit = AuthoritativeAuditFactory::create($pdo, $clock);
     $deliveries = DeliveryOperationsFactory::create($pdo, $clock);
-    $trail = AuditTrailFactory::create($pdo, new HarnessPastClock());
+    // These events are old enough to be archived.
+    $trail = AuditTrailFactory::create($pdo, new class implements ClockInterface {
+        public function now(): DateTimeImmutable
+        {
+            return new DateTimeImmutable('-60 days', $this->getTimezone());
+        }
+
+        public function getTimezone(): DateTimeZone
+        {
+            return new DateTimeZone('UTC');
+        }
+    });
     $record = static function (int $from, int $to) use ($audit, $deliveries, $trail, $clock): void {
         for ($number = $from; $number <= $to; $number++) {
             $audit->record('parallel.change', 'LOW', 'ADMIN', 1, 'item', $number, [], 'parallel');
@@ -216,20 +227,6 @@ function harnessVerifyConcurrentWorkers(PDO $pdo, ClockInterface $clock): void
         [AuditTrailFactory::createReader($pdo)->paginate($request)->filtered, AuditTrailFactory::createReader($pdo, includeArchive: true)->paginate($request)->filtered],
         'audit trail events left in the original table, and in both tables',
     );
-}
-
-/** The time of events that are old enough to be archived. */
-final class HarnessPastClock implements ClockInterface
-{
-    public function now(): DateTimeImmutable
-    {
-        return new DateTimeImmutable('-60 days', $this->getTimezone());
-    }
-
-    public function getTimezone(): DateTimeZone
-    {
-        return new DateTimeZone('UTC');
-    }
 }
 
 $run = harnessEnvironment('EVENT_LOGGING_HARNESS_RUN');
