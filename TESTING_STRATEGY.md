@@ -216,13 +216,15 @@ composer verify:published -- 1.0.0-rc.1 <full-commit-sha> qualification.txt acce
 - `acceptance.txt` is the record in which the Lead accepted them. It must name the version and the full commit SHA. The
   command cannot judge what else it says.
 
-The command needs Git, Composer, the network, a full clone that has the commit, not a shallow one, and a PHP version that the package supports. It
-uses no settings of the user, no cache and no proxy. It installs the version in a new project and checks that:
+The command needs Git, Composer, the network, a full clone that has the commit, not a shallow one, and a PHP version that
+the package supports. It uses no settings of the user, no cache and no proxy. It installs the version in a new project and
+checks that:
 
 - the qualification is one complete and passed run for this version and commit, and its hashes of the release files match
   the commit. The hashes of the two archives only have to be there, because an archive can get another hash each time it is
   built;
-- the acceptance names both in its own words. Lines that it shares with the qualification do not count. When one of the two files fails, nothing is installed;
+- the acceptance names both in its own words. Lines that it shares with the qualification do not count. When one of the two
+  files fails, nothing is installed;
 - the release tag on GitHub is at the commit;
 - Composer installed this version from the `dist` archive, and the reference is the commit. No decision allows a release
   that offers only the source, so the `dist` archive is required;
