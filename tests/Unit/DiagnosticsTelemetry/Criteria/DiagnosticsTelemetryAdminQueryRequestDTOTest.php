@@ -8,11 +8,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryAdminQueryInvalidArgumentException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetryAdminQueryRequestDTO::class)]
 final class DiagnosticsTelemetryAdminQueryRequestDTOTest extends TestCase
 {
     public function testItInitializesEmpty(): void

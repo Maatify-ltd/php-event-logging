@@ -10,11 +10,9 @@ use Maatify\EventLogging\Common\DTO\TrendPointDTO;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
 use Maatify\EventLogging\Common\TrendPeriods;
 use Maatify\EventLogging\Exception\RowHydrationException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(TrendPeriods::class)]
 final class TrendPeriodsTest extends TestCase
 {
     /** @param list<string> $starts */

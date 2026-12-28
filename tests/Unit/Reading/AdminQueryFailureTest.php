@@ -7,14 +7,12 @@ namespace Maatify\EventLogging\Tests\Unit\Reading;
 use Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationConfigurationException;
 use Maatify\PhpPersistence\Pagination\Exception\InvalidPaginationQueryException;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use Throwable;
 
 /** Checks that every domain reports a rejection by the pagination library as its own execution exception. */
-#[CoversNothing]
 final class AdminQueryFailureTest extends TestCase
 {
     /** The shipped configuration is valid, so the connection raises the exception in place of the library. */

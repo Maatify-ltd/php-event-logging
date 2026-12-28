@@ -8,12 +8,8 @@ use DateTimeImmutable;
 use Maatify\EventLogging\Common\DTO\ActorCountDTO;
 use Maatify\EventLogging\Common\DTO\TrendPointDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(ActorCountDTO::class)]
-#[CoversClass(TrendPointDTO::class)]
-#[CoversClass(ValueCountDTO::class)]
 final class ReportCountsTest extends TestCase
 {
     public function testEveryCountIsSerializedUnderTheNamesOfItsProperties(): void

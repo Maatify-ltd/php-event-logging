@@ -13,11 +13,9 @@ use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageE
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsReader;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
-use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +24,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @phpstan-type Filters array{actorType?: string, actorId?: string, channel?: string, operationType?: string, targetType?: string, targetId?: string, status?: string, deliveryId?: string, requestId?: string, correlationId?: string}
  */
-#[CoversClass(EventTables::class)]
 final class DeliveryOperationsArchiveReadTest extends TestCase
 {
     private const string EVENTS = 'maa_event_logging_delivery_operations';

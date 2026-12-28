@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\DiagnosticsTelemetry\Mapper;
 
 use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
-#[CoversClass(DiagnosticsTelemetryRowMapper::class)]
 final class DiagnosticsTelemetryRowMapperTest extends TestCase
 {
     private DiagnosticsTelemetryRowMapper $mapper;

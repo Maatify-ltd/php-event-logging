@@ -58,13 +58,11 @@ use Maatify\EventLogging\Tests\Support\SpyLogger;
 use PDO;
 use Pdo\Mysql;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Throwable;
 
 /** Checks which failures a read translates and which it leaves alone, against real MySQL. */
-#[CoversNothing]
 final class ReadBoundaryTest extends MysqlIntegrationTestCase
 {
     private const array SCHEMAS = [

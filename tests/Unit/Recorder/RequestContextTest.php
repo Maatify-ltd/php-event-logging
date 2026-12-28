@@ -11,7 +11,6 @@ use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\RecordedEvents;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -22,7 +21,6 @@ use RuntimeException;
  *
  * @phpstan-import-type Event from RecordedEvents
  */
-#[CoversClass(RequestContext::class)]
 final class RequestContextTest extends TestCase
 {
     private const array FIELDS = [

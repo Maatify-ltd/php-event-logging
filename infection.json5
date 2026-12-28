@@ -1,0 +1,10 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {"directories": ["src"]},
+    "mutators": {"@default": true},
+    // The longest time in seconds for the tests of one change. It must stay above the time that they need normally,
+    // because a change counts as noticed when they run longer.
+    "timeout": 300,
+    // The minimum for each part of src/. It is never lowered without a decision of the Owner (EL-DEC-022).
+    "minCoveredMsi": 85
+}

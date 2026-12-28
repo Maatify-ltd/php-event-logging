@@ -8,11 +8,9 @@ use DateTimeImmutable;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Builder\AuthoritativeAuditAdminQueryDescriptorBuilder;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
-#[CoversClass(AuthoritativeAuditAdminQueryDescriptorBuilder::class)]
 final class AuthoritativeAuditAdminQueryDescriptorBuilderTest extends TestCase
 {
     private const string SELECT = 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ', (SELECT large.changes FROM maa_event_logging_authoritative_audit_log large WHERE large.id = maa_event_logging_authoritative_audit_log.id) AS changes FROM maa_event_logging_authoritative_audit_log';

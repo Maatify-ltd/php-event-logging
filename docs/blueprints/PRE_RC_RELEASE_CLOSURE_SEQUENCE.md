@@ -82,7 +82,8 @@ A change that comes after this review follows the pinned standards in its own pu
 | Reports for each domain | Implemented, as [EL-DEC-019](../decisions/EL-DEC-019-REPORTS.md) decided |
 | Archiving and retention | Implemented, as [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided |
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
-| Closure: test measurements, host integration documentation, check of the host repositories | Not started |
+| Closure: test measurements | In progress. The gates exist, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided. The tests that raise the mutation score to 95% are missing |
+| Closure: host integration documentation, check of the host repositories | Not started |
 
 A commitment that appears later needs a classification by the Owner.
 
@@ -123,6 +124,7 @@ Required checks include all applicable package gates at that future exact head, 
 - Unit tests;
 - Regression tests;
 - strict real MySQL Integration on the supported PHP versions, with MySQL 8.0 and 8.4;
+- Coverage and mutation testing;
 - Consumer Verification Harness;
 - lowest-dependency verification;
 - [Release Artifact Verification](../../TESTING_STRATEGY.md#release-artifact-verification), including the review by the Lead, as the pinned CI Workflow Standard §2.5 requires;

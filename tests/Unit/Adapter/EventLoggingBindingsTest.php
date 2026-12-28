@@ -58,13 +58,11 @@ use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use LogicException;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use stdClass;
 
-#[CoversClass(EventLoggingBindings::class)]
 final class EventLoggingBindingsTest extends TestCase
 {
     public function testEveryDefinitionResolvesToItsOwnType(): void

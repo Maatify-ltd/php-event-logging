@@ -55,6 +55,7 @@
   "require-dev": {
     "composer/semver": "^3.4",
     "friendsofphp/php-cs-fixer": "^3.95",
+    "infection/infection": "^0.35",
     "monolog/monolog": "^3.9",
     "phpstan/phpstan": "^2.2",
     "phpunit/phpunit": "^10.0 || ^11.0"
@@ -75,6 +76,15 @@
       "Composer\\Config::disableProcessTimeout",
       "bash tests/ConsumerVerificationHarness/run.sh"
     ],
+    "test:coverage": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash tests/Infrastructure/with-mysql.sh env XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-clover .phpunit.cache/clover.xml",
+      "@php tests/Infrastructure/check-coverage.php .phpunit.cache/clover.xml 95"
+    ],
+    "test:mutation": [
+      "Composer\\Config::disableProcessTimeout",
+      "bash tests/Infrastructure/mutation.sh"
+    ],
     "test:unit": "phpunit --testsuite Unit",
     "test:regression": "phpunit --testsuite Regression",
     "test:integration": [
@@ -84,6 +94,9 @@
     "verify:release": "@php tests/ReleaseArtifact/verify.php"
   },
   "config": {
+    "allow-plugins": {
+      "infection/extension-installer": false
+    },
     "optimize-autoloader": true,
     "platform": {
       "php": "8.4.0"

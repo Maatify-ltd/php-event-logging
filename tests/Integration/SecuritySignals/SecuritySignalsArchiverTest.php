@@ -7,21 +7,12 @@ namespace Maatify\EventLogging\Tests\Integration\SecuritySignals;
 use LogicException;
 use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsStorageException;
 use Maatify\EventLogging\SecuritySignals\Factory\SecuritySignalsFactory;
-use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsArchiveMysqlRepository;
-use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
-use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
-use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /** Moves and deletes old security signals on a real server. */
-#[CoversClass(SecuritySignalsArchiver::class)]
-#[CoversClass(SecuritySignalsArchiveMysqlRepository::class)]
-#[CoversClass(EventArchive::class)]
-#[CoversClass(OwnTransaction::class)]
 final class SecuritySignalsArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string

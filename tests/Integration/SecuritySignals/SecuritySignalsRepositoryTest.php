@@ -11,10 +11,7 @@ use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsQueryDTO;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsWriterMysqlRepository;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlIntegrationTestCase;
-use PHPUnit\Framework\Attributes\CoversClass;
 
-#[CoversClass(SecuritySignalsWriterMysqlRepository::class)]
-#[CoversClass(SecuritySignalsQueryMysqlRepository::class)]
 final class SecuritySignalsRepositoryTest extends MysqlIntegrationTestCase
 {
     private SecuritySignalsWriterMysqlRepository $writer;

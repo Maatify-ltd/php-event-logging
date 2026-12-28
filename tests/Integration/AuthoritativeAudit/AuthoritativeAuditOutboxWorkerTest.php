@@ -19,14 +19,11 @@ use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
 use Pdo\Mysql;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 /** Runs the outbox worker against real MySQL. */
-#[CoversClass(AuthoritativeAuditOutboxWorker::class)]
-#[CoversClass(AuthoritativeAuditOutboxQueueMysqlRepository::class)]
 final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
 {
     private const string OUTBOX = 'maa_event_logging_authoritative_audit_outbox';

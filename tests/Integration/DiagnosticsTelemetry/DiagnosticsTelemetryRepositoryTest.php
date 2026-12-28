@@ -11,11 +11,8 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryQuery
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryWriterMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetryWriterMysqlRepository::class)]
-#[CoversClass(DiagnosticsTelemetryQueryMysqlRepository::class)]
 final class DiagnosticsTelemetryRepositoryTest extends TestCase
 {
     private \PDO $pdo;

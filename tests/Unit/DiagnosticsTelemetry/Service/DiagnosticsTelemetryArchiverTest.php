@@ -10,12 +10,9 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryArc
 use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetryArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class DiagnosticsTelemetryArchiverTest extends TestCase
 {
     #[DataProvider('operations')]

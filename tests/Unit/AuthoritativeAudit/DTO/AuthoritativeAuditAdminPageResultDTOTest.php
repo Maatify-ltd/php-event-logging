@@ -7,10 +7,8 @@ namespace Maatify\EventLogging\Tests\Unit\AuthoritativeAudit\DTO;
 use DateTimeImmutable;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditAdminPageResultDTO;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditViewDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditAdminPageResultDTO::class)]
 final class AuthoritativeAuditAdminPageResultDTOTest extends TestCase
 {
     public function testItPreservesPropertiesAndSerializesCorrectly(): void

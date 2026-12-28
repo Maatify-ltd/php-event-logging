@@ -10,12 +10,9 @@ use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsArchive
 use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DeliveryOperationsArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class DeliveryOperationsArchiverTest extends TestCase
 {
     #[DataProvider('operations')]

@@ -17,7 +17,6 @@ use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use PDO;
@@ -28,7 +27,6 @@ use ReflectionParameter;
 use Throwable;
 
 /** Checks the rules that the read types of all six domains share. */
-#[CoversNothing]
 final class ReadContractsTest extends TestCase
 {
     /** Table and prefix of the read type names of each domain. */

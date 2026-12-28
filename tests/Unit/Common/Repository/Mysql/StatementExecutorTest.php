@@ -8,10 +8,8 @@ use Maatify\EventLogging\Common\Repository\Mysql\StatementExecutor;
 use PDO;
 use PDOException;
 use PDOStatement;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(StatementExecutor::class)]
 final class StatementExecutorTest extends TestCase
 {
     public function testReturnsTheExecutedStatement(): void

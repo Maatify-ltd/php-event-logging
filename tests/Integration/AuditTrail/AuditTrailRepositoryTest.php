@@ -11,10 +11,7 @@ use Maatify\EventLogging\AuditTrail\DTO\AuditTrailRecordDTO;
 use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailWriterMysqlRepository;
 use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlIntegrationTestCase;
-use PHPUnit\Framework\Attributes\CoversClass;
 
-#[CoversClass(AuditTrailWriterMysqlRepository::class)]
-#[CoversClass(AuditTrailQueryMysqlRepository::class)]
 final class AuditTrailRepositoryTest extends MysqlIntegrationTestCase
 {
     private AuditTrailWriterMysqlRepository $writer;

@@ -18,10 +18,8 @@ use Maatify\EventLogging\Tests\Support\ThrowingPdo;
 use Maatify\EventLogging\Tests\Support\ThrowingStatementPdo;
 use PDO;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditQueryMysqlRepository::class)]
 final class AuthoritativeAuditQueryMysqlRepositoryRegressionTest extends TestCase
 {
     private const string SELECT = 'SELECT ' . AuthoritativeAuditRowMapper::COLUMNS . ', (SELECT large.changes FROM maa_event_logging_authoritative_audit_log large WHERE large.id = maa_event_logging_authoritative_audit_log.id) AS changes FROM maa_event_logging_authoritative_audit_log';

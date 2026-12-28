@@ -31,11 +31,7 @@ DeliveryOperations has [retries](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delive
 
 ## Further test measurements
 
-The required gates measure neither code coverage nor mutation score. EL-DEC-017 requires three additions:
-
-- a coverage report, with a target such as 85% of lines and branches;
-- mutation testing, for example with Infection;
-- a target for the mutation score, once mutation testing exists.
+The required gates measure [coverage and mutation score](../../TESTING_STRATEGY.md#coverage-and-mutation-testing), as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided. One step is missing: the tests that raise the mutation score of every part to 95%, and then this minimum in the gate.
 
 ## Never part of this package
 

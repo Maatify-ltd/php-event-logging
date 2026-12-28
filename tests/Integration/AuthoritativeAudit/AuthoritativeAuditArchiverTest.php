@@ -9,21 +9,12 @@ use LogicException;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditQueryDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
-use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditArchiveMysqlRepository;
-use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
-use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
-use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Integration\Support\ArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /** Moves old events of the log on a real server. */
-#[CoversClass(AuthoritativeAuditArchiver::class)]
-#[CoversClass(AuthoritativeAuditArchiveMysqlRepository::class)]
-#[CoversClass(EventArchive::class)]
-#[CoversClass(OwnTransaction::class)]
 final class AuthoritativeAuditArchiverTest extends ArchiverTestCase
 {
     private const string OUTBOX = 'maa_event_logging_authoritative_audit_outbox';

@@ -31,7 +31,6 @@ use Maatify\EventLogging\Tests\Support\RecordedEvents;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\EventLogging\Tests\Support\ThrowingLogger;
 use Maatify\SharedCommon\Contracts\ClockInterface;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -44,7 +43,6 @@ use Throwable;
  *
  * @phpstan-import-type Event from RecordedEvents
  */
-#[CoversNothing]
 final class RecorderFieldsTest extends TestCase
 {
     private const array METHODS = ['record', 'recordCommand'];

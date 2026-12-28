@@ -12,13 +12,11 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditOutboxWriterMysqlRepository;
 use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use Maatify\EventLogging\Tests\Support\FakePdo;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
 
 /** Only the outbox writer encodes. The other writers receive JSON text from their recorder. */
-#[CoversNothing]
 final class WriterEncodingContractTest extends TestCase
 {
     public function testAPayloadWithoutAJsonFormIsAStorageFailure(): void

@@ -20,13 +20,10 @@ use Maatify\EventLogging\Tests\Support\FakePdo;
 use PDO;
 use PDOException;
 use PDOStatement;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Checks the arguments and failures of the reports. The integration test checks their numbers. */
-#[CoversClass(DeliveryOperationsReportMysqlRepository::class)]
-#[CoversClass(DeliveryOperationsAdminQueryInvalidArgumentException::class)]
 final class DeliveryOperationsReportMysqlRepositoryTest extends TestCase
 {
     /** @param Closure(DeliveryOperationsReportMysqlRepository): mixed $report */

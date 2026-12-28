@@ -7,21 +7,12 @@ namespace Maatify\EventLogging\Tests\Integration\AuditTrail;
 use LogicException;
 use Maatify\EventLogging\AuditTrail\Exception\AuditTrailStorageException;
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
-use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailArchiveMysqlRepository;
-use Maatify\EventLogging\AuditTrail\Service\AuditTrailArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
-use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
-use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /** Moves and deletes old audit trail events on a real server. */
-#[CoversClass(AuditTrailArchiver::class)]
-#[CoversClass(AuditTrailArchiveMysqlRepository::class)]
-#[CoversClass(EventArchive::class)]
-#[CoversClass(OwnTransaction::class)]
 final class AuditTrailArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string

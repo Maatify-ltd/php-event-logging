@@ -11,10 +11,7 @@ use Maatify\EventLogging\BehaviorTrace\Criteria\BehaviorTraceQueryDTO;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceWriterMysqlRepository;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlIntegrationTestCase;
-use PHPUnit\Framework\Attributes\CoversClass;
 
-#[CoversClass(BehaviorTraceWriterMysqlRepository::class)]
-#[CoversClass(BehaviorTraceQueryMysqlRepository::class)]
 final class BehaviorTraceRepositoryTest extends MysqlIntegrationTestCase
 {
     private BehaviorTraceWriterMysqlRepository $writer;

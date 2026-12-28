@@ -10,17 +10,13 @@ use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsRetryDTO;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
-use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\ThrowingPdo;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
-#[CoversClass(DeliveryOperationsRetries::class)]
-#[CoversClass(DeliveryOperationsRetryDTO::class)]
 final class DeliveryOperationsRetriesTest extends TestCase
 {
     public function testADeliveryHasFiveAttemptsWithGrowingWaitsByDefault(): void

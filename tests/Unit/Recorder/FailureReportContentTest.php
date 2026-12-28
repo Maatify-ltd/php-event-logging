@@ -17,7 +17,6 @@ use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -30,7 +29,6 @@ use Throwable;
  *
  * @phpstan-import-type Event from RecordedEvents
  */
-#[CoversNothing]
 final class FailureReportContentTest extends TestCase
 {
     private const string SECRET = 'S3cret-Value';

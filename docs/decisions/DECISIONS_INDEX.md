@@ -25,6 +25,7 @@ This is the canonical current-state discovery surface for durable engineering de
 | EL-DEC-019 | Reports for each domain | ACTIVE | How a host gets counts, trends and summaries of the stored events | [EL-DEC-019](EL-DEC-019-REPORTS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §9 | — | — |
 | EL-DEC-020 | Archiving and retention | ACTIVE | How old events leave the original tables, how they are read afterwards, and who decides about it | [EL-DEC-020](EL-DEC-020-ARCHIVING-AND-RETENTION.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §10 | EL-DEC-018 (second consequence, in part) | EL-DEC-021 (second item, in part) |
 | EL-DEC-021 | Delivery retries | ACTIVE | How a host retries a failed delivery with the help of DeliveryOperations | [EL-DEC-021](EL-DEC-021-DELIVERY-RETRIES.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §10 | EL-DEC-020 (second item, in part) | — |
+| EL-DEC-022 | Coverage and mutation testing | ACTIVE | Minimum coverage and mutation score of the tests | [EL-DEC-022](EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) | [Testing Strategy](../../TESTING_STRATEGY.md#coverage-and-mutation-testing) | — | — |
 
 ## Owner decisions recorded before this index
 

@@ -8,11 +8,9 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryAdmi
 use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\Exceptions\Enum\ErrorCodeEnum;
 use Maatify\Exceptions\Exception\Validation\InvalidArgumentMaatifyException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetryAdminQueryInvalidArgumentException::class)]
 final class DiagnosticsTelemetryAdminQueryInvalidArgumentExceptionTest extends TestCase
 {
     public function testItExtendsCorrectClassesAndInterfaces(): void

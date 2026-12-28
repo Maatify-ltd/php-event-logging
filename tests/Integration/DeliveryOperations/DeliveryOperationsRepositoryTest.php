@@ -12,10 +12,7 @@ use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsW
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlIntegrationTestCase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
-#[CoversClass(DeliveryOperationsWriterMysqlRepository::class)]
-#[CoversClass(DeliveryOperationsQueryMysqlRepository::class)]
 final class DeliveryOperationsRepositoryTest extends MysqlIntegrationTestCase
 {
     private DeliveryOperationsWriterMysqlRepository $writer;

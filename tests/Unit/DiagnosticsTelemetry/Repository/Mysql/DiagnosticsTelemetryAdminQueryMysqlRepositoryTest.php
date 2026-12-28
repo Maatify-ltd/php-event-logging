@@ -12,10 +12,8 @@ use Maatify\PhpPersistence\Pagination\Config\PaginationConfig;
 use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
 use PDO;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetryAdminQueryMysqlRepository::class)]
 final class DiagnosticsTelemetryAdminQueryMysqlRepositoryTest extends TestCase
 {
     public function testRepositoryUsesCanonicalPaginationConfiguration(): void

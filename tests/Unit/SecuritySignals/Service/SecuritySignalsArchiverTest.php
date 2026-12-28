@@ -10,12 +10,9 @@ use Maatify\EventLogging\SecuritySignals\Repository\SecuritySignalsArchiveInterf
 use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(SecuritySignalsArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class SecuritySignalsArchiverTest extends TestCase
 {
     #[DataProvider('operations')]

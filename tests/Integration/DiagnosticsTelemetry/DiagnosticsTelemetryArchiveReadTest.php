@@ -13,10 +13,8 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStor
 use Maatify\EventLogging\DiagnosticsTelemetry\Factory\DiagnosticsTelemetryFactory;
 use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
-use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,7 +23,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @phpstan-type Filters array{actorType?: string, actorId?: string, eventKey?: string, severity?: string, requestId?: string, correlationId?: string}
  */
-#[CoversClass(EventTables::class)]
 final class DiagnosticsTelemetryArchiveReadTest extends TestCase
 {
     private const string EVENTS = 'maa_event_logging_diagnostics_telemetry';

@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\AuthoritativeAudit\Mapper;
 
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
-#[CoversClass(AuthoritativeAuditRowMapper::class)]
 final class AuthoritativeAuditRowMapperTest extends TestCase
 {
     private AuthoritativeAuditRowMapper $mapper;
