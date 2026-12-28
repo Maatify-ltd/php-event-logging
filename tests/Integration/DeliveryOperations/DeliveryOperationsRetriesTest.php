@@ -940,6 +940,16 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertCount(1, $found);
     }
 
+    public function testOnlyMariaDbLocksWithoutThePrivilegeToUpdate(): void
+    {
+        $this->failed('mail-1', 0);
+
+        $refused = MysqlTestDatabase::withPrivileges([self::TABLE => ['SELECT', 'INSERT']], $this->cannotClaim(...));
+
+        $this->assertSame(! MysqlTestDatabase::isMariaDb($this->pdo), $refused);
+        $this->assertSame($refused ? ['RETRYING 1'] : ['RETRYING 1', 'SENDING 2'], $this->steps('mail-1'));
+    }
+
     public function testClaimingNeedsABinaryLogOfRows(): void
     {
         $this->failed('mail-1', 0);
