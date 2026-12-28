@@ -33,7 +33,7 @@ final class PublishedArtifactVerifier
     private array $evidence = [];
 
     /**
-     * @param string $repository Local clone that has the qualified commit.
+     * @param string $repository Full local clone that has the qualified commit.
      * @param list<array<string, mixed>> $channel Composer repositories to use instead of Packagist. Only for tests.
      * @param string $origin Git repository of the release tag.
      * @param string|null $parent Where to create the temporary directory, or null for the one of the system.
@@ -105,7 +105,7 @@ final class PublishedArtifactVerifier
 
         $clone = $work->clone($this->repository, $sha);
         if ($clone === null) {
-            $this->fail(self::INPUT, 'The local clone does not have the commit.');
+            $this->fail(self::INPUT, 'The local clone does not have the commit, or is not a full clone.');
 
             return null;
         }

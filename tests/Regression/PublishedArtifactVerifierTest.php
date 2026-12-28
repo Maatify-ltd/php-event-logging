@@ -220,7 +220,7 @@ final class PublishedArtifactVerifierTest extends TestCase
         yield 'accepted version with another start' => [['/Accepted: v/' => 'Accepted: 2.'], $unaccepted];
         yield 'accepted longer version' => [['/Accepted: (\S+)/' => 'Accepted: $1.2'], $unaccepted];
         yield 'accepted other commit' => [['/commit [0-9a-f]{40}/' => 'commit ' . str_repeat('0', 40)], $unaccepted];
-        yield 'commit that the clone does not have' => [['/[0-9a-f]{40}(?![0-9a-f])/' => str_repeat('0', 40)], 'The local clone does not have the commit.', self::TARGET, str_repeat('0', 40)];
+        yield 'commit that the clone does not have' => [['/[0-9a-f]{40}(?![0-9a-f])/' => str_repeat('0', 40)], 'The local clone does not have the commit, or is not a full clone.', self::TARGET, str_repeat('0', 40)];
         yield 'no acceptance' => [['/Accepted.*/' => ''], $unaccepted];
     }
 

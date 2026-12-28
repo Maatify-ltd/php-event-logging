@@ -216,7 +216,7 @@ composer verify:published -- 1.0.0-rc.1 <full-commit-sha> qualification.txt acce
 - `acceptance.txt` is the record in which the Lead accepted them. It must name the version and the full commit SHA. The
   command cannot judge what else it says.
 
-The command needs Git, Composer, the network, a clone that has the commit, and a PHP version that the package supports. It
+The command needs Git, Composer, the network, a full clone that has the commit, not a shallow one, and a PHP version that the package supports. It
 uses no settings of the user, no cache and no proxy. It installs the version in a new project and checks that:
 
 - the qualification is one complete and passed run for this version and commit, and its hashes of the release files match
@@ -234,7 +234,7 @@ The output shows the evidence and `PASS` or `NOT PASS`. Keep it with the release
 
 | Cause | Meaning | What to do |
 |---|---|---|
-| `INPUT` | A file is missing, incomplete or for another version or commit, or the clone does not have the commit | Correct the input and run the command again |
+| `INPUT` | A file is missing, incomplete or for another version or commit, or the clone does not have the commit or is shallow | Correct the input and run the command again |
 | `CHANNEL` | The tag is correct, but the channel delivers something else | Correct the channel and run the command again. No new version is needed |
 | `CONTENT` | The tag is at another commit | Publish a new version. Never move a tag |
 | `UNDETERMINED` | Something failed, such as the network, or the tag was not found | Check whether the version is published, find the cause, and run the command again |

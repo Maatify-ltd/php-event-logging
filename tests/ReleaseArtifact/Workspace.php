@@ -32,12 +32,12 @@ final readonly class Workspace
         $this->run(['rm', '-rf', '--', $this->path], sys_get_temp_dir());
     }
 
-    /** Returns a clone at the commit, or null when the repository does not have it. It has only committed files and no local Git attributes. */
+    /** Returns a clone at the commit, or null when the repository does not have it or is a shallow clone without a branch or tag that has it. It has only committed files and no local Git attributes. */
     public function clone(string $repository, string $sha): ?string
     {
         $clone = $this->path . '/clone';
         $this->run(['git', 'clone', '--quiet', '--no-checkout', '--', $repository, $clone], $this->path);
-        // The clone copies all objects, but not the remote branches, so the commit can be there without a reference.
+        // The clone of a full repository copies all objects, but not the remote branches, so the commit can be there without a reference.
         $objects = $this->run(['git', 'cat-file', '--batch-all-objects', '--batch-check=%(objectname) %(objecttype)'], $clone);
         if (!str_contains("\n{$objects}", "\n{$sha} commit\n")) {
             return null;
