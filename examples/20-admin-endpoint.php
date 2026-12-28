@@ -245,7 +245,7 @@ foreach ($requests as $name => [$path, $query, $admin]) {
     [$status, $data] = example_admin_endpoint($path, $query, $admin, $events);
     $json = json_encode($data, JSON_THROW_ON_ERROR);
     // The IDs and times of the events differ in each run, so this example prints only some of the values.
-    preg_match_all('/"(error|eventKey|value|page|filtered|totalPages|hasNext|hasPrevious|total|actors)":("[^"]+"|\d+|true|false)/', $json, $found, PREG_SET_ORDER);
+    preg_match_all('/"(error|eventKey|value|page|perPage|filtered|totalPages|hasNext|hasPrevious|total|actors)":("[^"]+"|\d+|true|false)/', $json, $found, PREG_SET_ORDER);
     $values = array_map(static fn(array $value): string => $value[1] . '=' . $value[2], $found);
     if (preg_match('/"(?:occurredAt|start)":"[^"]+([+-]\d\d:\d\d)"/', $json, $offset) === 1) {
         $values[] = 'offset=' . $offset[1];
