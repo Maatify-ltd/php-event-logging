@@ -56,7 +56,7 @@ use PHPUnit\Framework\Attributes\DataProviderExternal;
 use stdClass;
 
 /**
- * Records through every Recorder with a host clock that is not UTC, then reads the row back from MySQL.
+ * Records through every Recorder with a host clock that is not UTC, then reads the row back from the database.
  */
 final class RecorderToMysqlTest extends MysqlIntegrationTestCase
 {

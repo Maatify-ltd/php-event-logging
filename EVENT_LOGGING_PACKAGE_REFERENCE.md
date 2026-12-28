@@ -291,7 +291,7 @@ Text is cut to its column size, counted in characters:
 | DeliveryOperations error message | 16,383 |
 
 - The five fail-open recorders replace invalid UTF-8 with `?`.
-- AuthoritativeAudit does not repair text. MySQL in strict SQL mode rejects invalid UTF-8 that remains after the cut, and the storage exception reaches the caller. It rejects a blank or longer actor type instead of cutting it.
+- AuthoritativeAudit does not repair text. The database in strict SQL mode rejects invalid UTF-8 that remains after the cut, and the storage exception reaches the caller. It rejects a blank or longer actor type instead of cutting it.
 - The BehaviorTrace and DiagnosticsTelemetry recorders store the actor type and severity exactly as the policy returns them. The default policies fit them to their columns, and a custom policy must do the same.
 
 ### Actor types, severities and risk levels
@@ -309,7 +309,7 @@ Under the default policies:
 
 DeliveryOperations stores the channel, operation type and status as given. Its enums list common values and do not restrict text.
 
-A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 milliseconds is recorded as null and reported to the fallback logger. A DeliveryOperations attempt number above 4,294,967,295, or a date that MySQL does not accept, such as one whose UTC year is below 0 or above 9999, has no safe replacement, so the event is not stored.
+A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 milliseconds is recorded as null and reported to the fallback logger. A DeliveryOperations attempt number above 4,294,967,295, or a date that the database does not accept, such as one whose UTC year is below 0 or above 9999, has no safe replacement, so the event is not stored.
 
 ### Metadata and secrets
 
@@ -362,7 +362,7 @@ A report describes a failure by these context keys:
 | `exception_class` | The class of the exception that the recorder caught |
 | `exception_code` | Its code, when it is an integer |
 | `sqlstate` | The SQLSTATE of the `PDOException` behind it, when there is one |
-| `driver_code` | The MySQL error number of the same `PDOException`, when it has one |
+| `driver_code` | The error number of the database from the same `PDOException`, when it has one |
 
 These other keys can appear:
 
@@ -406,7 +406,7 @@ A writer is an implementation of the domain's storage interface: `AuthoritativeA
 
 - Actor, entity, subject and target each have a type filter and an ID filter, such as `actorType` and `actorId`. An ID filter, `deliveryId` included, accepts an integer or text. An ID that is not [valid](#host-identifiers) throws `{Domain}InvalidArgumentException`.
 - Every query also accepts `after` and `before`, which are inclusive. Filters compare the whole value and are combined with AND.
-- A date or cursor time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`, because MySQL cannot compare it.
+- A date or cursor time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`, because the database cannot compare it.
 - Other text is compared with the collation of the shipped tables, `utf8mb4_unicode_ci`. It ignores letter case, accents and spaces at the end, so `admin` finds `ADMIN`. It also treats some other different characters as equal, such as two emoji, or a full-width and an ordinary letter, and it ignores some invisible characters. A result can therefore contain a value that differs from the filter.
 - To continue with older events, pass the time and ID of the last event as `cursorOccurredAt` and `cursorId`. A query with only one of them throws `{Domain}InvalidArgumentException`.
 - The default `limit` is 50. A limit below 1 becomes 1, and there is no upper limit.
@@ -543,7 +543,7 @@ A list starts with the highest count, and equal counts are ordered by value, nul
 - The periods are those of the clock and calendar of the time zone: `HOUR`, `DAY`, `WEEK` from Monday, and `MONTH`. A day on which the clock changes is shorter or longer than 24 hours, usually 23 or 25, and it starts later than 00:00 when the clock skips midnight. An hour that happens twice gives two periods.
 - Rarely, a clock changes in the middle of an hour, or goes back to midnight or to the day before. An event close to such a change can be counted in the period before or after, but no event is lost or counted twice.
 - The first period contains `after` and the last one contains `before`. The `start` of the first one can be earlier than `after`, but only events inside the range are counted. A period without events has 0.
-- MySQL has no 29 February in the year 0. A trend counts events from January and February of that year one day too late.
+- The database has no 29 February in the year 0. A trend counts events from January and February of that year one day too late.
 
 ## 10. Stored events
 
@@ -633,7 +633,7 @@ An archiver moves old events of its domain to an archive table and deletes event
 - Do not empty the original table with `TRUNCATE`. It restarts the IDs, and an event whose ID the archive already has cannot be moved.
 - The outbox worker can copy an AuthoritativeAudit event to the log again after it was archived, such as when the host [rebuilds the log](docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance). When `archive()` reaches such an event, by the same age and limit as any other, it only removes the event from the log, counts it in `events`, and leaves the archived one as it is. Until then, a reader that includes the archive returns and counts the event twice.
 
-A reader from `{Domain}Factory::createReader($pdo, includeArchive: true)` reads both tables as if they were one: `paginate()` and its totals, `find()`, `read()`, `summarize()` and `trend()`. The archive table must then exist. Without the option, a reader uses only the original table, and an event disappears from its results when it is moved. A late page takes longer with the archive, because MySQL first collects all events up to that page from both tables.
+A reader from `{Domain}Factory::createReader($pdo, includeArchive: true)` reads both tables as if they were one: `paginate()` and its totals, `find()`, `read()`, `summarize()` and `trend()`. The archive table must then exist. Without the option, a reader uses only the original table, and an event disappears from its results when it is moved. A late page takes longer with the archive, because the database first collects all events up to that page from both tables.
 
 ### DTOs
 

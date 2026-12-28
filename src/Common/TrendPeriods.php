@@ -59,7 +59,7 @@ final readonly class TrendPeriods
      *
      * The starts are integers that this class calculated. As bound text, the database would compare them as floating point.
      *
-     * MySQL has no 29 February in the year 0, so it numbers January and February of that year one day too late.
+     * The database has no 29 February in the year 0, so it numbers January and February of that year one day too late.
      *
      * @param string $column Trusted name of a `DATETIME(6)` column that holds UTC.
      */

@@ -190,7 +190,7 @@ abstract class ArchiverTestCase extends TestCase
         $this->assertSame(5, $this->rows(self::archiveTable())[0]['host `note'] ?? null);
     }
 
-    /** The test account sees only one database, and MySQL happens to sort the columns itself, so this checks the SQL. */
+    /** The test account sees only one database, and the database happens to sort the columns itself, so this checks the SQL. */
     public function testTheColumnsAreThoseOfTheOwnDatabaseInAFixedOrder(): void
     {
         $queries = [];

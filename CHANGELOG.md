@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `AuditTrail`: the referrer fields moved to the end.
   - `BehaviorTrace`, `DiagnosticsTelemetry` and `DeliveryOperations`: `metadata` now comes directly before `correlationId`. In `DeliveryOperations`, the dates moved behind `requestId`.
   - `SecuritySignals`: the order is the same, and `actorId` is now optional.
-- The database connection must use strict SQL mode. Without it, MySQL can change a value that does not fit its column and store it without an error.
+- The database connection must use strict SQL mode. Without it, the database can change a value that does not fit its column and store it without an error.
 - Cursor and Admin Query dates whose UTC year is below 0 or above 9999 are rejected. With native prepared statements they used to return an empty or wrong result without an error, and with emulated ones a storage exception.
 - `AuthoritativeAudit` rejects unknown risk levels and unusable actor types. It no longer removes spaces around them, so a risk level with spaces is rejected and an actor type keeps them.
 - Hydration raises the domain storage exception for a missing required value, an integer that PHP cannot represent, or a date that does not exist, instead of inventing or coercing it. JSON lists are returned instead of `null`.
@@ -106,7 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Storage failures are detected under every PDO error mode, not only `ERRMODE_EXCEPTION`. This includes a fetch that fails part-way, which used to look like the end of the result.
 - `AuditTrail` `paginate()` reports an invalid stored row as `AuditTrailStorageException` instead of an internal exception.
 - In the five non-authoritative domains, text longer than its column or with invalid UTF-8 no longer loses the event. This includes a `DiagnosticsTelemetry` severity under the default policy.
-- `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by MySQL in strict SQL mode.
+- `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by the database in strict SQL mode.
 - Metadata with more than 31 nested levels, metadata that contains itself, and metadata with an object that throws while it is encoded no longer lose the event. They are replaced with an error marker and reported. Metadata is encoded only once, so what was checked is what is stored.
 - A `DiagnosticsTelemetry` duration above its column is recorded as null and no longer loses the event.
 - Invalid UTF-8 is replaced with `?` whatever `mb_substitute_character()` the host has set.
