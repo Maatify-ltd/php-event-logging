@@ -26,6 +26,19 @@ class FakeStatement extends PDOStatement
         return true;
     }
 
+    /** Counts the columns of the first row that is left. */
+    public function columnCount(): int
+    {
+        $row = $this->fetchResults[0] ?? [];
+
+        return is_array($row) ? count($row) : 0;
+    }
+
+    public function closeCursor(): bool
+    {
+        return true;
+    }
+
     public function errorCode(): string
     {
         return PDO::ERR_NONE;

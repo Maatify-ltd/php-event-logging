@@ -10,6 +10,8 @@ use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsRetryDTO;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryStatusEnum;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsRetryInterface;
+use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\ThrowingPdo;
@@ -118,5 +120,38 @@ final class DeliveryOperationsRetriesTest extends TestCase
             json_encode(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::RETRYING, $time)),
         );
         $this->assertSame('{"status":"FAILED_PERMANENT","scheduledAt":null}', json_encode(new DeliveryOperationsRetryDTO(DeliveryStatusEnum::FAILED_PERMANENT, null)));
+    }
+
+    public function testAClaimCanLastFromOneSecondToAYear(): void
+    {
+        $deliveries = $this->createMock(DeliveryOperationsRetryInterface::class);
+        $deliveries->method('due')->willReturn([7]);
+        $ends = [];
+        $deliveries->expects($this->exactly(2))->method('claim')->willReturnCallback(
+            static function (int $id, DateTimeImmutable $now, DateTimeImmutable $until) use (&$ends): null {
+                $ends[] = $until->getTimestamp() - $now->getTimestamp();
+
+                return null;
+            },
+        );
+        $retries = new DeliveryOperationsRetries($deliveries, new FixedClock());
+
+        foreach ([1, 31_536_000] as $seconds) {
+            foreach ($retries->claimDue(claimSeconds: $seconds) as $delivery) {
+                $this->fail('No delivery was claimed.');
+            }
+        }
+        $this->assertSame([1, 31_536_000], $ends);
+    }
+
+    public function testARunLooksAtAHundredDeliveriesByDefault(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01T10:00:00Z');
+        $deliveries = $this->createMock(DeliveryOperationsRetryInterface::class);
+        $deliveries->expects($this->once())->method('due')->with($now, 100)->willReturn([]);
+
+        foreach ((new DeliveryOperationsRetries($deliveries, new FixedClock($now)))->claimDue() as $delivery) {
+            $this->fail('No delivery is due.');
+        }
     }
 }

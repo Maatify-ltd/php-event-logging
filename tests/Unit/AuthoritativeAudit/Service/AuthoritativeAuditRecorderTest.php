@@ -10,8 +10,10 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxW
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxWriteDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
 use Maatify\EventLogging\Tests\Support\FixedClock;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class AuthoritativeAuditRecorderTest extends TestCase
@@ -144,5 +146,50 @@ final class AuthoritativeAuditRecorderTest extends TestCase
         } finally {
             mb_internal_encoding($encoding);
         }
+    }
+
+    #[DataProvider('invalidTexts')]
+    public function testInvalidUtf8IsCutOffOrKeptButNeverRepaired(string $action, string $expected, int|string $setting): void
+    {
+        $writer = $this->createMock(AuthoritativeAuditOutboxWriterInterface::class);
+        $writer->expects($this->once())->method('write')->with($this->callback(
+            static fn(AuthoritativeAuditOutboxWriteDTO $dto): bool => $dto->action === $expected,
+        ));
+        $previous = mb_substitute_character();
+        mb_substitute_character($setting);
+
+        try {
+            (new AuthoritativeAuditRecorder($writer, new FixedClock()))->record($action, 'HIGH', 'ADMIN', 1, 'user', 1, [], 'correlation');
+        } finally {
+            mb_substitute_character($previous);
+        }
+    }
+
+    /** @return iterable<string, array{string, string, int|string}> */
+    public static function invalidTexts(): iterable
+    {
+        foreach (['PHP default' => 0x3F, 'host removes invalid characters' => 'none'] as $name => $setting) {
+            yield "short, $name" => ["a\xFF", "a\xFF", $setting];
+            yield "past the limit, $name" => [str_repeat('a', 128) . "\xFF", str_repeat('a', 128), $setting];
+            yield "before the limit, $name" => ["\xFF" . str_repeat('a', 128), "\xFF" . str_repeat('a', 128), $setting];
+        }
+    }
+
+    public function testTheActorTypeOfAHostPolicyIsMeasuredInCharacters(): void
+    {
+        $policy = $this->createStub(AuthoritativeAuditPolicyInterface::class);
+        $policy->method('normalizeActorType')->willReturnArgument(0);
+        $policy->method('validatePayload')->willReturn(true);
+        $writer = $this->createMock(AuthoritativeAuditOutboxWriterInterface::class);
+        $writer->expects($this->once())->method('write')->with($this->callback(
+            static fn(AuthoritativeAuditOutboxWriteDTO $dto): bool => $dto->actorType === str_repeat('é', 32),
+        ));
+        $recorder = new AuthoritativeAuditRecorder($writer, new FixedClock(), $policy);
+
+        $recorder->record('action', 'HIGH', str_repeat('é', 32), null, 'user', null, [], 'correlation');
+
+        $this->expectException(AuthoritativeAuditInvalidArgumentException::class);
+        $this->expectExceptionMessage('Authoritative audit actor type must have 1 to 32 characters.');
+        $recorder->record('action', 'HIGH', str_repeat('é', 33), null, 'user', null, [], 'correlation');
     }
 }

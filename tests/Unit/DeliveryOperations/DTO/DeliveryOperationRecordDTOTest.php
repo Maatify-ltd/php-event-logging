@@ -99,5 +99,7 @@ class DeliveryOperationRecordDTOTest extends TestCase
         $this->assertNull($dto->deliveryId);
         $this->assertNull($dto->scheduledAt);
         $this->assertNull($dto->completedAt);
+        $this->assertNull($dto->jsonSerialize()['scheduledAt']);
+        $this->assertNull($dto->jsonSerialize()['completedAt']);
     }
 }

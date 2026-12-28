@@ -112,6 +112,14 @@ final class FailureReportContentTest extends TestCase
             self::pdoException([self::SECRET, self::SECRET, self::SECRET], self::SECRET),
             ['exception_class' => PDOException::class],
         ];
+        yield 'SQLSTATE at the end of other text' => [
+            self::pdoException(['Text 23000', null, null], 'Text 23000'),
+            ['exception_class' => PDOException::class],
+        ];
+        yield 'another SQLSTATE in the code' => [
+            self::pdoException(['23000', 1062, self::SECRET], 'HY000'),
+            ['exception_class' => PDOException::class, 'sqlstate' => '23000', 'driver_code' => 1062],
+        ];
         yield 'SQLSTATE followed by a newline' => [
             self::pdoException(["23000\n", null, null], "23000\n"),
             ['exception_class' => PDOException::class],

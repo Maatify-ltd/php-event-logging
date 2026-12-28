@@ -82,7 +82,7 @@ A change that comes after this review follows the pinned standards in its own pu
 | Reports for each domain | Implemented, as [EL-DEC-019](../decisions/EL-DEC-019-REPORTS.md) decided |
 | Archiving and retention | Implemented, as [EL-DEC-020](../decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md) decided |
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
-| Closure: test measurements | In progress. The gates exist, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided. The tests that raise the mutation score to 95% are missing |
+| Closure: test measurements | Implemented, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided |
 | Closure: host integration documentation, check of the host repositories | Not started |
 
 A commitment that appears later needs a classification by the Owner.

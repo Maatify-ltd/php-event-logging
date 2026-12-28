@@ -19,8 +19,8 @@ final class SecretKeys
             'recovery_codes', 'backupCodes', 'reset_code', 'activation_code', 'sms_code',
             'mfa_code', '2fa_code', 'tfa_code', '2FACode', 'twoFaCode', 'two_factor_code', 'twoFactorCode', 'step_up_code',
             'session', 'admin_session', 'HTTPSession', 'session_id', 'sessionId', 'sessionID', 'SESSION-ID', 'sessionid', 'session.id', 'session_ids',
-            'session_key', 'session_cookie', 'sess_id', 'PHPSESSID', 'JSESSIONID', 'ASP.NET_SessionId', 'sid', 'connect.sid',
-            'cookie', 'Set-Cookie',
+            'session_key', 'session_cookie', 'sess_id', 'PHPSESSID', 'JSESSIONID', 'ASP.NET_SessionId', 'sid', 'connect.sid', '_sid',
+            'cookie', 'Set-Cookie', '-cookie',
         ];
         foreach ($keys as $key) {
             yield $key => [$key];

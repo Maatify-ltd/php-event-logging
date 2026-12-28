@@ -90,8 +90,8 @@ lines that a test really runs, and mutation testing then leaves this test out.
 
 **Mutation testing.** [Infection](https://infection.github.io/) makes one small change at a time to a covered line, such
 as `<` instead of `<=`, and runs the tests that cover the line. When no test fails, the change *escaped*, and a check is
-probably missing. The gate fails when the tests notice less than 91% of the changes in one part.
-[`infection.json5`](infection.json5) holds this minimum.
+probably missing. The gate fails when the tests notice less than 95% of the changes in one part.
+[`infection.json5`](infection.json5) holds this minimum, and says why the changes that still escape need no test.
 
 A change can make a loop endless, so it also counts as noticed when one test then runs longer than a minute, or when its
 tests together run far longer than they normally do. The gate also fails when the result cannot be trusted: when a test

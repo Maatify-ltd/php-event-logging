@@ -77,7 +77,7 @@ class RecordAuthoritativeAuditCommandTest extends TestCase
             'LOW',
             'ADMIN',
             1,
-            '',
+            ' ',
             1,
             [],
             'corr-123',

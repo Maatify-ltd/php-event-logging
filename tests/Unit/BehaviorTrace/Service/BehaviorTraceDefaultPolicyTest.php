@@ -60,11 +60,11 @@ class BehaviorTraceDefaultPolicyTest extends TestCase
 
     public function testNormalizeActorTypeTruncatesToMax32(): void
     {
-        $longName = str_repeat('A', 40);
+        $longName = 'START' . str_repeat('A', 35);
         $result = $this->policy->normalizeActorType($longName);
 
         $this->assertInstanceOf(BehaviorTraceActorTypeInterface::class, $result);
-        $this->assertSame(str_repeat('A', 32), $result->value());
+        $this->assertSame('START' . str_repeat('A', 27), $result->value());
     }
 
     public function testValidateMetadataSize(): void

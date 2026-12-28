@@ -189,4 +189,22 @@ class UrlSanitizerTest extends TestCase
         $this->assertSame('https://h/?otp=1&color=%5Bredacted%5D', UrlSanitizer::sanitize('https://h/?otp=1&color=red', ['color']));
         $this->assertSame('/otp/1/color/[redacted]', UrlSanitizer::sanitizePath('/otp/1/color/red', ['color']));
     }
+
+    public function testOnlyTheUserOfTheHostIsRemoved(): void
+    {
+        $this->assertSame('https://[redacted]@h//x@y', UrlSanitizer::sanitize('https://user@h//x@y'));
+    }
+
+    public function testAMarkerWithoutAValueChangesNothingAfterIt(): void
+    {
+        $this->assertSame('/reset/token', UrlSanitizer::sanitizePath('/reset/token'));
+        $this->assertSame('/reset/token/', UrlSanitizer::sanitizePath('/reset/token/'));
+    }
+
+    public function testACustomMarkerIsPlainTextWithoutTheSpacesAroundIt(): void
+    {
+        $this->assertSame('/color/[redacted]', UrlSanitizer::sanitizePath('/color/red', ['', ' color ']));
+        $this->assertSame('/a.b/[redacted]/axb/1', UrlSanitizer::sanitizePath('/a.b/1/axb/1', ['a.b']));
+        $this->assertSame('/a%2Fb/[redacted]', UrlSanitizer::sanitizePath('/a%2Fb/1', ['a/b']));
+    }
 }
