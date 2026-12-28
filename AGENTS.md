@@ -36,7 +36,7 @@ This repository has no other `AGENTS.md` for a specific path.
 | Owner decisions | [`docs/decisions/`](docs/decisions/DECISIONS_INDEX.md), and the Owner decisions inside the architecture documents |
 | Approved design and limits of the domains | `docs/architecture/` |
 | Gates and what the tests must prove | [`TESTING_STRATEGY.md`](TESTING_STRATEGY.md) |
-| Order and state of the remaining work | `docs/roadmap/` and `docs/blueprints/` |
+| Order and state of the remaining work | `docs/blueprints/` |
 | List of the Markdown files that the package owns | [`docs/audits/DOCUMENTATION_INVENTORY.md`](docs/audits/DOCUMENTATION_INVENTORY.md) |
 | How to use the package | The Usage Guide, the README and the examples, which follow the contract and do not create one |
 
@@ -48,7 +48,7 @@ This repository has no other `AGENTS.md` for a specific path.
 - A lasting decision about architecture or compatibility is recorded, and the affected documents agree with it, before Runtime work starts.
 - No Runtime work starts while active architecture documents contradict each other. The document that is wrong is corrected itself; a note in a pull request does not correct it.
 
-For work on Admin Query, read the [architecture](docs/architecture/ADMIN_QUERY_API_ARCHITECTURE.md) and the [roadmap](docs/roadmap/ADMIN_QUERY_API_ROADMAP.md) as well.
+For work on Admin Query, read the [architecture](docs/architecture/ADMIN_QUERY_API_ARCHITECTURE.md) as well.
 
 ---
 

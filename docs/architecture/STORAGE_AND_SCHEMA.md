@@ -24,4 +24,4 @@ PDO can return a numeric column as text. A row mapper must accept such a value a
 
 Every read uses one domain's tables. The [cursor design](PRIMITIVE_READ_QUERY_SUPPORT_DESIGN.md) and the [Admin Query architecture](ADMIN_QUERY_API_ARCHITECTURE.md) own the two ways to read. The latter also owns the reports.
 
-The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) describes archiving and retention, and [Deferred scope](DEFERRED_SCOPE.md#archiving-and-retention) suggests periods.
+The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) describes archiving and retention, and the [Usage Guide](../guides/USAGE_GUIDE.md#choose-how-long-to-keep-events) suggests periods. The package works correctly without an archive. Partitioned tables are not part of the design.

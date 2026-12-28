@@ -1,6 +1,6 @@
 # Admin Query Architecture
 
-This document explains how Admin Query and the reports are designed and records the Owner decisions about Admin Query. All six logging domains implement Admin Query. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query) owns the contract, and the [roadmap](../roadmap/ADMIN_QUERY_API_ROADMAP.md) owns the work that remains.
+This document explains how Admin Query and the reports are designed and records the Owner decisions about Admin Query. All six logging domains implement Admin Query. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query) owns the contract.
 
 ## Two ways to read
 
@@ -20,7 +20,7 @@ This package must not copy or replace the mechanics of `maatify/php-persistence`
 
 ## Design rules
 
-**One API for each domain.** Each domain has its own interface, filters, SQL, row mapper, exceptions and tests. There is no generic repository and no query across domains.
+**One API for each domain.** Each domain has its own interface, filters, SQL, row mapper, exceptions and tests. There is no generic repository and no query or report across domains. Adding one needs its own Owner decision.
 
 **Counts and events agree on the filters.**
 
@@ -51,7 +51,7 @@ An invalid request throws its own exception directly. This exception is separate
 
 **No transactions.** A repository that reads never starts, commits or rolls back a transaction.
 
-Joins, caching, approximate counts and cursor pagination are not part of Admin Query. Adding one needs its own approval.
+Joins, caching, approximate counts and cursor pagination are not part of Admin Query. Adding one needs its own approval, and so does every change of the schema.
 
 ## Reports
 

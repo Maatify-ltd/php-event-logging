@@ -25,8 +25,8 @@ Phase D of the release closure sequence requires that every open commitment is e
 
 ### Moved to a later release
 
-1. Phases 5 and 6 of the [Admin Query roadmap](../roadmap/ADMIN_QUERY_API_ROADMAP.md): reports, dashboard summaries, and the host integration work that follows them.
-2. The capabilities in [Deferred scope](../architecture/DEFERRED_SCOPE.md): the outbox worker, archiving, delivery retries, the further test measurements and separate packages. Retention stays with the host.
+1. Phases 5 and 6 of the [Admin Query roadmap](https://github.com/Maatify/php-event-logging/blob/218507da90681214c46fe1fbfea220ead655c056/docs/roadmap/ADMIN_QUERY_API_ROADMAP.md): reports, dashboard summaries, and the host integration work that follows them.
+2. The capabilities in [Deferred scope](https://github.com/Maatify/php-event-logging/blob/218507da90681214c46fe1fbfea220ead655c056/docs/architecture/DEFERRED_SCOPE.md): the outbox worker, archiving, delivery retries, the further test measurements and separate packages. Retention stays with the host.
 3. `read()` in the four domains that do not have it. Whether they get it is decided before the first Stable release, because adding it later would break hosts that implement the reading interface.
 
 No later release is planned for these items yet.

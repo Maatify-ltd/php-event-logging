@@ -573,6 +573,21 @@ If you do not need old events at all, call `$archiver->deleteWithoutArchiving(ol
 
 **Boundary:** You decide how long events are kept, and your legal duties apply. The package has no default and never deletes an event by itself. Do not call the archiver inside a transaction. When you change a column of one table, change the other as well, or `archive()` throws. Use a reader with `includeArchive` for an export that can run at the same time as the archiver, because an event that is moved during the export disappears from the other reader.
 
+### Choose how long to keep events
+
+These periods are starting points and not rules. After this time, archive or delete the events. You can change a period at any time without a change of the tables:
+
+| Domain | Days | Reason |
+|---|---|---|
+| AuthoritativeAudit | Never deleted by the package | Legal and compliance duties |
+| AuditTrail | 90 | High volume |
+| SecuritySignals | 180 | Security investigations |
+| BehaviorTrace | 180 | Accountability |
+| DiagnosticsTelemetry | 30 | Short technical value |
+| DeliveryOperations | 180 | Disputes with providers |
+
+When a person asks you to erase their data, prefer to anonymize the events of the five domains other than AuthoritativeAudit, and do not remove the history of AuthoritativeAudit. The package has no method for this. Use your own SQL to replace the IDs of the person, the IP address, the user agent and personal details in the metadata, also in the archive tables. Your legal duties depend on where you operate, so write down your own policy.
+
 ### Archive authoritative audit events
 
 The archiver of AuthoritativeAudit has only `archive()`. It moves events from the log to `maa_event_logging_authoritative_audit_log_archive`:
