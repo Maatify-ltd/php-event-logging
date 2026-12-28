@@ -10,7 +10,11 @@ use PHPUnit\Framework\TestCase;
 final class WorkflowTest extends TestCase
 {
     /** They name release files as text, and read them only in a repository of their own or for a release. */
-    private const RELEASE_ARTIFACT = ['tests/Regression/ReleaseArtifactVerifierTest.php', 'tests/ReleaseArtifact/ReleaseArtifactVerifier.php'];
+    private const RELEASE_ARTIFACT = [
+        'tests/Regression/PublishedArtifactVerifierTest.php',
+        'tests/Regression/ReleaseArtifactVerifierTest.php',
+        'tests/ReleaseArtifact/ReleaseArtifactVerifier.php',
+    ];
 
     public function testCiRunsTheTestsForEveryFileThatTheyName(): void
     {

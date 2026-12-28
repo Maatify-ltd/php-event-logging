@@ -95,6 +95,10 @@
       "Composer\\Config::disableProcessTimeout",
       "bash tests/Infrastructure/with-mysql.sh vendor/bin/phpunit --testsuite Integration"
     ],
+    "verify:published": [
+      "Composer\\Config::disableProcessTimeout",
+      "@php tests/ReleaseArtifact/verify-published.php"
+    ],
     "verify:release": "@php tests/ReleaseArtifact/verify.php"
   },
   "config": {
