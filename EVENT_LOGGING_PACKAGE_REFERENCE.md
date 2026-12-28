@@ -16,7 +16,7 @@ The package is a framework-agnostic library. It records events in six separate l
 |---|---|
 | `ext-json`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` | Metadata encoding, text limits in characters, access to MySQL or MariaDB |
 | `maatify/exceptions` | Base classes of the package exceptions |
-| `maatify/php-persistence` | Admin Query pagination |
+| `maatify/php-persistence` | Admin Query pagination, and the transactions of the outbox worker, the archivers and the delivery retries. [EL-DEC-024](docs/decisions/EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md) names what the package adds to both |
 | `maatify/shared-common` | `ClockInterface` and `SystemClock` |
 | `psr/log` | The optional fallback logger |
 | `ramsey/uuid` | Event IDs (UUID version 4) |
@@ -164,7 +164,7 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 ### Internal classes
 
-A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `AuthoritativeAuditOutboxQueueInterface`, `DeliveryOperationsRetryInterface` and every `{Domain}ArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `DeliveryOperationsRetries` and every `{Domain}Archiver`.
+A type marked `@internal` is not public API, and its signature can change in any release. This covers every class in `{Domain}\Builder` and `{Domain}\Mapper`, `Exception\RowHydrationException`, `Exception\ArchiveTableException`, `AuthoritativeAuditOutboxQueueInterface`, `DeliveryOperationsRetryInterface` and every `{Domain}ArchiveInterface` with their MySQL classes, and everything in `Common` that the table of [package-wide classes](#package-wide-classes) does not list. Because these interfaces are internal, so are the constructors of `AuthoritativeAuditOutboxWorker`, `DeliveryOperationsRetries` and every `{Domain}Archiver`.
 
 The other MySQL classes in `Repository\Mysql` are public so that the host can construct them in its composition root. Application code should depend on the interfaces in `Repository`.
 
@@ -664,7 +664,7 @@ DTOs are immutable and implement `JsonSerializable`:
 
 The static methods that this package declares in these classes, such as `invalidId()`, are for the package only and are not part of the public contract. They can change in any release.
 
-All these exceptions implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, or an exception of the pagination library or the row mapper. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. The storage exception for a connection that the outbox worker cannot use has no `getPrevious()`.
+All these exceptions implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, an exception of `maatify/php-persistence`, or an internal exception of this package for an invalid row or an unsuitable archive table. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. When the package finds the problem itself, there can be no `getPrevious()`, such as for a connection that the outbox worker cannot use.
 
 Two calls throw an exception of PHP itself, which does not implement the interface: `MetadataSanitizer::sanitize()` throws `JsonException` for an array above its limits, which the recorders handle, and the definitions of `EventLoggingBindings` throw `LogicException` when the container has no `get()` method.
 

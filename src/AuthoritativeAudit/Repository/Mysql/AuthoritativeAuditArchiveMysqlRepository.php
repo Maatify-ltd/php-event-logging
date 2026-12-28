@@ -9,7 +9,9 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditArchiveInterface;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -33,7 +35,7 @@ final readonly class AuthoritativeAuditArchiveMysqlRepository implements Authori
     {
         try {
             return $this->events->move($before, $limit, keepArchived: true);
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException $e) {
             throw new AuthoritativeAuditStorageException('Failed to move old authoritative audit events: ' . $e->getMessage(), 0, $e);
         }
     }

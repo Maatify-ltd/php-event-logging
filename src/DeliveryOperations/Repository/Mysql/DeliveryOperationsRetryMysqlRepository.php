@@ -17,6 +17,7 @@ use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageE
 use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsRetryInterface;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 use Ramsey\Uuid\Uuid;
@@ -61,7 +62,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     public function due(DateTimeImmutable $now, int $limit): array
     {
         return $this->guard(function () use ($now, $limit): array {
-            $this->requireOwnTransactions();
+            OwnTransaction::assertPossible($this->pdo, 'Claiming deliveries');
             $rows = $this->rows(
                 'SELECT id FROM ' . self::TABLE . ' WHERE status IN ' . self::OPEN . ' AND scheduled_at <= :now AND delivery_id IS NOT NULL AND ' . self::IS_OPEN_STATE
                 . ' ORDER BY scheduled_at, id LIMIT ' . max(1, $limit),
@@ -75,7 +76,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     public function claim(int $id, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): ?DeliveryOperationsViewDTO
     {
         return $this->guard(function () use ($id, $now, $until, $maxAttempts): ?DeliveryOperationsViewDTO {
-            $this->requireOwnTransactions();
+            OwnTransaction::assertPossible($this->pdo, 'Claiming deliveries');
             $eventId = Uuid::uuid4()->toString();
             // The default level of the database can also lock the gap after the last row, and a recorder could wait for it. With
             // `READ COMMITTED`, each query also sees what others have stored before it.
@@ -84,7 +85,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
             }
 
             return $this->events(' WHERE event_id = :event_id', [':event_id' => $eventId])[0]
-                ?? throw new PDOException('The claimed delivery is no longer stored.');
+                ?? throw new DeliveryOperationsStorageException('Failed to find or claim deliveries: The claimed delivery is no longer stored.');
         });
     }
 
@@ -147,14 +148,6 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
         return $starts;
     }
 
-    /** @throws PDOException|RowHydrationException */
-    private function requireOwnTransactions(): void
-    {
-        if (! OwnTransaction::isPossible($this->pdo)) {
-            throw new PDOException('Claiming deliveries needs a connection in autocommit mode without an open transaction.');
-        }
-    }
-
     /**
      * @param array<string, int|string> $params
      *
@@ -191,7 +184,7 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
     {
         try {
             return $work();
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException $e) {
             throw new DeliveryOperationsStorageException('Failed to find or claim deliveries: ' . $e->getMessage(), 0, $e);
         }
     }

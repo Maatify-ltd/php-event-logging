@@ -58,6 +58,14 @@ class ArchitectureTest extends TestCase
         return $files;
     }
 
+    /** `maatify/php-persistence` controls every transaction of the package. */
+    public function testThePackageControlsNoTransactionItself(): void
+    {
+        foreach ($this->getSrcFiles() as $file) {
+            $this->assertDoesNotMatchRegularExpression('/->\s*(?:beginTransaction|commit|rollBack)\(/i', (string) file_get_contents($file), "$file controls a transaction itself.");
+        }
+    }
+
     public function testGenericAbstractionPrevention(): void
     {
         $bannedClasses = [
@@ -606,6 +614,7 @@ class ArchitectureTest extends TestCase
             'Common/TextLimiter',
             'Common/TrendPeriods',
             'Common/UrlSanitizer',
+            'Exception/ArchiveTableException',
             'Exception/EventLoggingExceptionInterface',
             'Exception/RowHydrationException',
             'Facade/EventLoggingProvider',

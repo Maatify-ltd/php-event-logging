@@ -15,6 +15,7 @@ use Maatify\EventLogging\BehaviorTrace\DTO\BehaviorTraceRecordDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationRecordDTO;
 use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsRetryMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\DTO\DiagnosticsTelemetryRecordDTO;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\SecuritySignals\DTO\SecuritySignalRecordDTO;
 use Maatify\EventLogging\Tests\Support\FakeStatement;
@@ -166,6 +167,7 @@ final class StorageFailureContractTest extends TestCase
             restore_error_handler();
         }
 
+        $this->assertInstanceOf(ArchiveTableException::class, $exception->getPrevious());
         $this->assertStringContainsString('must exist and be the same', $exception->getMessage());
     }
 

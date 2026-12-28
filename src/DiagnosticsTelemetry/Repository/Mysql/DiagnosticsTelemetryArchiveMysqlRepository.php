@@ -9,7 +9,9 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStor
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\DiagnosticsTelemetryArchiveInterface;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -51,7 +53,7 @@ final readonly class DiagnosticsTelemetryArchiveMysqlRepository implements Diagn
     {
         try {
             return $work();
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException $e) {
             throw new DiagnosticsTelemetryStorageException('Failed to move or delete old diagnostics telemetry events: ' . $e->getMessage(), 0, $e);
         }
     }

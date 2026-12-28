@@ -27,6 +27,7 @@ This is the canonical current-state discovery surface for durable engineering de
 | EL-DEC-021 | Delivery retries | ACTIVE | How a host retries a failed delivery with the help of DeliveryOperations | [EL-DEC-021](EL-DEC-021-DELIVERY-RETRIES.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §10 | EL-DEC-020 (second item, in part) | — |
 | EL-DEC-022 | Coverage and mutation testing | ACTIVE | Minimum coverage and mutation score of the tests | [EL-DEC-022](EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) | [Testing Strategy](../../TESTING_STRATEGY.md#coverage-and-mutation-testing) | — | — |
 | EL-DEC-023 | MariaDB support | ACTIVE | Which databases the package supports, and how they stay equal for the host | [EL-DEC-023](EL-DEC-023-MARIADB-SUPPORT.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §12 | EL-DEC-009 (required item 3) | — |
+| EL-DEC-024 | Own transactions and reads with an archive | ACTIVE | Which transaction and pagination mechanics stay in this package although `maatify/php-persistence` owns the shared ones | [EL-DEC-024](EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §2 | — | — |
 
 ## Owner decisions recorded before this index
 

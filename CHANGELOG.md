@@ -11,7 +11,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 
 ### Added
 - Added Admin Query public API with package-owned request/result DTOs and MySQL repository for all six domains (DeliveryOperations, DiagnosticsTelemetry, AuthoritativeAudit, AuditTrail, BehaviorTrace, SecuritySignals).
-- Added `maatify/php-persistence` for deterministic offset pagination mechanics.
+- Added `maatify/php-persistence` for deterministic offset pagination mechanics and for the transactions that the package starts itself.
 - Added `read()` and `{Domain}CursorDTO` to AuthoritativeAudit, AuditTrail, SecuritySignals and DeliveryOperations. It returns events oldest first from a saved position. A host that implements `{Domain}QueryInterface` must add the method.
 - Added `Common\RequestContext` and `withRequestContext()` on the provider and the five fail-open recorders. The host gives the correlation ID, request ID, route, IP address, user agent and referrer once, and each event takes the values that it leaves out.
 - Added a `{Domain}Reader` for each domain with `paginate()`, `find()` and `read()`, `Facade\EventReadingProvider` with all six, and `createReader()` on the provider factory and the domain factories. Reading needs only a `PDO` connection. `EventLoggingBindings` now also covers the reading provider, the readers and the Admin Query interfaces.
