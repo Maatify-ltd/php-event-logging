@@ -407,16 +407,17 @@ $request = new AuditTrailAdminQueryRequestDTO(
 $page = $events->auditTrail()->paginate($request);
 ```
 
-**Result:** The user can narrow the events further, but never see others.
+**Result:** The user can narrow the events further, but not replace your filter.
 
-**Boundary:** A filter that is null or blank does not restrict anything, so make sure that your value is neither. Do not show `$page->total` to such a user, because it counts the events that they may not see. `$page->filtered` counts only the matching ones. Use the same filter for reports.
+**Boundary:** A filter that is null or blank does not restrict anything, so make sure that your value is neither. Types are [compared](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) without letter case and accents, so do not use types such as `customer` and `CUSTOMER` for different permissions. Do not show `$page->total` to such a user, because it counts the events that they may not see. `$page->filtered` counts only the matching ones. Use the same filter for reports.
 
 ### Read the query string
 
 Pass the values of the query string to the request object, which checks them:
 
 - **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on.
-- **Text and IDs:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
+- **Text and IDs of your application:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
+- **Integers and arrays:** In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
 - **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight.
 - **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.
 - **Order:** Pass `ASC` or `DESC` as `sortDirection`. Events are always ordered by their time, so offer no other column.
@@ -428,7 +429,7 @@ In DeliveryOperations, some filters have no index, such as `errorMessageLike` an
 | What happens | Answer |
 |---|---|
 | The user has no permission | 403, before any query |
-| `{Domain}AdminQueryInvalidArgumentException` | 422 or 400. The filters are not valid |
+| `{Domain}AdminQueryInvalidArgumentException`, or your own check of a value fails | 422 or 400. The filters are not valid |
 | Any other `EventLoggingExceptionInterface` | 500 with a general text |
 
 **Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe.
@@ -455,11 +456,14 @@ use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 $request = new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: $customerId);
+if ($request->entityId === null) {
+    throw new InvalidArgumentException('Choose a customer.'); // A blank ID would export all customers
+}
 $auditTrail = EventLoggingProviderFactory::createReader($pdo)->auditTrail();
 // A spreadsheet can run a cell that starts with one of these characters as a formula.
 $cell = static fn(?string $text): string => preg_match('/\A[=+\-@\t\r\n]/', (string) $text) === 1 ? "'$text" : (string) $text;
 
-$provider->auditTrail()->record('customer_events.export', 'admin', $adminId, 'customer', $customerId);
+$provider->auditTrail()->record('customer_events.export', 'admin', $adminId, 'customer', $request->entityId);
 
 $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
 $pdo->beginTransaction();

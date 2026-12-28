@@ -22,8 +22,14 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 /** What the host knows about the administrator who sends the request. */
 final readonly class ExampleAdmin
 {
-    /** @param non-empty-string|null $onlyEntityType The only entity type that they may see. Null means all of them. */
-    public function __construct(public bool $mayReadEvents, public ?string $onlyEntityType = null) {}
+    /** @param string|null $onlyEntityType The only entity type that they may see. Null means all of them. */
+    public function __construct(public bool $mayReadEvents, public ?string $onlyEntityType = null)
+    {
+        // A blank filter restricts nothing, so this administrator would see all events.
+        if ($onlyEntityType !== null && trim($onlyEntityType) === '') {
+            throw new LogicException('The entity type must not be blank.');
+        }
+    }
 }
 
 final class ExampleBadRequest extends RuntimeException {}
@@ -83,7 +89,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
             actorType: example_text($query, 'actorType'),
             actorId: example_text($query, 'actorId'),
             eventKey: example_text($query, 'eventKey'),
-            // 3. The host sets this filter, so the query string cannot show more than this administrator may see.
+            // 3. The host sets this filter, so the query string cannot replace it.
             entityType: $admin->onlyEntityType ?? example_text($query, 'entityType'),
             entityId: example_text($query, 'entityId'),
             after: $from,
@@ -128,13 +134,25 @@ $events = EventLoggingProviderFactory::createReader(example_pdo())->auditTrail()
 $today = new DateTimeImmutable('today', new DateTimeZone('Africa/Cairo'));
 $all = new ExampleAdmin(mayReadEvents: true);
 
+$onlyOrders = new ExampleAdmin(mayReadEvents: true, onlyEntityType: 'order');
+$week = ['from' => $today->modify('-6 days')->format('Y-m-d'), 'to' => $today->format('Y-m-d')];
+
 $requests = [
-    'All events' => ['/events', ['page' => '1', 'perPage' => '20'], $all],
-    'Only customers, asks for orders' => ['/events', ['entityType' => 'order'], new ExampleAdmin(true, 'customer')],
+    'All events' => ['/events', [], $all],
+    'Second page, oldest first' => ['/events', ['page' => '2', 'perPage' => '1', 'direction' => 'ASC'], $all],
+    'One event key' => ['/events', ['eventKey' => 'customer.view'], $all],
+    'Another customer' => ['/events', ['entityType' => 'customer', 'entityId' => '999'], $all],
+    'Another actor type' => ['/events', ['actorType' => 'admin'], $all],
+    'Before this week' => ['/events', ['to' => $today->modify('-7 days')->format('Y-m-d')], $all],
+    'After today' => ['/events', ['from' => $today->modify('+2 days')->format('Y-m-d')], $all],
+    'Only orders, asks for customers' => ['/events', ['entityType' => 'customer'], $onlyOrders],
     'No permission' => ['/events', [], new ExampleAdmin(mayReadEvents: false)],
     'ID without its type' => ['/events', ['actorId' => '42'], $all],
     'Page as an array' => ['/events', ['page' => ['1']], $all],
-    'Report' => ['/events/report', ['from' => $today->modify('-6 days')->format('Y-m-d'), 'to' => $today->format('Y-m-d')], $all],
+    'Impossible date' => ['/events', ['from' => '2026-02-31'], $all],
+    'Report' => ['/events/report', $week, $all],
+    'Report, only orders' => ['/events/report', $week, $onlyOrders],
+    'Report of 32 days' => ['/events/report', ['from' => $today->modify('-31 days')->format('Y-m-d'), 'to' => $today->format('Y-m-d')], $all],
 ];
 
 $failed = false;
@@ -142,9 +160,13 @@ foreach ($requests as $name => [$path, $query, $admin]) {
     [$status, $data] = example_admin_endpoint($path, $query, $admin, $events);
     // A web application sends this text with the header `Content-Type: application/json`.
     $json = json_encode($data, JSON_THROW_ON_ERROR);
-    // The IDs and times of the events differ in each run, so this example prints only the numbers and the errors.
-    preg_match_all('/"(?:error":"[^"]+"|(?:events|total|filtered)":\d+)/', $json, $found);
-    echo "$name: $status " . implode(' ', $found[0]) . "\n";
+    // The IDs and times of the events differ in each run, so this example prints only some of the values.
+    preg_match_all('/"(error|eventKey|page|total|filtered|actors)":("[^"]+"|\d+)/', $json, $found, PREG_SET_ORDER);
+    $values = array_map(static fn(array $value): string => $value[1] . '=' . $value[2], $found);
+    if (isset($data['days'])) {
+        $values[] = 'days=' . substr_count($json, '"start"');
+    }
+    echo "$name: $status " . implode(' ', $values) . "\n";
     $failed = $failed || $status === 500;
 }
 
