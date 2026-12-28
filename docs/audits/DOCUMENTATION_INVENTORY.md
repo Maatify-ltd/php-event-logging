@@ -10,6 +10,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./README.md` | Current | Overview and entry point |
 | `./EVENT_LOGGING_PACKAGE_REFERENCE.md` | Current | The public contract |
 | `./docs/guides/USAGE_GUIDE.md` | Current | How to use the package |
+| `./docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md` | Current | How to move from `maatify/event-logging` 1.0.0, with the stored events |
 | `./schema/README.md` | Current | Index of the SQL files and tables |
 | `./CHANGELOG.md` | Current | Changes that affect a consumer, and what to do about them |
 | `./SECURITY.md` | Current | How to report a vulnerability |
@@ -49,7 +50,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md` | Current | Supported databases and what stays equal between them |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
 | `./docs/architecture/DEFERRED_SCOPE.md` | Future | Capabilities that are still missing before the first release, and what always belongs to the host |
-| `./docs/roadmap/ADMIN_QUERY_API_ROADMAP.md` | Future | Phases 5 and 6 of Admin Query. Phase 5 is complete, and the host check of Phase 6 remains. EL-DEC-017 requires both before the first release |
+| `./docs/roadmap/ADMIN_QUERY_API_ROADMAP.md` | Current | Phases 5 and 6 of Admin Query, which are complete, and the rules for further work |
 | `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Future | The mandatory work before the first release |
 
 ## Before a document is deleted

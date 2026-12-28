@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). It moves the tables as a whole, so you do not need the single `ALTER TABLE` statements below.
+
 ### Added
 - Added Admin Query public API with package-owned request/result DTOs and MySQL repository for all six domains (DeliveryOperations, DiagnosticsTelemetry, AuthoritativeAudit, AuditTrail, BehaviorTrace, SecuritySignals).
 - Added `maatify/php-persistence` for deterministic offset pagination mechanics.
@@ -23,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added the section "Show events in your application" to the Usage Guide, and `examples/20-admin-endpoint.php`. They show the permission check, the filters of a query string, the status codes, reports and a CSV export in a host application.
 - Added support for MariaDB from version 11.4, with the same code and schema files as for MySQL. CI tests 11.4, 11.8 and 12.3. For this, metadata and payloads may have at most 31 nested levels on every database.
 - The outbox worker, the archivers and the delivery retries start their own transaction again when it fails only because of a deadlock or a row that another connection changed. They try it up to five times in all.
+- Added a guide for the [upgrade from `maatify/event-logging` 1.0.0](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), with the new names and the statements that move the stored events. CI runs these statements on tables of that version.
+- Composer refuses to install this package together with `maatify/event-logging`, because both use the namespace `Maatify\EventLogging`.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 
@@ -59,8 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Corrected primitive `find()` cursor placeholders for native PDO prepared statements without changing cursor semantics in affected domains.
 - Polished Composer metadata (`composer.json`) to accurately reflect package scope, requirements, and dependencies.
 - Replaced the local `SystemClock` implementation with a direct dependency on `maatify/shared-common` `ClockInterface`.
-- Enforced path-safe referrer sanitization in the AuditTrail domain.
-- Enforced structural metadata sanitization before persistence in the five non-authoritative domains.
+- AuditTrail replaces the part of a referrer path after a name such as `reset-token` with `[redacted]`, as the [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) describes.
+- The five fail-open domains replace a metadata value with `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`. `maatify/event-logging` 1.0.0 stored metadata as it was given. This includes harmless keys such as `keyword`, so rename a key whose value you need.
 - Dates are stored, filtered and compared in UTC in every domain, whatever timezone the host clock or query uses.
 - DTO dates serialize as ISO 8601 with microseconds instead of `DATE_ATOM`.
 - Commands and query DTOs throw `{Domain}InvalidArgumentException` instead of the native `InvalidArgumentException`. A query DTO with only one of the two cursor values is now rejected.
@@ -105,6 +109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A DeliveryOperations event whose metadata and error message are together larger than `sort_buffer_size` no longer makes filtered reads fail for other events. The default policy accepts such an event.
 - Storage failures are detected under every PDO error mode, not only `ERRMODE_EXCEPTION`. This includes a fetch that fails part-way, which used to look like the end of the result.
 - `AuditTrail` `paginate()` reports an invalid stored row as `AuditTrailStorageException` instead of an internal exception.
+- `DeliveryOperations` cuts an error message to 16,383 characters, which always fit its column. `maatify/event-logging` 1.0.0 stored up to 65,535 bytes.
 - In the five non-authoritative domains, text longer than its column or with invalid UTF-8 no longer loses the event. This includes a `DiagnosticsTelemetry` severity under the default policy.
 - `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by the database in strict SQL mode.
 - Metadata with more than 31 nested levels, metadata that contains itself, and metadata with an object that throws while it is encoded no longer lose the event. They are replaced with an error marker and reported. Metadata is encoded only once, so what was checked is what is stored.

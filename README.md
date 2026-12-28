@@ -152,6 +152,7 @@ The [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md) has the complete inv
 ## 📚 Documentation
 
 * [Usage Guide](docs/guides/USAGE_GUIDE.md)
+* [Upgrade from `maatify/event-logging` 1.0.0](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md)
 * [Examples](examples/)
 * [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md)
 * [Schema index](schema/README.md)

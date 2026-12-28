@@ -3,7 +3,7 @@
 - **Status:** Active Release-Closure Program Definition
 - **Package:** `maatify/php-event-logging`
 - **Current lifecycle:** Development / Pre-Stable
-- **Current active phase:** Phase D — Roadmap & Deferred-Commitment Closure
+- **Current active phase:** Phase E — Current-Release Scope Closure Audit
 
 > This document defines the mandatory work before the first release. It exists so a future Lead session can continue the release-closure program without reconstructing the intended order from chat history.
 
@@ -72,9 +72,9 @@ A change that comes after this review follows the pinned standards in its own pu
 
 ### Phase D — Roadmap & Deferred-Commitment Closure
 
-**Open.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. Phases 0 to 5 of Admin Query are complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
+**Complete.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. Phases 0 to 5 of Admin Query are complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
 
-[EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) then added the work that EL-DEC-009 had moved to a later release. It is done in this order:
+[EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) then added the work that EL-DEC-009 had moved to a later release. All of it is done:
 
 | Item | State |
 |---|---|
@@ -84,9 +84,9 @@ A change that comes after this review follows the pinned standards in its own pu
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
 | Closure: test measurements | Implemented, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided |
 | Closure: host integration documentation | Implemented in the [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) |
-| Closure: check of the host repositories | In progress |
+| Closure: check of the host repositories | Complete. The [roadmap](../roadmap/ADMIN_QUERY_API_ROADMAP.md#phase-6--host-integration-documentation-and-validation) records the result |
 | MariaDB support | Implemented, as [EL-DEC-023](../decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided |
-| Guide for the move from `maatify/event-logging` `v1.0.0` | Not started |
+| Guide for the move from `maatify/event-logging` `v1.0.0` | Implemented in the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md) |
 
 A commitment that appears later needs a classification by the Owner.
 
@@ -94,7 +94,7 @@ A commitment that appears later needs a classification by the Owner.
 
 ### Phase E — Current-Release Scope Closure Audit
 
-**To be repeated after Phase D.** The audit was complete at commit `16a306e5b698a3c10da0344c12d5c1aaadb81fd2` on 2026-12-25, before EL-DEC-017 added more work. It searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
+**To be repeated now.** The audit was complete at commit `16a306e5b698a3c10da0344c12d5c1aaadb81fd2` on 2026-12-25, before EL-DEC-017 added more work. It searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
 
 Phase F repeats this check on the exact state that is to be released.
 
@@ -136,7 +136,7 @@ Required checks include all applicable package gates at that future exact head, 
 - whitespace/diff check;
 - CI Gate;
 - current documentation/runtime alignment;
-- release presentation/version/license consistency;
+- release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are empty today;
 - final current-release commitment inventory with zero unresolved items.
 
@@ -159,8 +159,8 @@ Recommended sequence from the live repository state at execution time:
 1. Standards Adoption Refresh (Phase B), brought forward by Owner decision — complete;
 2. Contract/Documentation Consolidation (Phase A) — complete;
 3. Fresh Standards Review/Remediation (Phase C) — complete;
-4. Roadmap/Deferred Commitment Closure (Phase D) — open;
-5. Current-Release Scope Closure Audit (Phase E) — to be repeated after Phase D;
+4. Roadmap/Deferred Commitment Closure (Phase D) — complete;
+5. Current-Release Scope Closure Audit (Phase E) — to be repeated;
 6. run Final Release Readiness Certification;
 7. request Owner release authorization separately.
 

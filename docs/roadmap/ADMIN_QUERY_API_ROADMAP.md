@@ -1,8 +1,8 @@
 # Admin Query API Roadmap
 
-This document owns the order of the Admin Query work that remains. Phases 0 to 5 are complete: all six logging domains have Admin Query and reports. The [architecture](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md) describes the result.
+This document records the last two phases of the Admin Query work and the rules for further work. Phases 0 to 6 are complete: all six logging domains have Admin Query and reports, and the use by a host is documented and checked. The [architecture](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md) describes the result.
 
-Nothing here authorizes an implementation, a tag or a release. [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) requires both phases before the first release and sets their place in the remaining work.
+Nothing here authorizes an implementation, a tag or a release. [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) required both phases before the first release.
 
 ## Phase 5 — Reporting and dashboard summary contracts
 
@@ -23,12 +23,11 @@ A query across domains needs a separate architecture decision. Reporting must no
 
 ## Phase 6 — Host integration documentation and validation
 
-**Status:** The documentation is complete. The check of the host repositories is in progress. Both are part of the closure work in EL-DEC-017.
+**Status:** Complete. The documentation and the check of the host repositories are part of the closure work in EL-DEC-017.
 
 - The [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) and [example 20](../../examples/20-admin-endpoint.php) show how a host authorizes, filters, sorts, pages and exposes Admin Query and the reports. Controllers, routes, permissions, screens, translated text and exports stay with the host.
-- Search the maintained host repositories for the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed). The search covers imports, construction, implementations of the interface, calls, DTOs, factories, bindings, tests and documentation.
-- Move every use that is found to Admin Query, and verify the change in the host repository where it was found. Neither step brings the wrapper back. When the SecuritySignals wrapper was removed, no host was known to have fully adopted it. No such statement is recorded for the other three domains.
-- Verify how hosts use DeliveryOperations as well. The audit of that domain, dated 2026-07-23, could not access any host repository and left this check open. It says nothing about searches made elsewhere, and none is recorded in this repository as complete.
+- The maintained host repositories were searched for the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed) on 2026-12-28. None uses it, so nothing has to move to Admin Query.
+- None of them uses this package yet. Those that log events use `maatify/event-logging` `v1.0.0`, and record DeliveryOperations events through its recorder. The [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md) covers every type of that version. Each host moves in its own repository.
 
 ## Rules for both phases
 

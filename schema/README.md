@@ -23,7 +23,7 @@ This directory holds one SQL file per logging domain, and one for each optional 
 
 ## Applying the schema
 
-The package does not run migrations. Apply the files of the domains you use with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. AuthoritativeAudit needs the three tables of its first file. If its log is in another database, create that whole file there as well, or only the log table. The archive table then belongs there too.
+The package does not run migrations. Apply the files of the domains you use with your own migration tooling. An archive table is needed only to archive events. It must be in the database of its original table and always have the same columns. If you have tables of `maatify/event-logging` 1.0.0, follow the [upgrade guide](../docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). AuthoritativeAudit needs the three tables of its first file. If its log is in another database, create that whole file there as well, or only the log table. The archive table then belongs there too.
 
 ## Ownership
 
