@@ -50,6 +50,24 @@ $expected = [
     '18-archive.php' => ["Moved 0 events to the archive.\nDeleted 0 archived events.\nFound 2 events in both tables.", []],
     // The new event, its claim and its failure. The events of examples 08 and 15 have no delivery ID.
     '19-delivery-retries.php' => ["Attempt 1 of order-1001-confirmation: RETRYING\n0 deliveries failed permanently.", ['maa_event_logging_delivery_operations' => 3]],
+    // The two events of example 04.
+    '20-admin-endpoint.php' => [implode("\n", [
+        'All events: 200 eventKey="customer.export" eventKey="customer.view" page=1 total=2 filtered=2',
+        'Second page, oldest first: 200 eventKey="customer.export" page=2 total=2 filtered=2',
+        'One event key: 200 eventKey="customer.view" page=1 total=2 filtered=1',
+        'Another customer: 200 page=1 total=2 filtered=0',
+        'Another actor type: 200 page=1 total=2 filtered=0',
+        'Before this week: 200 page=1 total=2 filtered=0',
+        'After today: 200 page=1 total=2 filtered=0',
+        'Only orders, asks for customers: 200 page=1 filtered=0',
+        'No permission: 403 error="You may not read events."',
+        'ID without its type: 422 error="The filters are not valid."',
+        'Page as an array: 422 error="page must be a single value."',
+        'Impossible date: 422 error="from must be a date such as 2026-04-30."',
+        'Report: 200 actors=1 days=7',
+        'Report, only orders: 200 actors=0 days=7',
+        'Report of 32 days: 422 error="A report needs from and to, and at most 31 days."',
+    ]), []],
 ];
 
 /** @return array{int, string} The exit status and everything the example printed. */
@@ -93,14 +111,14 @@ try {
 
     // With a working connection but no tables, every example that stores or reads must fail and must not claim success.
     harnessDropSchema($pdo);
-    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php'] as $file) {
+    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php'] as $file) {
         [$status, $output] = harnessRunExample($file);
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
     }
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
 
-    echo 'All ' . count($expected) . " examples ran successfully, and 14 of them failed as expected without tables.\n";
+    echo 'All ' . count($expected) . " examples ran successfully, and 15 of them failed as expected without tables.\n";
 } finally {
     harnessDropSchema($pdo);
 }

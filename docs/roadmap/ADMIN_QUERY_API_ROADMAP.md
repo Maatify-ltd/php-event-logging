@@ -23,9 +23,9 @@ A query across domains needs a separate architecture decision. Reporting must no
 
 ## Phase 6 — Host integration documentation and validation
 
-**Status:** Not started. It is part of the closure work in EL-DEC-017, after all other items.
+**Status:** The documentation is complete. The check of the host repositories has not started. Both are part of the closure work in EL-DEC-017.
 
-- Document how a host wires, authorizes, filters, sorts, pages and exposes Admin Query and the reporting contracts. Controllers, routes, permissions, screens, translated text and exports stay with the host.
+- The [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) and [example 20](../../examples/20-admin-endpoint.php) show how a host authorizes, filters, sorts, pages and exposes Admin Query and the reports. Controllers, routes, permissions, screens, translated text and exports stay with the host.
 - Search the maintained host repositories for the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed). The search covers imports, construction, implementations of the interface, calls, DTOs, factories, bindings, tests and documentation.
 - Move every use that is found to Admin Query, and verify the change in the host repository where it was found. Neither step brings the wrapper back. When the SecuritySignals wrapper was removed, no host was known to have fully adopted it. No such statement is recorded for the other three domains.
 - Verify how hosts use DeliveryOperations as well. The audit of that domain, dated 2026-07-23, could not access any host repository and left this check open. It says nothing about searches made elsewhere, and none is recorded in this repository as complete.
