@@ -3,7 +3,7 @@
 - **Status:** Active Release-Closure Program Definition
 - **Package:** `maatify/php-event-logging`
 - **Current lifecycle:** Development / Pre-Stable
-- **Current active phase:** Phase E — Current-Release Scope Closure Audit
+- **Current active phase:** Phase F — Final Release Readiness Certification
 
 > This document defines the mandatory work before the first release. It exists so a future Lead session can continue the release-closure program without reconstructing the intended order from chat history.
 
@@ -58,7 +58,7 @@ This phase does **not** itself authorize release.
 
 **Complete.** By Owner decision of 2026-12-23 this phase ran before the remaining Phase A work, so that Phase A is reviewed against the refreshed standards. [PR #25](https://github.com/Maatify/php-event-logging/pull/25) adopted upstream commit `00b71f00231aaaca820703f40e429093cfebee2c`, and PR #23 brought the result into `main`. [PR #49](https://github.com/Maatify/php-event-logging/pull/49) added the Operational Skills of the same commit. The [Manifest](https://github.com/Maatify/php-event-logging/blob/main/docs/php-engineering-standards/STANDARDS_MANIFEST.md) records the adopted Standards and Skills.
 
-On 2026-12-25 the adopted commit was still the latest one in `Maatify-ltd/php-engineering-standards`. Phase F compares them again at the release state. A further upgrade runs only if a pinned file, the applicable set, or the Skills that apply to this package have changed. An upgrade follows `standards/STANDARDS_ADOPTION_STANDARD_AR.md`, read from the exact upstream commit that is to be adopted. That file is the only owner of the procedure.
+On 2026-12-28 the adopted commit was still the latest one in `Maatify-ltd/php-engineering-standards`. Phase F compares them again at the release state. A further upgrade runs only if a pinned file, the applicable set, or the Skills that apply to this package have changed. An upgrade follows `standards/STANDARDS_ADOPTION_STANDARD_AR.md`, read from the exact upstream commit that is to be adopted. That file is the only owner of the procedure.
 
 ---
 
@@ -72,7 +72,7 @@ A change that comes after this review follows the pinned standards in its own pu
 
 ### Phase D — Roadmap & Deferred-Commitment Closure
 
-**Complete.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. Phases 0 to 5 of Admin Query are complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
+**Complete.** [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) records what the first release needs, and every item that it requires is implemented. The work on Admin Query is complete as well. The Owner accepted the failure reports after an independent review, and [issue #24](https://github.com/Maatify/php-event-logging/issues/24) holds the evidence.
 
 [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) then added the work that EL-DEC-009 had moved to a later release. All of it is done:
 
@@ -84,7 +84,7 @@ A change that comes after this review follows the pinned standards in its own pu
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
 | Closure: test measurements | Implemented, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided |
 | Closure: host integration documentation | Implemented in the [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) |
-| Closure: check of the host repositories | Complete. The [roadmap](../roadmap/ADMIN_QUERY_API_ROADMAP.md#phase-6--host-integration-documentation-and-validation) records the result |
+| Closure: check of the host repositories | Complete on 2026-12-28. No maintained host uses the [removed pagination wrapper](../architecture/ADMIN_QUERY_API_ARCHITECTURE.md#the-earlier-pagination-wrapper-stays-removed), and none uses this package yet. Those that log events use `maatify/event-logging` `v1.0.0`, and record DeliveryOperations events through its recorder. Each moves in its own repository |
 | MariaDB support | Implemented, as [EL-DEC-023](../decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided |
 | Guide for the move from `maatify/event-logging` `v1.0.0` | Implemented in the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md) |
 
@@ -94,7 +94,7 @@ A commitment that appears later needs a classification by the Owner.
 
 ### Phase E — Current-Release Scope Closure Audit
 
-**To be repeated now.** The audit was complete at commit `16a306e5b698a3c10da0344c12d5c1aaadb81fd2` on 2026-12-25, before EL-DEC-017 added more work. It searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
+**Complete.** The audit ran on 2026-12-28 at commit `218507da90681214c46fe1fbfea220ead655c056`, after the work that EL-DEC-017 added. It found no unfinished Runtime work and no open issue or pull request. The documents that did not match the finished work were corrected together with this result. One question about the repository is still open for the Owner, the protection of `main`, and Phase F lists it. The audit searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
 
 Phase F repeats this check on the exact state that is to be released.
 
@@ -138,6 +138,8 @@ Required checks include all applicable package gates at that future exact head, 
 - current documentation/runtime alignment;
 - release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are empty today;
+- the Owner's decision whether `main` gets branch protection with the [`CI Gate`](../../TESTING_STRATEGY.md) check. It has none today;
+- the `dev-` versions on Packagist. It offers one for every branch on GitHub, so only `main` and the branches of open pull requests may exist. This is so since 2026-12-28, when the old branches were deleted. GitHub deletes a branch when its pull request is merged;
 - final current-release commitment inventory with zero unresolved items.
 
 All evidence must correspond to the exact release-candidate state. Historical green CI does not substitute for this gate.
@@ -160,7 +162,7 @@ Recommended sequence from the live repository state at execution time:
 2. Contract/Documentation Consolidation (Phase A) — complete;
 3. Fresh Standards Review/Remediation (Phase C) — complete;
 4. Roadmap/Deferred Commitment Closure (Phase D) — complete;
-5. Current-Release Scope Closure Audit (Phase E) — to be repeated;
+5. Current-Release Scope Closure Audit (Phase E) — complete;
 6. run Final Release Readiness Certification;
 7. request Owner release authorization separately.
 

@@ -24,7 +24,7 @@ Reading does not pass through the recorder. Each domain has its own [cursor read
 | Outbox worker | Copy AuthoritativeAudit events to the log, count failed attempts, and set an event aside | Change the outbox, contain SQL or schedule itself |
 | Delivery retries | Compute the next attempt, claim the deliveries that are due with a new event, and find those that failed permanently | Send, change an event, contain SQL or schedule themselves |
 | Archiver | Move old events of its domain to the archive table, or delete them permanently, when the host asks for it | Delete an AuthoritativeAudit event, choose the age of the events, contain SQL or schedule itself |
-| Host | Choose the domain, supply the connection, clock and identifiers, own the transaction and present the results | Query the package's tables instead of using its read contracts, except for the [maintenance of the pending table](AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance) |
+| Host | Choose the domain, supply the connection, clock and identifiers, own the transaction and present the results | Query the package's tables instead of using its read contracts, except for the [maintenance of the pending table](AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance) and the [erasure of personal data](../guides/USAGE_GUIDE.md#choose-how-long-to-keep-events) |
 
 - Time comes only from the injected `ClockInterface` of `maatify/shared-common`. The package has no clock or clock interface of its own, and no alias for one, so that this contract has a single source.
 - Dependencies come through constructors. The package uses no static or globally located logger.

@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\Tests\Regression;
 
 use Maatify\EventLogging\Tests\Support\PublicContract;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 /** Makes every change of the public contract visible in review. */
 final class PublicContractTest extends TestCase
@@ -40,5 +41,30 @@ final class PublicContractTest extends TestCase
         sort($listed);
 
         $this->assertSame(PublicContract::types(), $listed);
+    }
+
+    /** A host can implement these interfaces, so the reference must name everything that it has to write. */
+    public function testThePackageReferenceNamesEveryMethodOfAnInterface(): void
+    {
+        $reference = (string) file_get_contents(__DIR__ . '/../../EVENT_LOGGING_PACKAGE_REFERENCE.md');
+        $missing = [];
+        $checked = 0;
+        foreach (PublicContract::types() as $type) {
+            if (!interface_exists($type)) {
+                continue;
+            }
+            foreach ((new ReflectionClass($type))->getMethods() as $method) {
+                if ($method->getDeclaringClass()->isInternal()) {
+                    continue;
+                }
+                $checked++;
+                if (preg_match('/`(?:[^`]*\W)?' . $method->name . '\(/', $reference) !== 1) {
+                    $missing[] = $type . '::' . $method->name . '()';
+                }
+            }
+        }
+
+        $this->assertGreaterThan(0, $checked);
+        $this->assertSame([], $missing);
     }
 }

@@ -7,6 +7,7 @@ namespace Maatify\EventLogging\Tests\Unit\Recorder;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use JsonException;
 use Maatify\EventLogging\AuditTrail\Exception\AuditTrailInvalidArgumentException;
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
 use Maatify\EventLogging\AuditTrail\Service\AuditTrailPolicyInterface;
@@ -23,6 +24,7 @@ use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsPolicyInte
 use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException;
 use Maatify\EventLogging\DiagnosticsTelemetry\Factory\DiagnosticsTelemetryFactory;
 use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalSeverityEnum;
 use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsInvalidArgumentException;
 use Maatify\EventLogging\SecuritySignals\Factory\SecuritySignalsFactory;
 use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsPolicyInterface;
@@ -34,6 +36,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Throwable;
 
 /** Failures that happen before the event reaches the writer. */
 final class RecorderFailureBoundaryTest extends TestCase
@@ -122,6 +125,31 @@ final class RecorderFailureBoundaryTest extends TestCase
         }
     }
 
+    public function testAFailureOfTheMetadataCheckDropsTheEventUnlessItIsAJsonException(): void
+    {
+        $clock = new FixedClock();
+        $domains = [
+            'AuditTrail' => fn(FakePdo $pdo, SpyLogger $logger, Throwable $failure) => AuditTrailFactory::create($pdo, $clock, $logger, $this->failingMetadataCheck(AuditTrailPolicyInterface::class, $failure))->record('view', 'USER', 1, 'doc', 1, metadata: ['a' => 1]),
+            'SecuritySignals' => fn(FakePdo $pdo, SpyLogger $logger, Throwable $failure) => SecuritySignalsFactory::create($pdo, $clock, $logger, $this->failingMetadataCheck(SecuritySignalsPolicyInterface::class, $failure))->record('login', SecuritySignalSeverityEnum::INFO, 'USER', 1, metadata: ['a' => 1]),
+            'BehaviorTrace' => fn(FakePdo $pdo, SpyLogger $logger, Throwable $failure) => BehaviorTraceFactory::create($pdo, $clock, $logger, $this->failingMetadataCheck(BehaviorTracePolicyInterface::class, $failure))->record('update', 'USER', metadata: ['a' => 1]),
+            'DiagnosticsTelemetry' => fn(FakePdo $pdo, SpyLogger $logger, Throwable $failure) => DiagnosticsTelemetryFactory::create($pdo, $clock, $logger, $this->failingMetadataCheck(DiagnosticsTelemetryPolicyInterface::class, $failure))->record('boot', 'INFO', 'USER', metadata: ['a' => 1]),
+            'DeliveryOperations' => fn(FakePdo $pdo, SpyLogger $logger, Throwable $failure) => DeliveryOperationsFactory::create($pdo, $clock, $logger, $this->failingMetadataCheck(DeliveryOperationsPolicyInterface::class, $failure))->record('email', 'send', 'sent', metadata: ['a' => 1]),
+        ];
+
+        foreach ($domains as $domain => $record) {
+            foreach ([[new RuntimeException('No check'), 0, 'error'], [new JsonException('No JSON'), 1, 'warning']] as [$failure, $stored, $level]) {
+                $pdo = new FakePdo();
+                $logger = new SpyLogger();
+                $record($pdo, $logger, $failure);
+
+                $this->assertCount($stored, $pdo->statements, $domain);
+                $this->assertCount(1, $logger->logs, $domain);
+                $this->assertSame($level, $logger->logs[0]['level'], $domain);
+                $this->assertSame($failure::class, $logger->logs[0]['context']['exception_class'] ?? null, $domain);
+            }
+        }
+    }
+
     /** @param Closure(self, RuntimeException, FakePdo): AuthoritativeAuditRecorder $build */
     #[DataProvider('failingHostParts')]
     public function testAuthoritativeAuditPassesHostFailuresToTheCallerUnchanged(Closure $build): void
@@ -196,6 +224,19 @@ final class RecorderFailureBoundaryTest extends TestCase
     {
         $stub = $this->createStub($interface);
         $stub->method($this->anything())->willThrowException($failure);
+
+        return $stub;
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $interface
+     * @return T
+     */
+    private function failingMetadataCheck(string $interface, Throwable $failure): object
+    {
+        $stub = $this->createStub($interface);
+        $stub->method('validateMetadataSize')->willThrowException($failure);
 
         return $stub;
     }

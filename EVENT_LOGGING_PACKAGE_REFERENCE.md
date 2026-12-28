@@ -662,7 +662,9 @@ DTOs are immutable and implement `JsonSerializable`:
 | `{Domain}AdminQueryInvalidArgumentException` | An Admin Query request is invalid, or a [report](#reports) gets an invalid argument or a request without its dates |
 | `{Domain}AdminQueryExecutionException` | `maatify/php-persistence` rejects the pagination configuration or the query definition, before the database is involved |
 
-All of them implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, or an exception of the pagination library or the row mapper. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. The storage exception for a connection that the outbox worker cannot use has no `getPrevious()`.
+The static methods that this package declares in these classes, such as `invalidId()`, are for the package only and are not part of the public contract. They can change in any release.
+
+All these exceptions implement `EventLoggingExceptionInterface`. The storage and execution exceptions keep the original failure as `getPrevious()`: a `PDOException`, a `JsonException`, or an exception of the pagination library or the row mapper. When an object in an AuthoritativeAudit payload throws something other than a `JsonException`, that exception is the `getPrevious()` of the `JsonException`. The storage exception for a connection that the outbox worker cannot use has no `getPrevious()`.
 
 Two calls throw an exception of PHP itself, which does not implement the interface: `MetadataSanitizer::sanitize()` throws `JsonException` for an array above its limits, which the recorders handle, and the definitions of `EventLoggingBindings` throw `LogicException` when the container has no `get()` method.
 
@@ -698,6 +700,21 @@ A host can notice these differences between MariaDB and MySQL:
 
 Every other class is `final`. To replace storage or reading, implement the interface.
 
+### Policies
+
+A recorder calls the policy of its domain before it stores an event. Reading never calls it. A policy only checks and returns values: it does not use storage and has no side effects.
+
+| Method | Domains | Called for | What it returns |
+|---|---|---|---|
+| `normalizeActorType()` | All six | The actor type, as text or an object of the domain's type. In DeliveryOperations only when there is one | The actor type to record: an actor type object in BehaviorTrace and DiagnosticsTelemetry, text in the other four |
+| `normalizeSeverity()` | SecuritySignals, DiagnosticsTelemetry | The severity, as text or an object of the domain's type | The severity to record: text in SecuritySignals, a severity object in DiagnosticsTelemetry |
+| `validateMetadataSize()` | All except AuthoritativeAudit | Metadata that is not empty, as JSON text, after the package has redacted it and checked the [fixed limits](#limits) | `false` replaces the metadata with an object that has an `error` key and sends a warning to the fallback logger. The event is still recorded |
+| `validatePayload()` | AuthoritativeAudit | The payload as given, also when it is empty | `false` rejects the event with `AuthoritativeAuditInvalidArgumentException` |
+
+- [Text limits](#text-limits) says what happens to an actor type or severity that is too long for its column.
+- The recorder of AuthoritativeAudit makes no other check of the payload. A custom policy that must reject secrets or deep nesting, as the default does, has to check both itself.
+- An exception from a policy reaches the caller in AuthoritativeAudit. In the other five domains, the event is not stored and the fallback logger receives an error. Only a `JsonException` from `validateMetadataSize()` has another effect: the metadata is replaced as if it could not be encoded, the event is recorded, and the logger receives a warning.
+
 A custom writer must throw when it cannot store the event, in every domain. In a fail-open domain, a writer that hides its failure also hides it from the fallback logger. An AuthoritativeAudit writer must also write inside the caller's transaction. The outbox worker copies only events that are in the outbox and in the pending table. The [delivery retries](#delivery-retries) read and store events only in the package's own table, without the recorder, its policy or a custom writer.
 
 ## 14. Package boundaries
@@ -705,8 +722,8 @@ A custom writer must throw when it cannot store the event, in every domain. In a
 The package does not provide:
 
 - a generic logger, recorder, repository or table, or anything that works across domains. The exceptions are only types: a [request context](#request-context) gives several domains the same request data, the [reports](#reports) share the types of their counts and periods, and the [archivers](#archiving-and-retention) share the type of their result;
-- controllers, routes, permissions, user interfaces, exports, translated text or the names behind actor IDs;
-- dashboards, free-text search or arbitrary filters;
+- controllers, routes, middleware, permissions, user interfaces, exports or translated text. It does not find out who the actor is, and knows no names behind IDs;
+- dashboards, free-text search, arbitrary filters, analysis across systems or orchestration that is specific to one host;
 - a scheduler that runs the outbox worker, the delivery retries or an archiver, or a retention period. The host sets the period;
 - sending a message. The [retries](#delivery-retries) only tell the host what to send and when.
 
@@ -727,5 +744,4 @@ Under the engineering standards, Operational Read / Reporting is **In Scope**, b
 - [Logging domain rules](docs/architecture/LOGGING_DOMAIN_RULES.md): how to classify an event.
 - [Authoritative audit pipeline](docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md): the outbox and the log.
 - [Storage and schema](docs/architecture/STORAGE_AND_SCHEMA.md), [logging architecture](docs/architecture/LOGGING_ARCHITECTURE.md), [cursor read design](docs/architecture/PRIMITIVE_READ_QUERY_SUPPORT_DESIGN.md) and [Admin Query architecture](docs/architecture/ADMIN_QUERY_API_ARCHITECTURE.md): design background.
-- [Admin Query roadmap](docs/roadmap/ADMIN_QUERY_API_ROADMAP.md): planned work.
 - [Testing strategy](TESTING_STRATEGY.md): quality gates.

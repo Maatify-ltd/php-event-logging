@@ -65,7 +65,7 @@ $auditTrail->record(
 - **`createLogger()` and `createWriter()`** of the factories are gone. Call the constructor of the writer instead, such as `new AuditTrailWriterMysqlRepository($pdo)`.
 - **To read events,** use the [readers](USAGE_GUIDE.md#get-the-readers). The query repositories and `find()` still work, but those of BehaviorTrace and DiagnosticsTelemetry no longer take a policy.
 - **Your own policy, writer or subclass of a recorder** must match the new interfaces. A writer of a fail-open domain receives the metadata as JSON text. An `AuthoritativeAuditOutboxWriterInterface` must also write to the [pending table](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#the-tables), in the same transaction.
-- **Your own SQL** that reads these tables still finds every table and column. If your clock was not in UTC, [its times change](#the-time-zone). Do not write to them yourself: a recorded audit event now needs a second row, and the log a risk level. Pass the IDs as text, such as `actor_id = '42'`. With a number, the database cannot use the index of the column. Replace every copy of the old table definitions in your application, such as in migrations for tests.
+- **Your own SQL** that reads these tables still finds every table and column. If your clock was not in UTC, [its times change](#the-time-zone). Do not add events yourself: a recorded audit event now needs a second row, and the log a risk level. Pass the IDs as text, such as `actor_id = '42'`. With a number, the database cannot use the index of the column. Replace every copy of the old table definitions in your application, such as in migrations for tests.
 
 Static analysis, such as PHPStan, finds the names that you missed.
 

@@ -49,8 +49,6 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md` | Current | Minimum coverage and mutation score of the tests |
 | `./docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md` | Current | Supported databases and what stays equal between them |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
-| `./docs/architecture/DEFERRED_SCOPE.md` | Future | Capabilities that are still missing before the first release, and what always belongs to the host |
-| `./docs/roadmap/ADMIN_QUERY_API_ROADMAP.md` | Current | Phases 5 and 6 of Admin Query, which are complete, and the rules for further work |
 | `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Future | The mandatory work before the first release |
 
 ## Before a document is deleted
