@@ -34,6 +34,9 @@ final class ReleaseArtifactVerifier
         'llms.txt',
     ];
 
+    /** What the command checks, in the order of the report. */
+    public const array OBLIGATIONS = ['TARGET', 'RP-MANIFEST', 'RP-FILES', 'RP-DIST', 'RP-CL-STRUCT', 'RP-ID-TARGET', 'RP-INSTALL', 'RP-SEC-LIFECYCLE'];
+
     private const array REQUIRED_DIRECTORIES = ['examples/', 'schema/', 'src/'];
 
     /** @var list<array{string, string}> */
@@ -104,7 +107,7 @@ final class ReleaseArtifactVerifier
         }
 
         $text .= "\nMechanical checks:\n";
-        foreach (['TARGET', 'RP-MANIFEST', 'RP-FILES', 'RP-DIST', 'RP-CL-STRUCT', 'RP-ID-TARGET', 'RP-INSTALL', 'RP-SEC-LIFECYCLE'] as $obligation) {
+        foreach (self::OBLIGATIONS as $obligation) {
             $state = isset($failed[$obligation]) ? 'FAIL' : ($obligation !== 'TARGET' && isset($failed['TARGET']) ? 'NOT RUN' : 'PASS');
             $text .= "  {$state}  {$obligation}\n";
             foreach ($failed[$obligation] ?? [] as $problem) {

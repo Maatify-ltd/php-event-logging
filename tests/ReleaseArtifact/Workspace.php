@@ -98,6 +98,8 @@ final readonly class Workspace
             'COMPOSER_HOME' => $this->path . '/composer-home',
             'COMPOSER_CACHE_DIR' => $this->path . '/composer-cache',
             'GIT_ATTR_NOSYSTEM' => '1',
+            // Git must not find a repository around this directory.
+            'GIT_CEILING_DIRECTORIES' => dirname($this->path),
             'GIT_CONFIG_GLOBAL' => '/dev/null',
             'GIT_CONFIG_NOSYSTEM' => '1',
             'GIT_TERMINAL_PROMPT' => '0',

@@ -66,7 +66,10 @@ final class PublishedArtifactVerifierTest extends TestCase
             'qualification SHA-256' => hash('sha256', $this->qualification()),
             'acceptance SHA-256' => hash('sha256', $this->acceptance()),
             'tag v1.0.0-rc.1' => $this->sha,
-            'preferred install' => 'dist',
+            'Composer preferred-install' => 'dist',
+            'Composer source-fallback' => 'false',
+            'Composer policy' => 'false',
+            'Composer allow-plugins' => 'false',
             'installed version' => 'v1.0.0-rc.1',
             'installation mode' => 'dist',
             'dist type' => 'zip',
@@ -110,22 +113,63 @@ final class PublishedArtifactVerifierTest extends TestCase
         $home = $this->work->path . '/user';
         mkdir($home);
         file_put_contents($home . '/config.json', '{"config": {"preferred-install": "source", "vendor-dir": "other"}}');
-        $settings = ['COMPOSER_HOME' => $home, 'COMPOSER_VENDOR_DIR' => 'other', 'COMPOSER_PREFER_LOWEST' => '1', 'GIT_DIR' => $home, 'https_proxy' => 'http://127.0.0.1:9', 'XDG_CONFIG_HOME' => $home, 'SSH_AUTH_SOCK' => $home];
+        $settings = [
+            'COMPOSER_HOME' => $home, 'COMPOSER_CACHE_DIR' => $home, 'COMPOSER_VENDOR_DIR' => 'other', 'GIT_DIR' => $home, 'GIT_CONFIG_GLOBAL' => $home,
+            'HOME' => $home, 'XDG_CONFIG_HOME' => $home, 'SSH_AUTH_SOCK' => $home, 'https_proxy' => 'http://127.0.0.1:9',
+        ];
+        $before = array_map(getenv(...), array_combine(array_keys($settings), array_keys($settings)));
         foreach ($settings as $name => $value) {
             putenv("{$name}={$value}");
         }
         try {
             $result = $this->verify();
-            $environment = $this->work->run(['env'], $this->work->path);
+            $environment = explode("\n", $this->work->run(['env'], $this->work->path));
         } finally {
-            foreach (array_keys($settings) as $name) {
-                putenv($name);
+            foreach ($before as $name => $value) {
+                putenv($value === false ? $name : "{$name}={$value}");
             }
         }
 
         $this->assertSame([], $result['failures']);
-        $this->assertStringNotContainsString($home, $environment);
-        $this->assertStringNotContainsStringIgnoringCase('_proxy=', $environment);
+        $path = $this->work->path;
+        $this->assertEqualsCanonicalizing([
+            "HOME={$path}/home",
+            "COMPOSER_HOME={$path}/composer-home",
+            "COMPOSER_CACHE_DIR={$path}/composer-cache",
+            'COMPOSER_DISABLE_NETWORK=1',
+            'GIT_ATTR_NOSYSTEM=1',
+            'GIT_CEILING_DIRECTORIES=' . dirname($path),
+            'GIT_CONFIG_GLOBAL=/dev/null',
+            'GIT_CONFIG_NOSYSTEM=1',
+            'GIT_TERMINAL_PROMPT=0',
+        ], array_values(preg_grep('/^(?:HOME=|COMPOSER|GIT_|XDG_|SSH_|\w+_PROXY=)/i', $environment) ?: []));
+    }
+
+    /** Its settings could send Git to another address. */
+    public function testARepositoryAroundTheTemporaryDirectoryChangesNothing(): void
+    {
+        $around = $this->work->path . '/temp';
+        $this->work->run(['git', 'init', '--quiet'], $around);
+        $this->work->run(['git', 'config', "url.{$this->work->path}/missing.insteadOf", $this->origin], $around);
+
+        $this->assertSame([], $this->verify()['failures']);
+    }
+
+    public function testTheOutputOfTheQualificationIsNoAcceptance(): void
+    {
+        $result = $this->verifier()->verify(self::TARGET, $this->sha, $this->qualification(), $this->qualification());
+
+        $this->assertSame([[PublishedArtifactVerifier::INPUT, 'The acceptance of the Lead does not name this version and the full commit SHA.']], $result['failures']);
+    }
+
+    public function testTheCommandReportsAMissingFileAsInput(): void
+    {
+        $script = dirname(__DIR__) . '/ReleaseArtifact/verify-published.php';
+        exec(implode(' ', array_map(escapeshellarg(...), [PHP_BINARY, $script, self::TARGET, $this->sha, 'missing.txt', 'missing.txt'])), $output, $exitCode);
+
+        $this->assertSame(1, $exitCode);
+        $this->assertContains('  INPUT  Cannot read missing.txt.', $output);
+        $this->assertContains('Publication integrity: NOT PASS', $output);
     }
 
     /** @param array<string, string> $replace */
@@ -142,7 +186,7 @@ final class PublishedArtifactVerifierTest extends TestCase
 
         $result = $this->verifier()->verify($target, $sha ?? $this->sha, $qualification, $acceptance);
 
-        $this->assertContains([PublishedArtifactVerifier::INPUT, $problem], $result['failures']);
+        $this->assertTrue(array_any($result['failures'], static fn(array $failure): bool => str_ends_with($problem, ': ') ? str_starts_with($failure[1], $problem) : $failure[1] === $problem), $problem);
         $this->assertSame([PublishedArtifactVerifier::INPUT], array_values(array_unique(array_column($result['failures'], 0))));
         $this->assertArrayNotHasKey('Composer', $result['evidence']);
     }
@@ -150,12 +194,15 @@ final class PublishedArtifactVerifierTest extends TestCase
     /** @return iterable<string, array{0: array<string, string>, 1: string, 2?: string, 3?: string}> */
     public static function unusableInput(): iterable
     {
-        $other = 'The qualification is not one passed run of verify:release for this version and commit.';
+        $other = 'The qualification is not one complete and passed run of verify:release for this version and commit.';
         $unaccepted = 'The acceptance of the Lead does not name this version and the full commit SHA.';
 
         yield 'range' => [[], "'^1.0.0' is not an exact SemVer version such as 1.0.0-rc.1.", '^1.0.0'];
         yield 'short commit' => [[], "'abc1234' is not a full commit SHA.", self::TARGET, 'abc1234'];
         yield 'failed qualification' => [['/result: PASS/' => 'result: FAIL'], $other];
+        yield 'failed check with a passed result' => [['/PASS  RP-DIST/' => 'FAIL  RP-DIST'], $other];
+        yield 'check that did not run' => [['/PASS  RP-FILES/' => 'NOT RUN  RP-FILES'], $other];
+        yield 'missing check' => [['/.*PASS  RP-INSTALL\n/' => ''], $other];
         yield 'no result' => [['/Mechanical result.*/' => ''], $other];
         yield 'two runs' => [['/(Release artifact of .*)/' => "$1\n$1"], $other];
         yield 'another version' => [['/(logging) 1\.0\.0-rc\.1 at/' => '$1 1.0.0-rc.2 at'], $other];
@@ -169,6 +216,7 @@ final class PublishedArtifactVerifierTest extends TestCase
         yield 'accepted version with another start' => [['/Accepted: v/' => 'Accepted: 2.'], $unaccepted];
         yield 'accepted longer version' => [['/Accepted: (\S+)/' => 'Accepted: $1.2'], $unaccepted];
         yield 'accepted other commit' => [['/commit [0-9a-f]{40}/' => 'commit ' . str_repeat('0', 40)], $unaccepted];
+        yield 'commit that the clone does not have' => [['/[0-9a-f]{40}(?![0-9a-f])/' => str_repeat('0', 40)], 'The local clone does not have the commit: ', self::TARGET, str_repeat('0', 40)];
         yield 'no acceptance' => [['/Accepted.*/' => ''], $unaccepted];
     }
 
@@ -280,6 +328,24 @@ final class PublishedArtifactVerifierTest extends TestCase
         $this->assertStringStartsWith('"composer update" failed: ', $failures[0][1]);
     }
 
+    public function testACheckThatCannotFinishNeverPasses(): void
+    {
+        $broken = $this->work->path . '/broken';
+        mkdir($broken);
+        file_put_contents($broken . '/composer', "#!/bin/sh\nexit 1\n");
+        chmod($broken . '/composer', 0700);
+        $path = (string) getenv('PATH');
+        putenv("PATH={$broken}:{$path}");
+        try {
+            $result = $this->verify();
+        } finally {
+            putenv("PATH={$path}");
+        }
+
+        $this->assertSame([[PublishedArtifactVerifier::UNDETERMINED, '"composer --version" failed: ']], $result['failures']);
+        $this->assertSame($this->sha, $result['evidence']['tag v1.0.0-rc.1']);
+    }
+
     public function testATagThatCannotBeReadHasNoKnownCause(): void
     {
         $this->git('tag', '--delete', 'v' . self::TARGET);
@@ -291,6 +357,36 @@ final class PublishedArtifactVerifierTest extends TestCase
         $failures = $this->verifier($missing)->verify(self::TARGET, $this->sha, $this->qualification(), $this->acceptance())['failures'];
         $this->assertSame([PublishedArtifactVerifier::UNDETERMINED], array_column($failures, 0));
         $this->assertStringStartsWith('"git ls-remote" failed: ', $failures[0][1]);
+    }
+
+    /** Nobody knows whether the channel or the tag is wrong before the tag is settled. */
+    #[DataProvider('unsettledTags')]
+    public function testEveryOtherProblemHasTheCauseOfTheTag(bool $moved, string $origin, string $cause): void
+    {
+        $other = $this->commit(['README.md' => "Other\n"]);
+        if ($moved) {
+            $this->git('tag', '--force', 'v' . self::TARGET);
+        }
+        $this->offer['dist'] = ['type' => 'zip', 'url' => $this->archive($other), 'reference' => $this->sha];
+        $this->offer['source'] = ['type' => 'git', 'url' => 'https://example.com/fork.git', 'reference' => $other];
+        $this->offer['version'] = '1.0.0-RC1';
+        if ($origin === 'no tag') {
+            $this->git('tag', '--delete', 'v' . self::TARGET);
+        }
+
+        $failures = $this->verifier($origin === 'missing' ? $this->work->path . '/missing' : null)
+            ->verify(self::TARGET, $this->sha, $this->qualification(), $this->acceptance())['failures'];
+
+        $this->assertSame(array_fill(0, 5, $cause), array_column($failures, 0));
+        $this->assertSame('README.md differs from the qualified commit.', $failures[4][1]);
+    }
+
+    /** @return iterable<string, array{bool, string, string}> */
+    public static function unsettledTags(): iterable
+    {
+        yield 'moved' => [true, 'same', PublishedArtifactVerifier::CONTENT];
+        yield 'not there' => [false, 'no tag', PublishedArtifactVerifier::UNDETERMINED];
+        yield 'not readable' => [false, 'missing', PublishedArtifactVerifier::UNDETERMINED];
     }
 
     private function assertProblem(string $cause, string $problem): void

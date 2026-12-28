@@ -219,22 +219,27 @@ composer verify:published -- 1.0.0-rc.1 <full-commit-sha> qualification.txt acce
 The command needs Git, Composer, the network, a clone that has the commit, and a PHP version that the package supports. It
 uses no settings of the user, no cache and no proxy. It installs the version in a new project and checks that:
 
-- both files belong to this version and commit, and their hashes match the commit. Otherwise nothing is installed;
+- the qualification is one complete and passed run for this version and commit, and its hashes of the release files match
+  the commit. The hashes of the two archives only have to be there, because an archive can get another hash each time it is
+  built;
+- the acceptance is a record of its own that names both. When one of the two files fails, nothing is installed;
 - the release tag on GitHub is at the commit;
 - Composer installed this version from the `dist` archive, and the reference is the commit. No decision allows a release
   that offers only the source, so the `dist` archive is required;
 - the installed package has every file that the commit ships, each one identical, and no other file.
 
-GitHub builds the `dist` archive from the tag, so the files are compared with the `git archive` of the qualification.
+GitHub builds the `dist` archive from the commit of the tag, so the files are compared with the `git archive` of the qualification.
 
 The output shows the evidence and `PASS` or `NOT PASS`. Keep it with the release. Each problem has a cause:
 
 | Cause | Meaning | What to do |
 |---|---|---|
-| `INPUT` | A file is missing something or belongs to another version or commit | Run the command with the correct files |
+| `INPUT` | A file is missing, incomplete or for another version or commit, or the clone does not have the commit | Correct the input and run the command again |
 | `CHANNEL` | The tag is correct, but the channel delivers something else | Correct the channel and run the command again. No new version is needed |
 | `CONTENT` | The tag is at another commit | Publish a new version. Never move a tag |
-| `UNDETERMINED` | Something failed, such as the network | Find the cause and run the command again |
+| `UNDETERMINED` | Something failed, such as the network, or the tag was not found | Check whether the version is published, find the cause, and run the command again |
+
+While the tag is wrong or cannot be read, every other problem has the cause of the tag.
 
 A pass says nothing about whether the package works in an application. The Consumer Verification Harness checks that.
 

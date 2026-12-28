@@ -10,7 +10,7 @@ use RuntimeException;
  * Performs Published Artifact Verification: it installs one exact version as a consumer does, and compares what Composer
  * installed with the qualified commit.
  *
- * Packagist offers the archive that GitHub builds from the tag, so the files are compared with the `git archive` of the
+ * Packagist offers the archive that GitHub builds from the commit of the tag, so the files are compared with the `git archive` of the
  * qualification. This is decided here, before anything is installed.
  */
 final class PublishedArtifactVerifier
@@ -19,9 +19,9 @@ final class PublishedArtifactVerifier
 
     /** The input of this check is missing, or does not belong to this version and commit. Nothing was installed. */
     public const string INPUT = 'INPUT';
-    /** The channel delivers something else than the tag, which is correct. Correct the channel and check again. */
+    /** The tag is correct, but the channel delivers something else. Correct the channel and check again. */
     public const string CHANNEL = 'CHANNEL';
-    /** The published version itself is wrong. It cannot be changed, so it needs a new version. */
+    /** The tag is at another commit. A published version cannot be changed, so a new one is needed. */
     public const string CONTENT = 'CONTENT';
     /** Something failed, and this check cannot tell why. */
     public const string UNDETERMINED = 'UNDETERMINED';
@@ -51,7 +51,7 @@ final class PublishedArtifactVerifier
      *
      * @return array{failures: list<array{string, string}>, evidence: array<string, string>} each failure with its cause
      *
-     * @throws RuntimeException When the check itself cannot run.
+     * @throws RuntimeException When the temporary directory cannot be created or removed.
      */
     public function verify(string $target, string $sha, string $qualification, string $acceptance): array
     {
@@ -64,6 +64,8 @@ final class PublishedArtifactVerifier
             if ($expected !== null) {
                 $this->verifyPublication($target, $sha, $expected, $work);
             }
+        } catch (RuntimeException $exception) {
+            $this->fail(self::UNDETERMINED, $exception->getMessage());
         } finally {
             $work->remove();
         }
@@ -89,14 +91,24 @@ final class PublishedArtifactVerifier
 
         preg_match_all('/Release artifact of (\S+ \S+ at \S+)/', $qualification, $titles);
         preg_match_all('/Mechanical result: (\w+)/', $qualification, $results);
-        if ($titles[1] !== [ReleaseArtifactVerifier::PACKAGE . " {$target} at {$sha}"] || $results[1] !== ['PASS']) {
-            $this->fail(self::INPUT, 'The qualification is not one passed run of verify:release for this version and commit.');
+        preg_match_all('/\b(?:PASS|FAIL|NOT RUN)  [A-Z-]+\s*$/m', $qualification, $checks);
+        $passed = array_map(static fn(string $obligation): string => "PASS  {$obligation}", ReleaseArtifactVerifier::OBLIGATIONS);
+        if ($titles[1] !== [ReleaseArtifactVerifier::PACKAGE . " {$target} at {$sha}"] || $results[1] !== ['PASS'] || array_map(trim(...), $checks[0]) !== $passed) {
+            $this->fail(self::INPUT, 'The qualification is not one complete and passed run of verify:release for this version and commit.');
         }
+        // The output of verify:release names both too, and is no acceptance.
+        $acceptance = (string) preg_replace('/^.*Release artifact of .*$/m', '', $acceptance);
         if (preg_match('/(?<![0-9A-Za-z.+-])v?' . preg_quote($target, '/') . '(?![0-9A-Za-z+-]|\.[0-9A-Za-z])/', $acceptance) !== 1 || !str_contains($acceptance, $sha)) {
             $this->fail(self::INPUT, 'The acceptance of the Lead does not name this version and the full commit SHA.');
         }
 
-        $clone = $work->clone($this->repository, $sha);
+        try {
+            $clone = $work->clone($this->repository, $sha);
+        } catch (RuntimeException $exception) {
+            $this->fail(self::INPUT, "The local clone does not have the commit: {$exception->getMessage()}");
+
+            return null;
+        }
         $files = array_map(static fn(array $entry): string => $entry[1], ReleaseArtifactVerifier::shipped($work->tree($clone, $sha)));
         preg_match_all('/\b([0-9a-f]{64})  (git|composer) (\S+)\s*$/m', $qualification, $lines, PREG_SET_ORDER);
         $hashes = [];
@@ -120,7 +132,8 @@ final class PublishedArtifactVerifier
     /** @param array<string, string> $expected */
     private function verifyPublication(string $target, string $sha, array $expected, Workspace $work): void
     {
-        $tagCause = $this->verifyTag($target, $sha, $work);
+        // Nothing else can be judged before the tag is correct.
+        $cause = $this->verifyTag($target, $sha, $work) ?? self::CHANNEL;
 
         $root = $work->path . '/consumer';
         mkdir($root);
@@ -131,11 +144,14 @@ final class PublishedArtifactVerifier
             'config' => ['preferred-install' => 'dist', 'source-fallback' => false, 'policy' => false, 'allow-plugins' => false],
         ], JSON_THROW_ON_ERROR));
         $this->evidence['Composer'] = trim($work->run(['composer', '--version', '--no-ansi', '--no-interaction'], $root));
-        $this->evidence['preferred install'] = trim($work->run(['composer', 'config', 'preferred-install', '--no-interaction'], $root));
+        preg_match_all('/^\[(preferred-install|source-fallback|policy|allow-plugins)\] (.+)$/m', $work->run(['composer', 'config', '--list', '--no-ansi', '--no-interaction'], $root), $settings);
+        foreach ($settings[1] as $index => $name) {
+            $this->evidence["Composer {$name}"] = $settings[2][$index];
+        }
         $this->evidence['channel'] = $this->channel === [] ? 'https://repo.packagist.org' : json_encode($this->channel, JSON_THROW_ON_ERROR);
 
         try {
-            $work->run(['composer', 'update', '--no-interaction', '--no-ansi', '--no-plugins', '--no-scripts', '--no-audit', '--no-progress'], $root);
+            $work->run(['composer', 'update', '--no-interaction', '--no-ansi', '--no-audit', '--no-progress'], $root);
         } catch (RuntimeException $exception) {
             $this->fail(self::UNDETERMINED, $exception->getMessage());
 
@@ -158,22 +174,20 @@ final class PublishedArtifactVerifier
         $this->evidence = [...$this->evidence, ...$facts];
 
         if (preg_replace('/^v/', '', $facts['installed version']) !== $target) {
-            $this->fail(self::CHANNEL, "Composer installed {$facts['installed version']}.");
+            $this->fail($cause, "Composer installed {$facts['installed version']}.");
         }
         if ($dist === []) {
-            $this->fail(self::CHANNEL, 'The channel offers no dist archive, and no decision allows a source-only release.');
+            $this->fail($cause, 'The channel offers no dist archive, and no decision allows a source-only release.');
         }
         if ($facts['installation mode'] !== 'dist') {
-            $this->fail(self::CHANNEL, "Composer installed from {$facts['installation mode']} instead of dist.");
+            $this->fail($cause, "Composer installed from {$facts['installation mode']} instead of dist.");
         }
         if ($source !== [] && self::repositoryName($facts['source URL']) !== self::repositoryName($this->origin)) {
-            $this->fail(self::CHANNEL, "The source is {$facts['source URL']} instead of {$this->origin}.");
+            $this->fail($cause, "The source is {$facts['source URL']} instead of {$this->origin}.");
         }
 
-        $cause = self::CHANNEL;
         foreach (['dist' => $dist, 'source' => $source] as $name => $offer) {
             if ($offer !== [] && $facts["{$name} reference"] !== $sha) {
-                $cause = $tagCause ?? self::CHANNEL;
                 $this->fail($cause, "The {$name} reference is {$facts["{$name} reference"]} instead of the qualified commit.");
             }
         }
@@ -181,7 +195,7 @@ final class PublishedArtifactVerifier
         $path = $package['install-path'] ?? null;
         $path = is_string($path) ? "{$root}/vendor/composer/{$path}" : '';
         if (!is_dir($path) || is_link($path)) {
-            $this->fail(self::CHANNEL, 'Composer copied no files of the package.');
+            $this->fail($cause, 'Composer copied no files of the package.');
 
             return;
         }
@@ -189,7 +203,7 @@ final class PublishedArtifactVerifier
         $this->verifyFiles((string) realpath($path), $expected, $cause);
     }
 
-    /** @return string|null why the reference of the channel can be another commit, or null when the tag is correct */
+    /** @return string|null the cause of every other problem, or null when the tag is correct */
     private function verifyTag(string $target, string $sha, Workspace $work): ?string
     {
         try {

@@ -23,11 +23,13 @@ if (count($arguments) !== 5) {
 }
 [, $target, $sha, $qualification, $acceptance] = array_values($arguments);
 
+$cause = PublishedArtifactVerifier::INPUT;
 try {
-    $result = (new PublishedArtifactVerifier(dirname(__DIR__, 2)))->verify($target, $sha, Workspace::read($qualification), Workspace::read($acceptance));
+    $texts = [Workspace::read($qualification), Workspace::read($acceptance)];
+    $cause = PublishedArtifactVerifier::UNDETERMINED;
+    $result = (new PublishedArtifactVerifier(dirname(__DIR__, 2)))->verify($target, $sha, ...$texts);
 } catch (RuntimeException $exception) {
-    fwrite(STDERR, "Not verified: {$exception->getMessage()}\n");
-    exit(1);
+    $result = ['failures' => [[$cause, $exception->getMessage()]], 'evidence' => []];
 }
 
 echo 'Published artifact of ' . ReleaseArtifactVerifier::PACKAGE . " {$target}, qualified at {$sha}\n\nEvidence:\n";
