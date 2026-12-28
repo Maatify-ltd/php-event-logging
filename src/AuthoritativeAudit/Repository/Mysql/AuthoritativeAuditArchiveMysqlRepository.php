@@ -14,7 +14,7 @@ use PDO;
 use PDOException;
 
 /**
- * Uses the MySQL tables `maa_event_logging_authoritative_audit_log` and
+ * Uses the tables `maa_event_logging_authoritative_audit_log` and
  * `maa_event_logging_authoritative_audit_log_archive`.
  *
  * @internal
@@ -25,7 +25,7 @@ final readonly class AuthoritativeAuditArchiveMysqlRepository implements Authori
 
     public function __construct(PDO $pdo)
     {
-        $this->events = new EventArchive($pdo, 'maa_event_logging_authoritative_audit_log');
+        $this->events = new EventArchive($pdo, 'maa_event_logging_authoritative_audit_log', 'idx_auth_audit_log_time');
     }
 
     /** The outbox worker can copy an event again after it was moved. The archive then keeps the row that it has. */

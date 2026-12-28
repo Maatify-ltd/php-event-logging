@@ -221,8 +221,12 @@ final class DeliveryOperationsArchiveReadTest extends TestCase
         for ($i = 0; $i < 4; ++$i) {
             $recorder->record('email', 'send', 'failed', $i, metadata: $metadata, errorMessage: str_repeat('🙂', 16383));
         }
-        // The event is larger than the sort buffer of the server, so sorting it as a whole would fail.
-        $sizes = $this->pdo->query('SELECT MIN(JSON_STORAGE_SIZE(metadata) + LENGTH(error_message)) > @@sort_buffer_size FROM ' . self::EVENTS);
+        // The event is larger than the sort buffer, so sorting it as a whole would fail in MySQL. MariaDB has a larger buffer.
+        if (MysqlTestDatabase::isMariaDb($this->pdo)) {
+            $this->pdo->exec('SET SESSION sort_buffer_size = 100000');
+        }
+        $size = MysqlTestDatabase::isMariaDb($this->pdo) ? 'LENGTH(metadata)' : 'JSON_STORAGE_SIZE(metadata)';
+        $sizes = $this->pdo->query("SELECT MIN($size + LENGTH(error_message)) > @@sort_buffer_size FROM " . self::EVENTS);
         $this->assertNotFalse($sizes);
         $this->assertSame(1, $sizes->fetchColumn());
         $read = static function (DeliveryOperationsReader $reader) use ($metadata): array {

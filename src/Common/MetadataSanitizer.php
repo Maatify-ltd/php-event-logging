@@ -11,8 +11,8 @@ final class MetadataSanitizer
 {
     private const array DEFAULT_PARTS = ['password', 'token', 'secret', 'key', 'authorization', 'cookie'];
 
-    /** Nested levels that a MySQL JSON column accepts. */
-    private const int MAX_DEPTH = 100;
+    /** Nested levels that the JSON columns of all supported databases accept. MariaDB 11.4 has the lowest limit. */
+    private const int MAX_DEPTH = 31;
 
     /** Limits the work when the same array occurs in many places. */
     private const int MAX_VALUES = 100_000;
@@ -32,7 +32,7 @@ final class MetadataSanitizer
      * @param list<string>|null $sensitiveKeys Parts of key names, matched in any letter case. They replace all default
      *     rules. Null uses the default rules.
      * @return array<TKey, mixed>
-     * @throws JsonException When the arrays have more than 100 nested levels, as an array that contains itself always
+     * @throws JsonException When the arrays have more than 31 nested levels, as an array that contains itself always
      *     has, or more than 100,000 values. The values of a redacted key do not count.
      */
     public static function sanitize(array $metadata, ?array $sensitiveKeys = null): array
@@ -53,7 +53,7 @@ final class MetadataSanitizer
     private static function redact(array $metadata, ?array $sensitiveKeys, int $depth, int &$values): array
     {
         if ($depth > self::MAX_DEPTH) {
-            throw new JsonException('Metadata has more than 100 nested levels or contains itself');
+            throw new JsonException('Metadata has more than 31 nested levels or contains itself');
         }
 
         $result = [];

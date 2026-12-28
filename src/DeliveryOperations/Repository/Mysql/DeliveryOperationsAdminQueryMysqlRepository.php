@@ -23,7 +23,7 @@ use Maatify\PhpPersistence\Pagination\Exception\PaginationExecutionException;
 use Maatify\PhpPersistence\Pagination\Repository\PdoPaginator;
 use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 
-/** Reads admin pages from the MySQL table `maa_event_logging_delivery_operations`, and from its archive table if the host wants it. */
+/** Reads admin pages from the table `maa_event_logging_delivery_operations`, and from its archive table if the host wants it. */
 final class DeliveryOperationsAdminQueryMysqlRepository implements DeliveryOperationsAdminQueryInterface
 {
     private PdoPaginator $paginator;

@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `DeliveryOperationsRetries`, which tells the host when to try a failed delivery again, and finds the deliveries that failed permanently. Create it with `DeliveryOperationsFactory::createRetries()`, or take it from `EventLoggingBindings` with five attempts. The host still sends. For this, DeliveryOperations events have the new optional `deliveryId`, which `record()` and `RecordDeliveryOperationCommand` take directly before `scheduledAt`, and which the DTOs, the cursor query and the Admin Query request have as well. Code that passes these arguments by position must change. `DeliveryStatusEnum` has the new case `SENDING`. A table that already exists needs `ALTER TABLE maa_event_logging_delivery_operations ADD COLUMN delivery_id VARCHAR(64) COLLATE utf8mb4_bin NULL AFTER attempt_no, ADD INDEX idx_delivery_ops_delivery (delivery_id, id), ADD INDEX idx_delivery_ops_status_scheduled (status, scheduled_at)`, and an archive table needs the same with its own index names.
 - The archiver of DeliveryOperations keeps an old event a little longer when the retries need it to see that its delivery is finished.
 - Added the section "Show events in your application" to the Usage Guide, and `examples/20-admin-endpoint.php`. They show the permission check, the filters of a query string, the status codes, reports and a CSV export in a host application.
+- Added support for MariaDB from version 11.4, with the same code and schema files as for MySQL. CI tests 11.4, 11.8 and 12.3. For this, metadata and payloads may have at most 31 nested levels on every database.
+- The outbox worker, the archivers and the delivery retries start their own transaction again when it fails only because of a deadlock or a row that another connection changed. They try it up to five times in all.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 
@@ -51,7 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replaced the integration guides, the examples plan and the domain READMEs with one Usage Guide, `docs/guides/USAGE_GUIDE.md`.
 - Documented the contract of every class, interface and enum in `src/`, and corrected `@throws`: the package raises the Admin Query argument exceptions only in the request DTO constructors, not in `paginate()`.
 - Declared `ext-mbstring`, which the Recorders already used. `maatify/php-persistence` also requires `ext-pdo_mysql`.
-- The minimum supported version is MySQL 8.0, and CI tests 8.0 and 8.4.
+- The minimum supported version of MySQL is 8.0, and CI tests 8.0 and 8.4.
 - Raised the minimum supported PHP contract from `^8.2` to `^8.4` and aligned the Composer platform baseline and CI matrix.
 - Extracted domain-specific shared internal row hydration mappers, while preserving primitive `find()` and `read()` behavior.
 - Corrected primitive `find()` cursor placeholders for native PDO prepared statements without changing cursor semantics in affected domains.
@@ -77,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `AuditTrail`: the referrer fields moved to the end.
   - `BehaviorTrace`, `DiagnosticsTelemetry` and `DeliveryOperations`: `metadata` now comes directly before `correlationId`. In `DeliveryOperations`, the dates moved behind `requestId`.
   - `SecuritySignals`: the order is the same, and `actorId` is now optional.
-- The database connection must use strict SQL mode. Without it, MySQL can change a value that does not fit its column and store it without an error.
+- The database connection must use strict SQL mode. Without it, the database can change a value that does not fit its column and store it without an error.
 - Cursor and Admin Query dates whose UTC year is below 0 or above 9999 are rejected. With native prepared statements they used to return an empty or wrong result without an error, and with emulated ones a storage exception.
 - `AuthoritativeAudit` rejects unknown risk levels and unusable actor types. It no longer removes spaces around them, so a risk level with spaces is rejected and an actor type keeps them.
 - Hydration raises the domain storage exception for a missing required value, an integer that PHP cannot represent, or a date that does not exist, instead of inventing or coercing it. JSON lists are returned instead of `null`.
@@ -88,9 +90,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The cursor and Admin Query repositories no longer accept a policy. Remove that argument. The policy interfaces are unchanged and apply only to recording.
 - Storage exceptions use the `MAATIFY_ERROR` code instead of `DATABASE_CONNECTION_FAILED`, and their `defaultErrorCode()` is now `protected`. Call `getErrorCode()` instead.
 - `DiagnosticsTelemetry` stores missing or empty metadata as `{}` instead of SQL `NULL`, so it is returned as an empty array, as in the other fail-open domains.
-- `AuthoritativeAudit` throws `AuthoritativeAuditStorageException` when an object in the payload throws while it is encoded. The original exception used to reach the caller unchanged. The default policy rejects a payload with more than 100 nested levels, which includes an array that contains itself.
+- `AuthoritativeAudit` throws `AuthoritativeAuditStorageException` when an object in the payload throws while it is encoded. The original exception used to reach the caller unchanged. The default policy rejects a payload with more than 31 nested levels, which includes an array that contains itself.
 - `metadata` of `AuditTrailRecordDTO`, `SecuritySignalRecordDTO`, `BehaviorTraceRecordDTO`, `DiagnosticsTelemetryRecordDTO` and `DeliveryOperationRecordDTO` is JSON text instead of an array, and never null. A custom writer stores it as it is. The metadata that a host records and reads stays an array.
-- `MetadataSanitizer::sanitize()` throws `JsonException` for more than 100 nested levels or 100,000 values. The recorders therefore replace metadata with more than 100,000 values in its arrays and report it, even when a custom policy allows its size.
+- `MetadataSanitizer::sanitize()` throws `JsonException` for more than 31 nested levels or 100,000 values. The recorders therefore replace metadata with more than 100,000 values in its arrays and report it, even when a custom policy allows its size.
 - `actorType` of `SecuritySignalsViewDTO`, and `actorType` and `targetType` of `AuthoritativeAuditViewDTO`, are no longer nullable. They were never null in a returned event.
 - A negative `DiagnosticsTelemetry` duration is recorded as null instead of 0, and a blank `SecuritySignals` severity, which is recorded as `INFO`, is reported to the fallback logger.
 - The default policies of `AuditTrail` and `SecuritySignals` keep an actor type that the package does not list, in upper case, instead of recording it as `ANONYMOUS`. `SecuritySignals` also keeps an unlisted severity such as `HIGH` instead of recording it as `INFO`.
@@ -104,8 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Storage failures are detected under every PDO error mode, not only `ERRMODE_EXCEPTION`. This includes a fetch that fails part-way, which used to look like the end of the result.
 - `AuditTrail` `paginate()` reports an invalid stored row as `AuditTrailStorageException` instead of an internal exception.
 - In the five non-authoritative domains, text longer than its column or with invalid UTF-8 no longer loses the event. This includes a `DiagnosticsTelemetry` severity under the default policy.
-- `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by MySQL in strict SQL mode.
-- Metadata with more than 100 nested levels, metadata that contains itself, and metadata with an object that throws while it is encoded no longer lose the event. They are replaced with an error marker and reported. Metadata is encoded only once, so what was checked is what is stored.
+- `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by the database in strict SQL mode.
+- Metadata with more than 31 nested levels, metadata that contains itself, and metadata with an object that throws while it is encoded no longer lose the event. They are replaced with an error marker and reported. Metadata is encoded only once, so what was checked is what is stored.
 - A `DiagnosticsTelemetry` duration above its column is recorded as null and no longer loses the event.
 - Invalid UTF-8 is replaced with `?` whatever `mb_substitute_character()` the host has set.
 - The `SecuritySignals` warning about a replaced severity reports the severity as it is stored, also when a custom policy returns one that is too long.

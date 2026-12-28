@@ -16,7 +16,7 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the providers of the recorders and of the readers with MySQL storage. */
+/** Builds the providers of the recorders and of the readers with storage in MySQL or MariaDB. */
 final class EventLoggingProviderFactory
 {
     /**

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Changes one part of src/ in many small ways and checks that the tests notice, on a disposable MySQL server.
+# Changes one part of src/ in many small ways and checks that the tests notice, on a disposable database server.
 # Usage: bash tests/Infrastructure/mutation.sh PART [INFECTION_OPTION...]
 # PART is the directory of a domain, such as AuditTrail, or Shared for every other directory of src/.
 

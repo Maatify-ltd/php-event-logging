@@ -46,6 +46,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-020-ARCHIVING-AND-RETENTION.md` | Current | Moving old events to an archive, reading them there, and deleting events |
 | `./docs/decisions/EL-DEC-021-DELIVERY-RETRIES.md` | Current | Attempts, waits and claims of failed deliveries |
 | `./docs/decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md` | Current | Minimum coverage and mutation score of the tests |
+| `./docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md` | Current | Supported databases and what stays equal between them |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
 | `./docs/architecture/DEFERRED_SCOPE.md` | Future | Capabilities that are still missing before the first release, and what always belongs to the host |
 | `./docs/roadmap/ADMIN_QUERY_API_ROADMAP.md` | Future | Phases 5 and 6 of Admin Query. Phase 5 is complete, and the host check of Phase 6 remains. EL-DEC-017 requires both before the first release |

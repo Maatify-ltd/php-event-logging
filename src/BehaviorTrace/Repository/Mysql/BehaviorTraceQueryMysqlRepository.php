@@ -17,7 +17,7 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 use PDO;
 use PDOException;
 
-/** Reads behavior trace events from the MySQL table `maa_event_logging_behavior_trace`, and from its archive table if the host wants it. */
+/** Reads behavior trace events from the table `maa_event_logging_behavior_trace`, and from its archive table if the host wants it. */
 final class BehaviorTraceQueryMysqlRepository implements BehaviorTraceQueryInterface
 {
     private BehaviorTraceRowMapper $mapper;

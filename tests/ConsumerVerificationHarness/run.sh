@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Installs the package into a clean consumer project twice, each time with its own disposable MySQL server.
+# Installs the package into a clean consumer project twice, each time with its own disposable database server.
 
 set -euo pipefail
 

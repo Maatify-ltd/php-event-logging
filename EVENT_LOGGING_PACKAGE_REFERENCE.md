@@ -6,7 +6,7 @@ This is the only canonical reference for the public API and behavior of `maatify
 
 The package is in **Development / Pre-Stable**. Its name is registered on [Packagist](https://packagist.org/packages/maatify/php-event-logging), but no version has been published. Until the first Stable release, any contract may change or be removed, also between RC versions, as [EL-DEC-008](docs/decisions/EL-DEC-008-PRE-STABLE-CONTRACT-FREEDOM.md) states. `maatify/event-logging` `v1.0.0` is the package's predecessor and not a compatibility target.
 
-The package is a framework-agnostic library. It records events in six separate logging domains, stores them in MySQL and reads them back. The host supplies the database connection, the clock, the identifiers and, optionally, a PSR-3 logger.
+The package is a framework-agnostic library. It records events in six separate logging domains, stores them in MySQL or MariaDB and reads them back. Where this document says MySQL, it also means MariaDB, unless it names a difference. The host supplies the database connection, the clock, the identifiers and, optionally, a PSR-3 logger.
 
 ## 2. Runtime dependencies
 
@@ -14,7 +14,7 @@ The package is a framework-agnostic library. It records events in six separate l
 
 | Dependency | Purpose |
 |---|---|
-| `ext-json`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` | Metadata encoding, text limits in characters, access to MySQL |
+| `ext-json`, `ext-mbstring`, `ext-pdo`, `ext-pdo_mysql` | Metadata encoding, text limits in characters, access to MySQL or MariaDB |
 | `maatify/exceptions` | Base classes of the package exceptions |
 | `maatify/php-persistence` | Admin Query pagination |
 | `maatify/shared-common` | `ClockInterface` and `SystemClock` |
@@ -153,7 +153,7 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 | Method | Result |
 |---|---|
-| `MetadataSanitizer::sanitize(array $metadata, array $sensitiveKeys = …)` | The array with `[redacted]` in place of every value whose key is sensitive, including keys of nested arrays. By default, these are the keys that the [five fail-open domains](#metadata-and-secrets) redact. The given array does not change. Throws `JsonException` when the arrays have more than 100 nested levels, as an array that contains itself always has, or more than 100,000 values. What is under a redacted key or in an object is not examined and does not count |
+| `MetadataSanitizer::sanitize(array $metadata, array $sensitiveKeys = …)` | The array with `[redacted]` in place of every value whose key is sensitive, including keys of nested arrays. By default, these are the keys that the [five fail-open domains](#metadata-and-secrets) redact. The given array does not change. Throws `JsonException` when the arrays have more than 31 nested levels, as an array that contains itself always has, or more than 100,000 values. What is under a redacted key or in an object is not examined and does not count |
 | `UrlSanitizer::sanitize(string $url, array $sensitiveKeys = …)` | The URL without its fragment. Credentials and the values of sensitive query keys, including nested keys, become `[redacted]`. A key also matches with `_` in place of every dot, space and `[`, because PHP can turn them into it. Parameters end at `&` and at the characters of PHP's `arg_separator.input`, and are joined with `&`. The other parameters stay in their order, repeated ones included, and the query is encoded again. The path is not changed. A URL that cannot be parsed becomes `[redacted]` |
 | `UrlSanitizer::sanitizePath(string $url, array $sensitiveKeys = …)` | Only the path. The segment after a marker segment becomes `[redacted]` |
 
@@ -291,7 +291,7 @@ Text is cut to its column size, counted in characters:
 | DeliveryOperations error message | 16,383 |
 
 - The five fail-open recorders replace invalid UTF-8 with `?`.
-- AuthoritativeAudit does not repair text. MySQL in strict SQL mode rejects invalid UTF-8 that remains after the cut, and the storage exception reaches the caller. It rejects a blank or longer actor type instead of cutting it.
+- AuthoritativeAudit does not repair text. The database in strict SQL mode rejects invalid UTF-8 that remains after the cut, and the storage exception reaches the caller. It rejects a blank or longer actor type instead of cutting it.
 - The BehaviorTrace and DiagnosticsTelemetry recorders store the actor type and severity exactly as the policy returns them. The default policies fit them to their columns, and a custom policy must do the same.
 
 ### Actor types, severities and risk levels
@@ -309,14 +309,14 @@ Under the default policies:
 
 DeliveryOperations stores the channel, operation type and status as given. Its enums list common values and do not restrict text.
 
-A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 milliseconds is recorded as null and reported to the fallback logger. A DeliveryOperations attempt number above 4,294,967,295, or a date that MySQL does not accept, such as one whose UTC year is below 0 or above 9999, has no safe replacement, so the event is not stored.
+A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 milliseconds is recorded as null and reported to the fallback logger. A DeliveryOperations attempt number above 4,294,967,295, or a date that the database does not accept, such as one whose UTC year is below 0 or above 9999, has no safe replacement, so the event is not stored.
 
 ### Metadata and secrets
 
 The host must not pass secrets. The package recognizes them only by array key, including the keys of nested arrays. It does not inspect other values, free text or objects, although JSON encoding can include the properties of an object.
 
 - **The five fail-open domains** replace a value with `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, in any letter case, or names a one-time code or a session secret.
-- **AuthoritativeAudit** stores the payload as given. Its default policy rejects a payload when a key contains `password`, `secret` or `token`, in any letter case, when a key names a one-time code or a session secret, or when the arrays have more than 100 nested levels, as an array that contains itself always has.
+- **AuthoritativeAudit** stores the payload as given. Its default policy rejects a payload when a key contains `password`, `secret` or `token`, in any letter case, when a key names a one-time code or a session secret, or when the arrays have more than 31 nested levels, as an array that contains itself always has.
 
 #### Names of one-time codes and session secrets
 
@@ -337,11 +337,11 @@ A key names such a secret when its last words are in this table. Words can be jo
 
 #### Limits
 
-The default policies accept up to 65,535 bytes of encoded metadata in AuditTrail and SecuritySignals, and 65,536 bytes in BehaviorTrace, DiagnosticsTelemetry and DeliveryOperations. Whatever the policy allows, metadata may have at most 100 nested levels, which is the limit of MySQL, and 100,000 values in its arrays. What is under a redacted key does not count. Values that objects encode to count toward the nested levels and the encoded size, but not toward the 100,000 values. The package cannot protect the process from metadata whose JSON does not fit in memory. Metadata that exceeds a limit, contains itself, or cannot be encoded, for example because an object in it throws, is replaced as a whole with an object that has an `error` key. The event is still recorded, and the fallback logger receives a warning. Missing or empty metadata is returned as an empty array. When a custom policy accepts metadata with a key longer than 65,535 bytes, MySQL rejects it and the event is not stored.
+The default policies accept up to 65,535 bytes of encoded metadata in AuditTrail and SecuritySignals, and 65,536 bytes in BehaviorTrace, DiagnosticsTelemetry and DeliveryOperations. Whatever the policy allows, metadata may have at most 31 nested levels, which is the lowest limit of the supported databases, and 100,000 values in its arrays. What is under a redacted key does not count. Values that objects encode to count toward the nested levels and the encoded size, but not toward the 100,000 values. The package cannot protect the process from metadata whose JSON does not fit in memory. Metadata that exceeds a limit, contains itself, or cannot be encoded, for example because an object in it throws, is replaced as a whole with an object that has an `error` key. The event is still recorded, and the fallback logger receives a warning. Missing or empty metadata is returned as an empty array. When a custom policy accepts metadata with a key longer than 65,535 bytes, MySQL rejects it and the event is not stored. MariaDB accepts it.
 
-AuthoritativeAudit has no size limit of its own, but a payload with a key longer than 65,535 bytes fails as a storage failure. `max_allowed_packet` of the server also limits a payload, both as JSON text and in the form in which MySQL stores it. The stored form, which `JSON_STORAGE_SIZE()` measures, can be several times larger than the text when the payload has many small values. Recording a larger payload fails. MySQL returns JSON with added spaces, so a payload just below the limit can be stored and still be too large to read. MySQL then cuts it without an error, and `changes` is null although the payload is stored, until the limit is raised. Keep payloads well below the limit. The time and memory that a payload needs grow with its complete JSON, in which an array that is used several times appears each time.
+AuthoritativeAudit has no size limit of its own, but on MySQL, a payload with a key longer than 65,535 bytes fails as a storage failure. `max_allowed_packet` of the server also limits a payload, both as JSON text and in the form in which MySQL stores it. MariaDB stores the text itself, so only the text counts there. The stored form of MySQL, which `JSON_STORAGE_SIZE()` measures, can be several times larger than the text when the payload has many small values. Recording a larger payload fails. MySQL returns JSON with added spaces, so a payload just below the limit can be stored and still be too large to read. MySQL then cuts it without an error, and `changes` is null although the payload is stored, until the limit is raised. MariaDB adds no spaces and returns such a payload whole. Keep payloads well below the limit. The time and memory that a payload needs grow with its complete JSON, in which an array that is used several times appears each time.
 
-MySQL sorts the events of AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry together with their metadata. A custom policy that accepts more metadata than the default must therefore keep each event below `sort_buffer_size` of the server, 256 KB by default. Otherwise reading that domain can fail with a storage exception, also for other events. The stored form counts here too, not the length of the JSON text that the policy receives. This does not apply to the payload of AuthoritativeAudit or the metadata of DeliveryOperations, which are read after the sort.
+MySQL sorts the events of AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry together with their metadata. A custom policy that accepts more metadata than the default must therefore keep each event below `sort_buffer_size` of the server, 256 KB by default. Otherwise reading that domain can fail with a storage exception, also for other events. The stored form counts here too, not the length of the JSON text that the policy receives. MariaDB has no such limit. This does not apply to the payload of AuthoritativeAudit or the metadata of DeliveryOperations, which are read after the sort.
 
 AuditTrail passes `referrerPath` through `UrlSanitizer::sanitizePath()` with the default markers.
 
@@ -362,7 +362,7 @@ A report describes a failure by these context keys:
 | `exception_class` | The class of the exception that the recorder caught |
 | `exception_code` | Its code, when it is an integer |
 | `sqlstate` | The SQLSTATE of the `PDOException` behind it, when there is one |
-| `driver_code` | The MySQL error number of the same `PDOException`, when it has one |
+| `driver_code` | The error number of the database from the same `PDOException`, when it has one |
 
 These other keys can appear:
 
@@ -406,7 +406,7 @@ A writer is an implementation of the domain's storage interface: `AuthoritativeA
 
 - Actor, entity, subject and target each have a type filter and an ID filter, such as `actorType` and `actorId`. An ID filter, `deliveryId` included, accepts an integer or text. An ID that is not [valid](#host-identifiers) throws `{Domain}InvalidArgumentException`.
 - Every query also accepts `after` and `before`, which are inclusive. Filters compare the whole value and are combined with AND.
-- A date or cursor time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`, because MySQL cannot compare it.
+- A date or cursor time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`, because the database cannot compare it.
 - Other text is compared with the collation of the shipped tables, `utf8mb4_unicode_ci`. It ignores letter case, accents and spaces at the end, so `admin` finds `ADMIN`. It also treats some other different characters as equal, such as two emoji, or a full-width and an ordinary letter, and it ignores some invisible characters. A result can therefore contain a value that differs from the filter.
 - To continue with older events, pass the time and ID of the last event as `cursorOccurredAt` and `cursorId`. A query with only one of them throws `{Domain}InvalidArgumentException`.
 - The default `limit` is 50. A limit below 1 becomes 1, and there is no upper limit.
@@ -460,7 +460,7 @@ Rules for `metadataFilters`:
 
 - A path is `$` followed by one to five keys, each written as `.` and then letters `A-Z` or `a-z`, digits or `_`, such as `$.order.id`. It has at most 64 bytes. Every part is an object key, so array positions, wildcards and keys such as `a-b` are not supported.
 - The value is a string, integer, float, boolean or null that can be encoded as JSON. Arrays, objects, invalid UTF-8, `INF` and `NAN` are rejected.
-- The path must exist, and its value must contain the filter value in the sense of MySQL's `JSON_CONTAINS()`. A scalar matches an equal scalar, or an array that has it as an element. The text `'1'` does not match the number `1`, but `1.0` does. Text matches only the same characters, including letter case, accents and spaces, and not a part of a longer string.
+- The path must exist, and its value must contain the filter value in the sense of the database's `JSON_CONTAINS()`. A scalar matches an equal scalar, or an array that has it as an element. The text `'1'` does not match the number `1`, but `1.0` does. Text matches only the same characters, including letter case, accents and spaces, and not a part of a longer string.
 - The value null matches a JSON `null` that is stored at the path. It does not match a missing path or an event without metadata. SQL `NULL` in a column is a different state, which only `nullStateFilters` tests.
 
 Some of these columns have no index. The host decides who may run such a query on a large table.
@@ -543,7 +543,7 @@ A list starts with the highest count, and equal counts are ordered by value, nul
 - The periods are those of the clock and calendar of the time zone: `HOUR`, `DAY`, `WEEK` from Monday, and `MONTH`. A day on which the clock changes is shorter or longer than 24 hours, usually 23 or 25, and it starts later than 00:00 when the clock skips midnight. An hour that happens twice gives two periods.
 - Rarely, a clock changes in the middle of an hour, or goes back to midnight or to the day before. An event close to such a change can be counted in the period before or after, but no event is lost or counted twice.
 - The first period contains `after` and the last one contains `before`. The `start` of the first one can be earlier than `after`, but only events inside the range are counted. A period without events has 0.
-- MySQL has no 29 February in the year 0. A trend counts events from January and February of that year one day too late.
+- The database has no 29 February in the year 0. A trend counts events from January and February of that year one day too late.
 
 ## 10. Stored events
 
@@ -573,7 +573,7 @@ Reading a row follows these rules:
 - The pending table keeps the class and codes of the last failure, or a fixed text of the package, and never the message of the database.
 - `run()` throws `AuthoritativeAuditStorageException` when a database cannot be reached or the pending table cannot be used. This does not count as an attempt. Events that were already copied stay copied.
 - Each event has its own transaction. Both connections must therefore be in autocommit mode without an open transaction. Otherwise `run()` and `retrySetAside()` throw before they change anything.
-- With `$logPdo`, the log can be in another database. The outbox and the pending table are always on `$pdo`. An event that is larger than `max_allowed_packet` of the log's server allows then counts as a failed attempt, with the text `The event is larger than max_allowed_packet of the log allows.` The limit of the `$pdo` server applies too. An event that this server cannot return whole also counts as a failed attempt, with the codes `22032 3140`.
+- With `$logPdo`, the log can be in another database. The outbox and the pending table are always on `$pdo`. An event that is larger than `max_allowed_packet` of the log's server allows then counts as a failed attempt, with the text `The event is larger than max_allowed_packet of the log allows.` The limit of the `$pdo` server applies too. An event that MySQL cannot return whole also counts as a failed attempt, with the codes `22032 3140`. MariaDB returns it whole.
 - The database account of the worker needs `SELECT` on the outbox, `SELECT`, `UPDATE` and `DELETE` on the pending table, and `SELECT`, `INSERT` and `UPDATE` on the log. The recorder needs only `INSERT` on the outbox and the pending table.
 - One worker copies events in the order in which they were recorded, and those that wait for another attempt come after the others. Events that `retrySetAside()` returned take their original place again. Several workers together keep no order. An event that is copied late can lie behind the cursor of a [cursor read](#8-cursor-reads).
 
@@ -599,7 +599,7 @@ All events of one delivery have the same `deliveryId`, which the host chooses. T
 - Recording fails open. When the event of a failure that the host records itself is lost, the package does not know about it. `claimDue()` can return the first attempt as well: record `RETRYING` with `attemptNo` 0 and the time at which it is due.
 - Each claim has its own transaction. The connection must be in autocommit mode without an open transaction. Otherwise `claimDue()` throws `DeliveryOperationsStorageException` while it is iterated, and claims nothing more. The connection must also reach the database that records the events, not a replica.
 - The database account needs `SELECT`, `INSERT` and `UPDATE` on `maa_event_logging_delivery_operations`. `UPDATE` is only for the lock, and no event is changed. `failedPermanently()` needs only `SELECT`.
-- When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`. With `STATEMENT`, `claimDue()` throws and claims nothing.
+- When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`, the default of MariaDB. With `STATEMENT`, `claimDue()` throws and claims nothing.
 - Archived events are not looked at. Moving or deleting events of a delivery that still waits can end its retries or repeat an attempt, so archive only events that are older than all attempts of a delivery take.
 - `claimDue()` looks at all past `RETRYING` and `SENDING` events in the table, so it takes longer as they grow in number. The [archiver](#archiving-and-retention) keeps the table small.
 
@@ -629,11 +629,11 @@ An archiver moves old events of its domain to an archive table and deletes event
 - Events are handled in batches of up to 1000, each with its own transaction, so a failure or a crash leaves every event in exactly one table. When a run fails, it throws, the batches before the failure stay done, and the next run continues. The connection must be in autocommit mode without an open transaction. Otherwise the methods throw before they change anything.
 - Several runs can work at the same time. A recorder does not wait for a run.
 - The database account needs `SELECT` and `DELETE` on both tables, and `INSERT` on the archive table. In AuthoritativeAudit, it needs no `DELETE` on the archive table.
-- When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`. With `STATEMENT`, every run throws and changes nothing.
+- When the server writes a binary log, its `binlog_format` must be `ROW`, the default of MySQL, or `MIXED`, the default of MariaDB. With `STATEMENT`, every run throws and changes nothing.
 - Do not empty the original table with `TRUNCATE`. It restarts the IDs, and an event whose ID the archive already has cannot be moved.
 - The outbox worker can copy an AuthoritativeAudit event to the log again after it was archived, such as when the host [rebuilds the log](docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance). When `archive()` reaches such an event, by the same age and limit as any other, it only removes the event from the log, counts it in `events`, and leaves the archived one as it is. Until then, a reader that includes the archive returns and counts the event twice.
 
-A reader from `{Domain}Factory::createReader($pdo, includeArchive: true)` reads both tables as if they were one: `paginate()` and its totals, `find()`, `read()`, `summarize()` and `trend()`. The archive table must then exist. Without the option, a reader uses only the original table, and an event disappears from its results when it is moved. A late page takes longer with the archive, because MySQL first collects all events up to that page from both tables.
+A reader from `{Domain}Factory::createReader($pdo, includeArchive: true)` reads both tables as if they were one: `paginate()` and its totals, `find()`, `read()`, `summarize()` and `trend()`. The archive table must then exist. Without the option, a reader uses only the original table, and an event disappears from its results when it is moved. A late page takes longer with the archive, because the database first collects all events up to that page from both tables.
 
 ### DTOs
 
@@ -672,9 +672,18 @@ Database failures become storage exceptions under every PDO error mode, includin
 
 ## 12. Database schema
 
-The package supports MySQL only, from version 8.0. It is tested on 8.0 and 8.4. MySQL 5.7 is not supported. It has one SQL file per domain in `schema/`, and one for each optional [archive table](#archiving-and-retention); the [schema index](schema/README.md) lists the files and tables. The host applies them with its own migration tool, because the package never changes the database structure. The connection must use the `utf8mb4` character set and strict SQL mode, `STRICT_TRANS_TABLES` or `STRICT_ALL_TABLES`. Strict mode is the default of MySQL 8.0 and 8.4. Without it, MySQL changes a value that does not fit its column and stores it without an error. Neither the fallback logger nor AuthoritativeAudit can notice that.
+The package supports MySQL from version 8.0 and MariaDB from version 11.4, as [EL-DEC-023](docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided. It is tested on MySQL 8.0 and 8.4, and on MariaDB 11.4, 11.8 and 12.3. MySQL 5.7 and older versions of MariaDB are not supported. Both databases use the same files, and the host configures nothing for either. The package has one SQL file per domain in `schema/`, and one for each optional [archive table](#archiving-and-retention); the [schema index](schema/README.md) lists the files and tables. The host applies them with its own migration tool, because the package never changes the database structure. The connection must use the `utf8mb4` character set and strict SQL mode, `STRICT_TRANS_TABLES` or `STRICT_ALL_TABLES`. Strict mode is the default of all supported versions. Without it, the database changes a value that does not fit its column and stores it without an error. Neither the fallback logger nor AuthoritativeAudit can notice that.
 
 The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the collation `utf8mb4_bin`. All other text uses `utf8mb4_unicode_ci`.
+
+The archivers and the [delivery retries](#delivery-retries) name the indexes `idx_*_time` and `idx_delivery_ops_delivery` in their queries. Keep these indexes and their names, or these calls throw a storage exception.
+
+A host can notice these differences between MariaDB and MySQL:
+
+- MariaDB keeps a JSON value as the text that the package wrote. MySQL sorts the keys of an object, so the keys of `metadata` and `changes` can have another order.
+- The size limits for [keys, stored payloads and sorting](#limits) apply only to MySQL.
+- In a [metadata filter](#request), MariaDB compares numbers only approximately. Numbers that differ by less than about 0.000000000001 are equal to it, so `0` also matches `0.0000000000001`. Neighboring integers above 9,007,199,254,740,992, or below the same negative number, can be equal to it as well.
+- MariaDB 11.4 and 11.8 find text in a metadata filter only when it was stored with the same JSON escapes. The package always uses the default escapes of `json_encode()`, so this matters only for rows that something else wrote.
 
 ## 13. Extension points
 

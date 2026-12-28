@@ -11,7 +11,7 @@ resolution therefore uses `composer update`; the generated lock file is temporar
 
 - PHP 8.4, 8.5 or 8.6 with `ext-json`, `ext-mbstring` and `pdo_mysql`.
 - Composer 2.10 or later. CI pins 2.11.3.
-- Docker with Docker Compose, for the gates that use MySQL: Integration, Coverage, Mutation testing and the Consumer
+- Docker with Docker Compose, for the gates that use a database: Integration, Coverage, Mutation testing and the Consumer
   Verification Harness. The PHP test runner itself never runs in Docker.
 - Xdebug, for the Coverage and Mutation testing gates only, and `ext-pcntl` for Mutation testing.
 - `actionlint` for the workflow gate.
@@ -32,7 +32,7 @@ Run the commands from the repository root, after
 | Dependency audit | `composer audit --no-interaction --abandoned=fail` | Quality |
 | Unit | `composer test:unit` | Latest, Lowest |
 | Regression, including the schema and PHP range checks | `composer test:regression` | Latest, Lowest |
-| Integration on real MySQL | `composer test:integration` | Integration, Lowest |
+| Integration on real MySQL and MariaDB | `composer test:integration` | Integration, Lowest |
 | [Coverage](#coverage-and-mutation-testing) of all suites | `composer test:coverage` | Coverage |
 | [Mutation testing](#coverage-and-mutation-testing), for each part of `src/` | `composer test:mutation -- <part>` | Mutation Testing |
 | Consumer Verification Harness and examples | `composer test:consumer` | Consumer Verification Harness |
@@ -59,19 +59,19 @@ These rules apply to every change. A new domain, filter, exception or extension 
 | Policies and sanitizers | Allowed and normalized values, rejected input, metadata size limits, and the treatment of secrets that the [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) gives each domain in metadata, payloads, URL queries and URL paths |
 | Recorders | Both ways to record, one-time codes and session secrets that never reach a writer, the injected clock, the policy and sanitizers applied before writing, and the DTO that reaches the writer |
 | Factories, providers and container definitions | In all six domains, each one builds the right reader, which reads the table of its domain on the host's connection. Each one also builds the right recorder and passes on the host's connection, clock and policy, where it accepts one. The five fail-open domains also receive the optional logger, and AuthoritativeAudit accepts none |
-| Outbox worker | On real MySQL: a recorded event becomes readable with every value unchanged, no committed event is missed, copying twice leaves one row, a failed event is tried again and then set aside without stopping the others, a held event is skipped, and an unreachable database counts no attempt |
-| Archiving and retention | On real MySQL: only events older than the given age are moved or deleted, a moved event keeps every value, a failed batch changes nothing and keeps the batches before it, nothing is moved to an archive table with different columns, a held event is skipped, two runs at the same time share the events, and neither a run nor a recorder waits for the other. A reader that includes the archive returns the same pages, cursor reads and reports as before the events were moved. In AuthoritativeAudit, the outbox stays unchanged, an event that was copied again after it was archived only leaves the log, and one large payload does not stop reading |
-| Delivery retries | On real MySQL: the waits and the number of attempts are kept, only the last event of a delivery counts, a late failure of an older attempt starts nothing and adds no attempt, archiving makes no finished delivery due again, a claim keeps every detail of the delivery and changes no event, one of two runs at the same time starts an attempt and never both, when the host records another event of the delivery during a claim at most one does and a later run gets the delivery only if it is still due, a delivery whose claim cannot be stored is not returned, a claim without a result ends and counts as an attempt, and permanent failures are found |
+| Outbox worker | On a real database: a recorded event becomes readable with every value unchanged, no committed event is missed, copying twice leaves one row, a failed event is tried again and then set aside without stopping the others, a held event is skipped, and an unreachable database counts no attempt |
+| Archiving and retention | On a real database: only events older than the given age are moved or deleted, a moved event keeps every value, a failed batch changes nothing and keeps the batches before it, nothing is moved to an archive table with different columns, a held event is skipped, two runs at the same time share the events, and neither a run nor a recorder waits for the other. A reader that includes the archive returns the same pages, cursor reads and reports as before the events were moved. In AuthoritativeAudit, the outbox stays unchanged, an event that was copied again after it was archived only leaves the log, and one large payload does not stop reading |
+| Delivery retries | On a real database: the waits and the number of attempts are kept, only the last event of a delivery counts, a late failure of an older attempt starts nothing and adds no attempt, archiving makes no finished delivery due again, a claim keeps every detail of the delivery and changes no event, one of two runs at the same time starts an attempt and never both, when the host records another event of the delivery during a claim at most one does and a later run gets the delivery only if it is still due, a delivery whose claim cannot be stored is not returned, a claim without a result ends and counts as an attempt, and permanent failures are found |
 | AuthoritativeAudit failures | Invalid input and every storage failure reach the caller as the documented exception, nothing is swallowed, and there is no fallback logger |
 | Failures in the other five domains | The recorder never throws, whatever the failure. Only PHP itself rejects an argument of the wrong type before the recorder runs. A fallback logger that is present receives the expected report, with the right level and content, for a failed recording and for dropped or replaced data. The formatted output of a real logger contains no message or trace of the exception or of those before it, except the fixed reason of an event that the package's own command rejects, and only the codes that the [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md#7-failure-behavior) allows. Recording also stays fail-open when there is no logger and when the logger itself fails. The report never causes another recording. A repository that is called directly still throws |
 | Repositories, without a database | SQL and parameters, filters, cursor conditions, order, and the translation of database failures |
-| Repositories, on real MySQL | The shipped `schema/*.sql` files, writing and reading in all six domains, every kind of filter, date boundaries, cursor order when events share a time, limits, corrupt JSON, the caller's transaction and storage failures |
+| Repositories, on a real database | The shipped `schema/*.sql` files, writing and reading in all six domains, every kind of filter, date boundaries, cursor order when events share a time, limits, corrupt JSON, the caller's transaction and storage failures |
 | Admin Query | [Agreement between counts, filters and events](docs/architecture/ADMIN_QUERY_API_ARCHITECTURE.md#design-rules) in every domain |
-| Reports | On real MySQL: the same number of events as a page with the same filters, for every filter; both ends of the range; events without an actor, an actor ID, an entity type, an IP address, a route name, a provider or an error code; the average and longest duration, with and without events that have none; AuthoritativeAudit events before and after the worker has copied them; every interval when the clock changes, in a session with another time zone; periods without events; and the longest trend. Without a database: time zones that skip or repeat midnight, an hour or a day, and rejection of invalid arguments before any query |
+| Reports | On a real database: the same number of events as a page with the same filters, for every filter; both ends of the range; events without an actor, an actor ID, an entity type, an IP address, a route name, a provider or an error code; the average and longest duration, with and without events that have none; AuthoritativeAudit events before and after the worker has copied them; every interval when the clock changes, in a session with another time zone; periods without events; and the longest trend. Without a database: time zones that skip or repeat midnight, an hour or a day, and rejection of invalid arguments before any query |
 | Architecture | No generic logger, recorder, event DTO, reader, repository or table, no host or framework code, no routes or user interface, only typed accessors in the providers, apart from `withRequestContext()` in the one for recording, and isolated domains |
 | Public contract | Signatures, factory and accessor names, exception classes and the root namespace change only on purpose. `read()` stays covered in every domain. [`public-contract.txt`](tests/Fixtures/public-contract.txt) holds every public signature as PHP declares it, with what the host can inherit but without PHPDoc types, and a change of the contract updates it in the same pull request |
 
-- A mocked connection is enough for SQL, parameters and exception translation. It cannot replace real MySQL for the schema, JSON functions, native prepared statements or indexes.
+- A mocked connection is enough for SQL, parameters and exception translation. It cannot replace a real database for the schema, JSON functions, native prepared statements or indexes.
 - Recorders, readers, factories, the providers and repositories are the critical path and must always be covered.
 - Package behavior must not change only to make a test easier.
 - Tests and examples stay at package level and use no framework or host application.
@@ -115,18 +115,18 @@ passes. It gets a test, unless it does not change what the code does.
 
 ## Before the first release
 
-This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and every example. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
+This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and MariaDB and every example. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
 
 The evidence stays in Git and pull requests. It does not become a document in this repository.
 
-## Real MySQL
+## Real database servers
 
 `composer test:integration`, `composer test:coverage`, `composer test:mutation` and `composer test:consumer` start
-their own MySQL server and need no setup. All use
+their own database server and need no setup. All use
 [`tests/Infrastructure/with-mysql.sh`](tests/Infrastructure/with-mysql.sh) and [`compose.yaml`](tests/Infrastructure/compose.yaml), which:
 
 1. check the prerequisites;
-2. start MySQL 8.0.46 under a unique Compose project, on a free loopback port, with a random password and
+2. start MySQL 8.0.46, or the image that `EVENT_LOGGING_TEST_DATABASE` names, under a unique Compose project, on a free loopback port, with a random password and
    in-memory storage;
 3. wait until the test user can run a query;
 4. print the version of the server and run the command;
@@ -137,8 +137,15 @@ Mutation testing runs several test processes at the same time. [`tests/bootstrap
 them its own new database on the same server. Step 5 does not look for tables in these databases, because a change that
 is tried can stop a test before it removes them.
 
-Set `EVENT_LOGGING_TEST_MYSQL_VERSION` to run against another MySQL image tag. The Integration job of CI runs on 8.0.46 and
-8.4.13, and the other jobs run on 8.0.46.
+Set `EVENT_LOGGING_TEST_DATABASE` to run against another Docker image of MySQL or MariaDB:
+
+```bash
+EVENT_LOGGING_TEST_DATABASE=mariadb:11.4.14 composer test:integration
+```
+
+The Integration job of CI runs on `mysql:8.0.46` and `mysql:8.4.13` with every PHP version, and on `mariadb:11.4.14`,
+`mariadb:11.8.10` and `mariadb:12.3.4` with PHP 8.4. The other jobs run on `mysql:8.0.46`. A test that expects a
+difference between the databases asks `MysqlTestDatabase::isMariaDb()`.
 
 The script gives the command `EVENT_LOGGING_TEST_MYSQL_DSN`, `EVENT_LOGGING_TEST_MYSQL_USER` and
 `EVENT_LOGGING_TEST_MYSQL_PASSWORD`. A test that finds one of them missing fails, and PHPUnit treats a skipped or
@@ -152,7 +159,7 @@ composer test:integration -- --filter RecorderToMysqlTest
 
 ## Consumer Verification Harness
 
-`composer test:consumer` creates a clean Composer project twice, each time with a new MySQL server, and installs
+`composer test:consumer` creates a clean Composer project twice, each time with a new database server, and installs
 the package in it as a dependency. In each run:
 
 - `composer check-platform-reqs` checks the dependencies installed in the consumer project;

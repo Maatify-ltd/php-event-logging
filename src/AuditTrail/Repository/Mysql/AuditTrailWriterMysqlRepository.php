@@ -12,7 +12,7 @@ use Maatify\EventLogging\AuditTrail\Exception\AuditTrailStorageException;
 use PDO;
 use PDOException;
 
-/** Writes audit trail events to the MySQL table `maa_event_logging_audit_trail`. */
+/** Writes audit trail events to the table `maa_event_logging_audit_trail`. */
 final class AuditTrailWriterMysqlRepository implements AuditTrailWriterInterface
 {
     public function __construct(

@@ -13,7 +13,7 @@ use PDO;
 use PDOException;
 use DateTimeImmutable;
 
-/** Writes delivery operations to the MySQL table `maa_event_logging_delivery_operations`. */
+/** Writes delivery operations to the table `maa_event_logging_delivery_operations`. */
 final class DeliveryOperationsWriterMysqlRepository implements DeliveryOperationsWriterInterface
 {
     public function __construct(private readonly PDO $pdo) {}

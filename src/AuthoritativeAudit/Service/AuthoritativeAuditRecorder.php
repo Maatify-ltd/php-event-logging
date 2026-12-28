@@ -124,7 +124,7 @@ class AuthoritativeAuditRecorder
 
     /**
      * Cuts by characters and repairs nothing. From the first byte that is not valid UTF-8, each byte counts as one
-     * character. When such a byte remains after the cut, MySQL in strict SQL mode rejects the text.
+     * character. When such a byte remains after the cut, the database in strict SQL mode rejects the text.
      *
      * @param positive-int $limit
      */

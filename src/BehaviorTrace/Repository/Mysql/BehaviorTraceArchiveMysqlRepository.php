@@ -14,7 +14,7 @@ use PDO;
 use PDOException;
 
 /**
- * Uses the MySQL tables `maa_event_logging_behavior_trace` and `maa_event_logging_behavior_trace_archive`.
+ * Uses the tables `maa_event_logging_behavior_trace` and `maa_event_logging_behavior_trace_archive`.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final readonly class BehaviorTraceArchiveMysqlRepository implements BehaviorTrac
 
     public function __construct(PDO $pdo)
     {
-        $this->events = new EventArchive($pdo, 'maa_event_logging_behavior_trace');
+        $this->events = new EventArchive($pdo, 'maa_event_logging_behavior_trace', 'idx_el_behavior_trace_time');
     }
 
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO

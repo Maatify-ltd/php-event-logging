@@ -12,7 +12,7 @@ You can contribute to this project in several ways:
 * **Improving Documentation/Examples:** Clarifying instructions, fixing typos, or adding new examples in the `docs/` and `examples/` directories.
 * **Fixing Package-Local Behavior:** Resolving bugs or edge cases within the boundaries of the package itself.
 * **Improving Tests/Static Analysis:** Adding test cases, improving coverage, or fixing PHPStan issues.
-* **Improving MySQL/PDO Package-Owned Repositories:** Optimizing queries or fixing issues related strictly to our defined database schema interactions.
+* **Improving MySQL and MariaDB Package-Owned Repositories:** Optimizing queries or fixing issues related strictly to our defined database schema interactions.
 * **Improving Domain-Specific Logging Behavior:** Enhancing the logic for our six specific logging domains (AuthoritativeAudit, AuditTrail, SecuritySignals, BehaviorTrace, DiagnosticsTelemetry, DeliveryOperations).
 
 ## Project Structure
@@ -39,7 +39,7 @@ composer test
 composer test:consumer
 ```
 
-`composer test` and `composer test:consumer` start and remove their own MySQL server, so they need Docker.
+`composer test` and `composer test:consumer` start and remove their own database server, so they need Docker.
 
 `composer format` fixes the PHP style.
 
@@ -52,7 +52,7 @@ This package is in **Development / Pre-Stable**. `maatify/php-event-logging` is 
 These documents own the rules that every contribution must follow:
 
 * [Logging Architecture](docs/architecture/LOGGING_ARCHITECTURE.md): what each part does, isolation of the six domains, no framework and no generic logger, and where a failure stops.
-* [Storage and Schema](docs/architecture/STORAGE_AND_SCHEMA.md): MySQL only, tables that belong to one domain, and a `PDO` connection that the host provides.
+* [Storage and Schema](docs/architecture/STORAGE_AND_SCHEMA.md): MySQL and MariaDB only, tables that belong to one domain, and a `PDO` connection that the host provides.
 * [Package boundaries](EVENT_LOGGING_PACKAGE_REFERENCE.md#14-package-boundaries): what the package does not provide.
 
 Code must also never refer to the namespace of a host application.

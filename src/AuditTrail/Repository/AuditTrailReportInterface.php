@@ -25,7 +25,7 @@ interface AuditTrailReportInterface
      *
      * The numbers come from separate reads, so concurrent writes can make them disagree. When they must agree, the
      * host must call this in a transaction whose isolation level gives all reads one snapshot, such as `REPEATABLE
-     * READ` in MySQL.
+     * READ` in MySQL and MariaDB.
      *
      * @param int $top Longest length of each list, from 1 to 100.
      *

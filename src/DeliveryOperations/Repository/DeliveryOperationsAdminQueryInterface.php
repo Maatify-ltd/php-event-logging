@@ -20,7 +20,7 @@ interface DeliveryOperationsAdminQueryInterface
      *
      * Counts and events are separate reads, so concurrent writes can make them disagree. When they must agree, the
      * host must call this in a transaction whose isolation level gives all reads one snapshot, such as `REPEATABLE
-     * READ` in MySQL. An open transaction alone does not guarantee that.
+     * READ` in MySQL and MariaDB. An open transaction alone does not guarantee that.
      *
      * @throws DeliveryOperationsStorageException When the database fails or a stored row is invalid.
      * @throws DeliveryOperationsAdminQueryExecutionException When the pagination library rejects the query.

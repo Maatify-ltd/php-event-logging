@@ -17,7 +17,7 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecord
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the diagnostics telemetry recorder, reader and archiver with their MySQL storage. */
+/** Builds the diagnostics telemetry recorder, reader and archiver with their storage in MySQL or MariaDB. */
 final class DiagnosticsTelemetryFactory
 {
     /**

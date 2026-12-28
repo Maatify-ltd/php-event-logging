@@ -25,7 +25,7 @@ use Maatify\PhpPersistence\Pagination\ValueObject\SortWhitelist;
 use PDO;
 use PDOException;
 
-/** Reads admin pages from the MySQL table `maa_event_logging_authoritative_audit_log`, and from its archive table if the host wants it. */
+/** Reads admin pages from the table `maa_event_logging_authoritative_audit_log`, and from its archive table if the host wants it. */
 final class AuthoritativeAuditAdminQueryMysqlRepository implements AuthoritativeAuditAdminQueryInterface
 {
     private AuthoritativeAuditRowMapper $mapper;

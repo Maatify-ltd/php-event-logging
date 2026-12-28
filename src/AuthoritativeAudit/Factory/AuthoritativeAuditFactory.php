@@ -19,7 +19,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 
-/** Builds the authoritative audit recorder, reader, outbox worker and archiver with their MySQL storage. */
+/** Builds the authoritative audit recorder, reader, outbox worker and archiver with their storage in MySQL or MariaDB. */
 final class AuthoritativeAuditFactory
 {
     /**

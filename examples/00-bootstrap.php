@@ -12,7 +12,7 @@ use Psr\Log\AbstractLogger;
  *
  * The package never opens a connection itself: the host supplies PDO, a clock and an optional PSR-3 logger.
  *
- * To run the examples, create an empty MySQL database, apply the files in schema/ to it, then set
+ * To run the examples, create an empty MySQL or MariaDB database, apply the files in schema/ to it, then set
  * DB_DSN, DB_USER and DB_PASSWORD.
  */
 
@@ -20,7 +20,7 @@ function example_pdo(): PDO
 {
     $dsn = getenv('DB_DSN');
     if (! is_string($dsn) || $dsn === '') {
-        fwrite(STDERR, "Set DB_DSN, DB_USER and DB_PASSWORD to a MySQL database that has the package schema.\n");
+        fwrite(STDERR, "Set DB_DSN, DB_USER and DB_PASSWORD to a database that has the package schema.\n");
         exit(1);
     }
 

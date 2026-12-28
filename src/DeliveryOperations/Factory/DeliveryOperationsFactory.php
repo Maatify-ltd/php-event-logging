@@ -20,7 +20,7 @@ use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRecorder;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the delivery operation recorder, reader, archiver and retries with their MySQL storage. */
+/** Builds the delivery operation recorder, reader, archiver and retries with their storage in MySQL or MariaDB. */
 final class DeliveryOperationsFactory
 {
     /**

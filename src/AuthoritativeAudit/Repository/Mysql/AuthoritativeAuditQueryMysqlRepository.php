@@ -18,7 +18,7 @@ use PDO;
 use PDOException;
 
 /**
- * Reads authoritative audit events from the MySQL table `maa_event_logging_authoritative_audit_log`, and from its archive table if the
+ * Reads authoritative audit events from the table `maa_event_logging_authoritative_audit_log`, and from its archive table if the
  * host wants it.
  */
 final class AuthoritativeAuditQueryMysqlRepository implements AuthoritativeAuditQueryInterface

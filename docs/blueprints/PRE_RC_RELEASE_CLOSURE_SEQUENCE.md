@@ -84,7 +84,9 @@ A change that comes after this review follows the pinned standards in its own pu
 | Delivery retries | Implemented, as [EL-DEC-021](../decisions/EL-DEC-021-DELIVERY-RETRIES.md) decided |
 | Closure: test measurements | Implemented, as [EL-DEC-022](../decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) decided |
 | Closure: host integration documentation | Implemented in the [Usage Guide](../guides/USAGE_GUIDE.md#show-events-in-your-application) |
-| Closure: check of the host repositories | Not started |
+| Closure: check of the host repositories | In progress |
+| MariaDB support | Implemented, as [EL-DEC-023](../decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided |
+| Guide for the move from `maatify/event-logging` `v1.0.0` | Not started |
 
 A commitment that appears later needs a classification by the Owner.
 
@@ -124,7 +126,7 @@ Required checks include all applicable package gates at that future exact head, 
 - PHPStan/static analysis;
 - Unit tests;
 - Regression tests;
-- strict real MySQL Integration on the supported PHP versions, with MySQL 8.0 and 8.4;
+- strict Integration on real MySQL 8.0 and 8.4 with the supported PHP versions, and on real MariaDB 11.4, 11.8 and 12.3;
 - Coverage and mutation testing;
 - Consumer Verification Harness;
 - lowest-dependency verification;

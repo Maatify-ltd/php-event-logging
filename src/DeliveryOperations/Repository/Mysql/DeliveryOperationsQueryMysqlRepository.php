@@ -18,7 +18,7 @@ use PDO;
 use PDOException;
 
 /**
- * Reads delivery operations from the MySQL table `maa_event_logging_delivery_operations`, and from its archive table if the
+ * Reads delivery operations from the table `maa_event_logging_delivery_operations`, and from its archive table if the
  * host wants it.
  */
 final class DeliveryOperationsQueryMysqlRepository implements DeliveryOperationsQueryInterface

@@ -14,7 +14,7 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 /**
  * The consecutive periods that cover the range of a trend.
  *
- * Every instant of the range is in exactly one period. PHP finds where they start, because MySQL knows time zones only
+ * Every instant of the range is in exactly one period. PHP finds where they start, because the database knows time zones only
  * when the server has its time zone tables.
  *
  * @internal
@@ -57,9 +57,9 @@ final readonly class TrendPeriods
     /**
      * SQL that gives the number of the period of a row, starting at 1. The rows must be inside the range.
      *
-     * The starts are integers that this class calculated. As bound text, MySQL would compare them as floating point.
+     * The starts are integers that this class calculated. As bound text, the database would compare them as floating point.
      *
-     * MySQL has no 29 February in the year 0, so it numbers January and February of that year one day too late.
+     * The database has no 29 February in the year 0, so it numbers January and February of that year one day too late.
      *
      * @param string $column Trusted name of a `DATETIME(6)` column that holds UTC.
      */

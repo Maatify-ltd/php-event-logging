@@ -111,10 +111,10 @@ abstract class ArchiverTestCase extends TestCase
         $result = $this->runArchiver('archive', 2, 2, $this->connectionThatRecords($queries));
         $this->assertSame([2, true], [$result->events, $result->hasMore]);
         $this->assertSame([2, 4], $this->ids(self::archiveTable()));
-        // MySQL happens to read the rows in this order, so the result alone does not prove that the query asks for it.
-        $selections = array_values(array_filter($queries, static fn(string $query): bool => str_contains($query, ' FOR UPDATE')));
+        // The database happens to read the rows in this order, so the result alone does not prove that the query asks for it.
+        $selections = array_values(array_filter($queries, static fn(string $query): bool => str_contains($query, ' LIMIT 2')));
         $this->assertCount(1, $selections);
-        $this->assertStringContainsString(' ORDER BY occurred_at, id LIMIT 2 ', $selections[0]);
+        $this->assertMatchesRegularExpression('/ ORDER BY (event\.)?occurred_at, (event\.)?id LIMIT 2\b/', $selections[0]);
 
         $result = $this->runArchiver('archive', 2, -5);
         $this->assertSame([1, true], [$result->events, $result->hasMore]);
@@ -190,7 +190,7 @@ abstract class ArchiverTestCase extends TestCase
         $this->assertSame(5, $this->rows(self::archiveTable())[0]['host `note'] ?? null);
     }
 
-    /** The test account sees only one database, and MySQL happens to sort the columns itself, so this checks the SQL. */
+    /** The test account sees only one database, so this checks the SQL. */
     public function testTheColumnsAreThoseOfTheOwnDatabaseInAFixedOrder(): void
     {
         $queries = [];
@@ -257,7 +257,7 @@ abstract class ArchiverTestCase extends TestCase
     }
 
     /**
-     * With a full batch and current statistics, MySQL would rather scan a table of this size than use the IDs. The scan
+     * With a full batch and current statistics, the database would rather scan a table of this size than use the IDs. The scan
      * would wait for rows that the run did not choose.
      */
     #[DataProvider('methods')]
@@ -367,10 +367,10 @@ abstract class ArchiverTestCase extends TestCase
         };
     }
 
-    /** Adds 2500 old events and updates the statistics that MySQL uses to choose between an index and a scan. */
+    /** Adds 2500 old events and updates the statistics that the database uses to choose between an index and a scan. */
     private function insertMany(string $table): void
     {
-        $this->pdo->exec('SET SESSION cte_max_recursion_depth = 5000');
+        MysqlTestDatabase::allowLongRecursion($this->pdo);
         $this->pdo->exec("INSERT INTO $table (id, event_id, occurred_at, " . implode(', ', array_keys(static::requiredValues())) . ')'
             . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2500) SELECT i, i, '2025-01-01' + INTERVAL i SECOND, "
             . implode(', ', static::requiredValues()) . ' FROM n');

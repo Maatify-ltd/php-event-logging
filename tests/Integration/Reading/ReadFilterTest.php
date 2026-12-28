@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
-/** Checks that every simple filter of both read paths selects the right events on real MySQL, in all six domains. */
+/** Checks that every simple filter of both read paths selects the right events on a real database, in all six domains. */
 final class ReadFilterTest extends TestCase
 {
     /** Schema file, table to read and the required columns that no filter covers. */

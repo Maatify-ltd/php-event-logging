@@ -34,7 +34,7 @@ final readonly class RecordDeliveryOperationCommand
      *     key, not in other values or objects.
      * @param int|string|null $deliveryId Your own ID of the delivery, the same for all its events and different for every
      *     other delivery. Retries need it: {@see DeliveryOperationsRetries}.
-     * @param DateTimeImmutable|null $scheduledAt When the work is due. An event with a date that MySQL cannot store, such as
+     * @param DateTimeImmutable|null $scheduledAt When the work is due. An event with a date that the database cannot store, such as
      *     one after the year 9999, is not stored.
      * @param DateTimeImmutable|null $completedAt When the work ended, with the same limit as `$scheduledAt`.
      * @param string|null $provider External service that delivers, and its own identifier in `$providerMessageId`.

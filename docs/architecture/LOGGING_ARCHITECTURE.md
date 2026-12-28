@@ -9,7 +9,7 @@ Host code
   → Recorder      coordinates one event
       → Policy    normalizes and checks values
   → Writer        stores one prepared DTO
-  → MySQL         the tables of that domain
+  → Database      the tables of that domain
 ```
 
 Reading does not pass through the recorder. Each domain has its own [cursor reads](PRIMITIVE_READ_QUERY_SUPPORT_DESIGN.md), [Admin Query](ADMIN_QUERY_API_ARCHITECTURE.md) and [reports](ADMIN_QUERY_API_ARCHITECTURE.md#reports). In AuthoritativeAudit, the [outbox worker](AUTHORITATIVE_AUDIT_PIPELINE.md) first copies the events to the table that is read. The `{Domain}Reader` offers all of them in one object. It only passes calls on and has no query of its own.

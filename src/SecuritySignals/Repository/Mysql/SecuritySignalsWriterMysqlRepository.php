@@ -12,7 +12,7 @@ use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsStorageExcepti
 use PDO;
 use PDOException;
 
-/** Writes security signals to the MySQL table `maa_event_logging_security_signals`. */
+/** Writes security signals to the table `maa_event_logging_security_signals`. */
 final class SecuritySignalsWriterMysqlRepository implements SecuritySignalsWriterInterface
 {
     public function __construct(

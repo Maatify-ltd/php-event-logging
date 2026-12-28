@@ -23,7 +23,7 @@ use PDO;
 use PDOException;
 
 /**
- * Counts the events of the MySQL table `maa_event_logging_diagnostics_telemetry`, and of its archive table if the host wants
+ * Counts the events of the table `maa_event_logging_diagnostics_telemetry`, and of its archive table if the host wants
  * it. It never starts or ends a transaction.
  */
 final class DiagnosticsTelemetryReportMysqlRepository implements DiagnosticsTelemetryReportInterface

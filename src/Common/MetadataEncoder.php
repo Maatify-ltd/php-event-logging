@@ -14,15 +14,15 @@ use Throwable;
  */
 final class MetadataEncoder
 {
-    /** Nested levels that a MySQL JSON column accepts. */
-    private const int MAX_DEPTH = 100;
+    /** Nested levels that the JSON columns of all supported databases accept. MariaDB 11.4 has the lowest limit. */
+    private const int MAX_DEPTH = 31;
 
     /**
      * An object in the metadata can throw anything from its `jsonSerialize()` method, so every failure becomes a
      * `JsonException` that keeps the original message and exception.
      *
      * @param array<mixed> $metadata
-     * @throws JsonException When the metadata cannot be encoded or has more than 100 nested levels.
+     * @throws JsonException When the metadata cannot be encoded or has more than 31 nested levels.
      */
     public static function encode(array $metadata): string
     {

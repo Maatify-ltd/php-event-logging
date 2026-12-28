@@ -17,7 +17,7 @@ use PDO;
 use PDOException;
 
 /**
- * Keeps the queue in the MySQL table `maa_event_logging_authoritative_audit_pending`. The log can be in another database.
+ * Keeps the queue in the table `maa_event_logging_authoritative_audit_pending`. The log can be in another database.
  *
  * Every event has its own short transaction. Its row is locked by its primary key, so the recorder does not wait for an
  * event in progress, and another worker skips it.
@@ -89,7 +89,8 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
             } else {
                 // The log must be committed before the event leaves the queue. After a crash in between, it is copied again.
                 $event = $this->rows($this->pdo, self::SELECT_EVENT, $eventId)[0] ?? [];
-                OwnTransaction::run($this->logPdo, fn() => $this->insertIntoLog($event));
+                // When another connection is in the way there, the transaction around this one starts again.
+                OwnTransaction::once($this->logPdo, fn() => $this->insertIntoLog($event));
             }
             StatementExecutor::execute($this->pdo, sprintf('DELETE FROM %s WHERE id = :id', self::PENDING), [':id' => $id]);
 
@@ -103,7 +104,7 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
             $this->rows($this->logPdo, 'SELECT 1', []);
 
             // Another worker may have copied the event, or recorded its own failure, since this one read it.
-            StatementExecutor::execute($this->pdo, sprintf(
+            OwnTransaction::run($this->pdo, fn() => StatementExecutor::execute($this->pdo, sprintf(
                 'UPDATE %s SET attempts = :attempts, last_error = :error, next_attempt_at = :next, set_aside_at = :set_aside'
                 . ' WHERE id = :id AND attempts = :previous AND set_aside_at IS NULL',
                 self::PENDING,
@@ -114,7 +115,7 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
                 ':set_aside' => $nextAttemptAt === null ? DateTimeFormat::toUtcStorage($now) : null,
                 ':id' => $id,
                 ':previous' => $attempts - 1,
-            ]);
+            ]));
         });
     }
 
@@ -144,10 +145,11 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
             // One update for all of them would lock a range of the index and make the recorder wait.
             $count = 0;
             foreach ($this->rows($this->pdo, sprintf('SELECT id FROM %s WHERE set_aside_at IS NOT NULL ORDER BY id', self::PENDING), []) as $row) {
-                $count += StatementExecutor::execute($this->pdo, sprintf(
+                $id = (new RowReader($row))->requiredInt('id');
+                $count += OwnTransaction::run($this->pdo, fn(): int => StatementExecutor::execute($this->pdo, sprintf(
                     'UPDATE %s SET attempts = 0, set_aside_at = NULL WHERE id = :id AND set_aside_at IS NOT NULL',
                     self::PENDING,
-                ), [':id' => (new RowReader($row))->requiredInt('id')])->rowCount();
+                ), [':id' => $id])->rowCount());
             }
 
             return $count;

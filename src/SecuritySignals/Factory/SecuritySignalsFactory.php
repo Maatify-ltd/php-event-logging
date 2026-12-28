@@ -17,7 +17,7 @@ use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsRecorder;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the security signal recorder, reader and archiver with their MySQL storage. */
+/** Builds the security signal recorder, reader and archiver with their storage in MySQL or MariaDB. */
 final class SecuritySignalsFactory
 {
     /**

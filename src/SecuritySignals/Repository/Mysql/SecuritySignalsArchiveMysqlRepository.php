@@ -14,7 +14,7 @@ use PDO;
 use PDOException;
 
 /**
- * Uses the MySQL tables `maa_event_logging_security_signals` and `maa_event_logging_security_signals_archive`.
+ * Uses the tables `maa_event_logging_security_signals` and `maa_event_logging_security_signals_archive`.
  *
  * @internal
  */
@@ -24,7 +24,7 @@ final readonly class SecuritySignalsArchiveMysqlRepository implements SecuritySi
 
     public function __construct(PDO $pdo)
     {
-        $this->events = new EventArchive($pdo, 'maa_event_logging_security_signals');
+        $this->events = new EventArchive($pdo, 'maa_event_logging_security_signals', 'idx_el_security_signals_time');
     }
 
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO

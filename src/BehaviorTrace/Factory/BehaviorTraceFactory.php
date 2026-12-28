@@ -17,7 +17,7 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use Psr\Log\LoggerInterface;
 
-/** Builds the behavior trace recorder, reader and archiver with their MySQL storage. */
+/** Builds the behavior trace recorder, reader and archiver with their storage in MySQL or MariaDB. */
 final class BehaviorTraceFactory
 {
     /**

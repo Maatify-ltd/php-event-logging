@@ -15,7 +15,7 @@ use PDOException;
 use JsonException;
 
 /**
- * Writes authoritative audit events to the MySQL table `maa_event_logging_authoritative_audit_outbox`.
+ * Writes authoritative audit events to the table `maa_event_logging_authoritative_audit_outbox`.
  *
  * It also adds each event to `maa_event_logging_authoritative_audit_pending`, where the outbox worker finds it.
  */

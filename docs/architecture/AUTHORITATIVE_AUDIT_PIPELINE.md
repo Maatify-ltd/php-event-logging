@@ -46,7 +46,7 @@ This design follows from these rules:
 
 - **No event is missed.** The pending row becomes visible with the commit of the host. A slow transaction therefore delays its event but cannot hide it, as it could with a saved position.
 - **Repeating is harmless.** `event_id` is unique in every table and links the rows of an event.
-- **The recorder does not wait for an event in progress.** The worker locks one row at a time by its primary key. Only when another worker has just removed that row can MySQL lock the gap around it, and that short transaction then ends at once.
+- **The recorder does not wait for an event in progress.** The worker locks one row at a time by its primary key. Only when another worker has just removed that row can the database lock the gap around it, and that short transaction then ends at once.
 - **One bad event does not stop the others.** Its failure is counted in the pending row.
 - **A database that cannot be reached is not the fault of an event.** The run stops, and no attempt is counted.
 - **Values are copied as they are stored.** The worker does not decode the payload or change a time.
@@ -57,7 +57,7 @@ The columns differ in two names: `payload` becomes `changes`, and `created_at` b
 
 The log can be in another database, such as an audit warehouse. The worker then gets a second connection for it, and the reader uses that connection too. The two databases have no common transaction, so the worker commits the log first and removes the pending row afterwards. After a crash between the two steps, the event is copied again, which changes nothing.
 
-The event then passes through PHP, so `max_allowed_packet` of the log's server must be large enough for it. The worker checks this first and counts a larger event as failed, because the server would otherwise close the connection. The limit of the outbox's server must be large enough too. When it is not, MySQL cuts the payload that it returns, and the log rejects it with the codes `22032 3140`.
+The event then passes through PHP, so `max_allowed_packet` of the log's server must be large enough for it. The worker checks this first and counts a larger event as failed, because the server would otherwise close the connection. The limit of the outbox's server must be large enough too. When it is not, MySQL cuts the payload that it returns, and the log rejects it with the codes `22032 3140`. MariaDB returns the payload whole.
 
 ## The archive of the log
 
@@ -75,7 +75,7 @@ Run the statements of this section with the isolation level `READ COMMITTED`:
 SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED;
 ```
 
-With the default level of MySQL they lock ranges of both tables. A host transaction that records events at the same time could then wait or end in a deadlock, and its change would be lost. `READ COMMITTED` avoids most of these locks, but not all: MySQL removes deleted rows later, and until then a rebuild can still lock ranges of the pending table while its statement runs. Therefore add events in small parts, commit each part on its own, and do not rebuild while another long transaction is open, such as a backup or an export.
+With the default isolation level they lock ranges of both tables. A host transaction that records events at the same time could then wait or end in a deadlock, and its change would be lost. `READ COMMITTED` avoids most of these locks, but not all: the database removes deleted rows later, and until then a rebuild can still lock ranges of the pending table while its statement runs. Therefore add events in small parts, commit each part on its own, and do not rebuild while another long transaction is open, such as a backup or an export.
 
 - **Events that were set aside** stay in the pending table with the class and codes of their last failure. Fix the cause and call `retrySetAside()`.
 - **To rebuild the log,** or to copy events that have no pending row, add the missing rows and let the worker run. Repeat this statement with the next range of `o.id` until the end of the outbox:

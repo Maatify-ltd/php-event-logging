@@ -103,7 +103,7 @@ final class AuthoritativeAuditRepositoryTest extends TestCase
     {
         $now = new DateTimeImmutable('2024-01-01 10:00:00', new DateTimeZone('UTC'));
 
-        // Change column type to permit invalid text insertion on real MySQL
+        // Change column type to permit invalid text insertion on a real database
         $this->pdo->exec("ALTER TABLE maa_event_logging_authoritative_audit_log MODIFY COLUMN changes LONGTEXT NULL");
 
         $stmt = $this->pdo->prepare("

@@ -110,7 +110,7 @@ final class DiagnosticsTelemetryReportMysqlRepositoryTest extends TestCase
         }
         $this->insert('2025-01-01 10:00:00', ['event_key' => 'other', 'duration_ms' => 77]);
 
-        // The setting is the number of decimals that MySQL adds in AVG() and a division.
+        // The setting is the number of decimals that the database adds in AVG() and a division.
         foreach ([[], [PDO::ATTR_EMULATE_PREPARES => true], [PDO::ATTR_STRINGIFY_FETCHES => true], [Mysql::ATTR_INIT_COMMAND => 'SET SESSION div_precision_increment = 0']] as $options) {
             $keys = (new DiagnosticsTelemetryReportMysqlRepository(MysqlTestDatabase::connect($options)))->summarize(self::request())->topEventKeys;
 
