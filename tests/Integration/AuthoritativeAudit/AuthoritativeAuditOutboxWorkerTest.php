@@ -444,6 +444,40 @@ final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
         $this->assertSame([1, '2030-01-01 10:01:00.123456', null, 'PDOException 0 40001 1213'], $this->state());
     }
 
+    public function testAConflictInTheLogIsReportedWhenItsRollbackFails(): void
+    {
+        $this->record('role.assign');
+        $logPdo = new class (
+            (string) getenv('EVENT_LOGGING_TEST_MYSQL_DSN'),
+            (string) getenv('EVENT_LOGGING_TEST_MYSQL_USER'),
+            (string) getenv('EVENT_LOGGING_TEST_MYSQL_PASSWORD'),
+        ) extends PDO {
+            public int $tries = 0;
+
+            /** @param array<int, mixed> $options */
+            public function prepare(string $query, array $options = []): \PDOStatement|false
+            {
+                if (str_starts_with($query, 'INSERT')) {
+                    $this->tries++;
+
+                    throw AuthoritativeAuditOutboxWorkerTest::deadlock();
+                }
+
+                return parent::prepare($query, $options);
+            }
+
+            public function rollBack(): bool
+            {
+                throw new \ErrorException('Packets out of order.');
+            }
+        };
+
+        $result = AuthoritativeAuditFactory::createOutboxWorker(MysqlTestDatabase::connect(), $this->clock(), $logPdo)->run();
+
+        $this->assertSame([0, 1, 1], [$result->copied, $result->failed, $logPdo->tries]);
+        $this->assertSame([1, '2030-01-01 10:01:00.123456', null, 'PDOException 0 40001 1213'], $this->state());
+    }
+
     public function testAnUpdateOfTheQueueIsTriedAgainAfterAConflict(): void
     {
         $this->record('a long action');

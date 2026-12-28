@@ -76,12 +76,47 @@ final class OwnTransactionTest extends TestCase
     public function testAFailedRollbackNeverHidesTheFirstFailure(): void
     {
         foreach ([new PDOException('The rollback failed.'), new ErrorException('Packets out of order.')] as $second) {
-            $pdo = $this->connection();
-            $pdo->onRollBack = static fn(): never => throw $second;
-            $failure = self::failure(1062);
+            // The transaction can still be open afterwards. Another try would then fail for that reason.
+            foreach ([1062, 1020, 1213] as $code) {
+                $pdo = $this->connection();
+                $pdo->onRollBack = static function () use ($pdo, $second): never {
+                    $pdo->open = true;
 
-            $this->assertSame($failure, self::reported($pdo, $failure));
-            $this->assertSame(['BEGIN', 'ROLLBACK'], $pdo->calls);
+                    throw $second;
+                };
+                $failure = self::failure($code);
+
+                $this->assertSame($failure, self::reported($pdo, $failure));
+                $this->assertSame(['BEGIN', 'ROLLBACK'], $pdo->calls);
+            }
+        }
+    }
+
+    public function testAConnectionThatCannotTellItsStateIsNotTriedAgain(): void
+    {
+        $failure = self::failure(1213);
+        $pdo = $this->connection();
+        $pdo->onRollBack = static fn(): bool => $pdo->unreachable = true;
+
+        $this->assertSame($failure, self::reported($pdo, $failure));
+        $this->assertSame(['BEGIN', 'ROLLBACK'], $pdo->calls);
+    }
+
+    /** The work can have a transaction of its own on another connection, and its rollback can fail as well. */
+    public function testAnOpenTransactionOnAnotherConnectionOfTheWorkStopsTheTries(): void
+    {
+        foreach ([[true, 1], [false, 5]] as [$open, $tries]) {
+            $pdo = $this->connection();
+            $other = $this->connection();
+            $other->open = $open;
+            $failure = self::failure(1213);
+
+            try {
+                OwnTransaction::run($pdo, static fn(): never => throw $failure, other: $other);
+            } catch (PDOException $caught) {
+                $this->assertSame($failure, $caught);
+            }
+            $this->assertSame(array_merge(...array_fill(0, $tries, ['BEGIN', 'ROLLBACK'])), $pdo->calls);
         }
     }
 
@@ -160,7 +195,8 @@ final class RecordingPdo extends FakePdo
     public ?Closure $onCommit = null;
     /** @var (Closure(): bool)|null */
     public ?Closure $onRollBack = null;
-    private bool $open = false;
+    public bool $open = false;
+    public bool $unreachable = false;
     private int $commits = 0;
 
     /** @param array<int, mixed> $options */
@@ -207,6 +243,6 @@ final class RecordingPdo extends FakePdo
 
     public function inTransaction(): bool
     {
-        return $this->open;
+        return $this->unreachable ? throw new PDOException('Connection lost') : $this->open;
     }
 }

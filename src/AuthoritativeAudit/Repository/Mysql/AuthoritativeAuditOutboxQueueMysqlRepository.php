@@ -96,7 +96,7 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
             StatementExecutor::execute($this->pdo, sprintf('DELETE FROM %s WHERE id = :id', self::PENDING), [':id' => $id]);
 
             return true;
-        }));
+        }, other: $this->logPdo));
     }
 
     public function fail(int $id, int $attempts, string $error, DateTimeImmutable $now, ?DateTimeImmutable $nextAttemptAt): void

@@ -9,6 +9,7 @@ use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 use PDO;
 use PDOException;
+use Throwable;
 
 /**
  * Runs the transactions of the jobs that the host starts. `maatify/php-persistence` controls each transaction, and this
@@ -62,11 +63,12 @@ final class OwnTransaction
      * @template T
      * @param callable(): T $work Runs again, in a new transaction, when another connection was in the way.
      * @param bool $readCommitted Whether to use this isolation level instead of that of the connection.
+     * @param PDO|null $other Second connection on which the work uses `once()`.
      * @return T
      * @throws PDOException
      * @throws TransactionExecutionException When a transaction is open already, or PDO returns false for its start or end.
      */
-    public static function run(PDO $pdo, callable $work, bool $readCommitted = false): mixed
+    public static function run(PDO $pdo, callable $work, bool $readCommitted = false, ?PDO $other = null): mixed
     {
         for ($try = 1; ; $try++) {
             if ($readCommitted) {
@@ -76,10 +78,23 @@ final class OwnTransaction
             try {
                 return self::once($pdo, $work);
             } catch (PDOException $failure) {
-                if ($try === self::TRIES || ! in_array($failure->errorInfo[1] ?? null, self::CONFLICTS, true)) {
+                if (
+                    $try === self::TRIES || ! in_array($failure->errorInfo[1] ?? null, self::CONFLICTS, true)
+                    || ! self::hasEnded($pdo) || ($other !== null && ! self::hasEnded($other))
+                ) {
                     throw $failure;
                 }
             }
+        }
+    }
+
+    /** After a failed rollback, another try would fail because of the open transaction and hide the first failure. */
+    private static function hasEnded(PDO $pdo): bool
+    {
+        try {
+            return ! $pdo->inTransaction();
+        } catch (Throwable) {
+            return false;
         }
     }
 
