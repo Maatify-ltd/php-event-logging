@@ -28,6 +28,8 @@ require_once __DIR__ . '/../vendor/autoload.php';
         // The session of a process that was just ended can still hold a lock for a moment.
         $pdo->exec('SET SESSION lock_wait_timeout = 30');
         $pdo->exec("DROP DATABASE IF EXISTS event_logging_test_{$token}");
+        // A test for a log in another database creates this one.
+        $pdo->exec("DROP DATABASE IF EXISTS event_logging_test_{$token}_log");
         $pdo->exec("CREATE DATABASE event_logging_test_{$token}");
     } catch (PDOException $exception) {
         MysqlTestDatabase::reportSetupFailure($exception);

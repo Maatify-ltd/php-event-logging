@@ -10,6 +10,7 @@ use Maatify\EventLogging\Common\MetadataSanitizer;
 use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use Maatify\EventLogging\Tests\Support\SecretKeys;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class MetadataSanitizerTest extends TestCase
@@ -145,6 +146,19 @@ class MetadataSanitizerTest extends TestCase
     public function testDoesNotFollowACycleUnderASensitiveKey(): void
     {
         $this->assertSame(['token' => '[redacted]'], MetadataSanitizer::sanitize(['token' => CyclicArrays::tree()]));
+    }
+
+    /** Each key contains only one of the default parts and names no one-time code or session secret. */
+    #[TestWith(['userPassword'])]
+    #[TestWith(['api_tokens'])]
+    #[TestWith(['CLIENT_SECRET'])]
+    #[TestWith(['api_key'])]
+    #[TestWith(['monkey'])]
+    #[TestWith(['Proxy-Authorization'])]
+    #[TestWith(['tracking_cookie_value'])]
+    public function testEveryDefaultPartCountsAnywhereInAKey(string $key): void
+    {
+        $this->assertSame([$key => '[redacted]', 'name' => 'John'], MetadataSanitizer::sanitize([$key => 'value', 'name' => 'John']));
     }
 
     #[DataProviderExternal(SecretKeys::class, 'secret')]

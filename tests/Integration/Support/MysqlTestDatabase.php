@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Tests\Integration\Support;
 
+use Closure;
 use PDO;
 use Pdo\Mysql;
 use PDOException;
@@ -32,11 +33,58 @@ final class MysqlTestDatabase
     /** @param array<int, mixed> $options */
     public static function connect(array $options = []): PDO
     {
+        return self::connectAs(self::environment('EVENT_LOGGING_TEST_MYSQL_USER'), self::environment('EVENT_LOGGING_TEST_MYSQL_PASSWORD'), $options);
+    }
+
+    /**
+     * Runs the code with a connection of a new account that has only these privileges, and removes the account.
+     *
+     * @template T
+     * @param array<string, list<string>> $privileges Privileges for each table.
+     * @param Closure(PDO): T $work
+     * @return T
+     */
+    public static function withPrivileges(array $privileges, Closure $work): mixed
+    {
+        $admin = self::connect();
+        $user = 'limited_' . bin2hex(random_bytes(8));
+        $password = bin2hex(random_bytes(16));
+        $admin->exec("CREATE USER '$user'@'%' IDENTIFIED BY '$password'");
+        try {
+            foreach (array_filter($privileges) as $table => $names) {
+                $admin->exec('GRANT ' . implode(', ', $names) . " ON $table TO '$user'@'%'");
+            }
+
+            return $work(self::connectAs($user, $password));
+        } finally {
+            $admin->exec("DROP USER '$user'@'%'");
+        }
+    }
+
+    /**
+     * The same privileges without one of them, for each of them.
+     *
+     * @param array<string, list<string>> $privileges
+     *
+     * @return iterable<string, array<string, list<string>>>
+     */
+    public static function withoutOne(array $privileges): iterable
+    {
+        foreach ($privileges as $table => $names) {
+            foreach ($names as $name) {
+                yield "$name on $table" => [$table => array_values(array_diff($names, [$name]))] + $privileges;
+            }
+        }
+    }
+
+    /** @param array<int, mixed> $options */
+    private static function connectAs(string $user, string $password, array $options = []): PDO
+    {
         try {
             return new PDO(
                 self::environment('EVENT_LOGGING_TEST_MYSQL_DSN'),
-                self::environment('EVENT_LOGGING_TEST_MYSQL_USER'),
-                self::environment('EVENT_LOGGING_TEST_MYSQL_PASSWORD'),
+                $user,
+                $password,
                 $options + [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

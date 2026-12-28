@@ -8,6 +8,7 @@ use Maatify\EventLogging\Common\UrlSanitizer;
 use Maatify\EventLogging\Tests\Support\SecretKeys;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 class UrlSanitizerTest extends TestCase
@@ -171,6 +172,19 @@ class UrlSanitizerTest extends TestCase
     public function testSanitizePathFindsAnEncodedMarker(): void
     {
         $this->assertSame('/reset%2Dtoken/[redacted]', UrlSanitizer::sanitizePath('/reset%2Dtoken/abc'));
+    }
+
+    /** Each key contains only one of the default parts. In a path, the part must be a whole word. */
+    #[TestWith(['access_tokens', 'access-token'])]
+    #[TestWith(['clientSecrets', 'client.secret'])]
+    #[TestWith(['userPasswords', 'user_password'])]
+    #[TestWith(['monkey', 'api-key'])]
+    #[TestWith(['signatures', 'x-signature'])]
+    public function testEveryDefaultPartCountsInAQueryAndAsAWordInAPath(string $key, string $marker): void
+    {
+        $this->assertSame("https://h/?$key=%5Bredacted%5D", UrlSanitizer::sanitize("https://h/?$key=abc"));
+        $this->assertSame("/$key/abc", UrlSanitizer::sanitizePath("/$key/abc"));
+        $this->assertSame("/$marker/[redacted]", UrlSanitizer::sanitizePath("/$marker/abc"));
     }
 
     #[DataProviderExternal(SecretKeys::class, 'secret')]

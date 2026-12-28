@@ -916,6 +916,95 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertCount(1, $retries->failedPermanently(0));
     }
 
+    public function testRetriesNeedExactlyTheDocumentedPrivileges(): void
+    {
+        $privileges = [self::TABLE => ['SELECT', 'INSERT', 'UPDATE']];
+        $this->failed('mail-1', 0);
+        foreach (MysqlTestDatabase::withoutOne($privileges) as $missing => $others) {
+            if (str_starts_with($missing, 'UPDATE') && MysqlTestDatabase::isMariaDb($this->pdo)) {
+                continue;
+            }
+            $refused = MysqlTestDatabase::withPrivileges($others, $this->cannotClaim(...));
+            $this->assertTrue($refused, "Without $missing");
+        }
+        $this->assertSame(['RETRYING 1'], $this->steps('mail-1'));
+
+        $this->assertFalse(MysqlTestDatabase::withPrivileges($privileges, $this->cannotClaim(...)));
+        $this->assertSame(['RETRYING 1', 'SENDING 2'], $this->steps('mail-1'));
+
+        $this->pdo->exec('UPDATE ' . self::TABLE . " SET status = 'FAILED_PERMANENT'");
+        $found = MysqlTestDatabase::withPrivileges(
+            [self::TABLE => ['SELECT']],
+            fn(PDO $pdo): array => DeliveryOperationsFactory::createRetries($pdo, $this->clock)->failedPermanently(),
+        );
+        $this->assertCount(1, $found);
+    }
+
+    public function testOnlyMariaDbLocksWithoutThePrivilegeToUpdate(): void
+    {
+        $this->failed('mail-1', 0);
+
+        $refused = MysqlTestDatabase::withPrivileges([self::TABLE => ['SELECT', 'INSERT']], $this->cannotClaim(...));
+
+        $this->assertSame(! MysqlTestDatabase::isMariaDb($this->pdo), $refused);
+        $this->assertSame($refused ? ['RETRYING 1'] : ['RETRYING 1', 'SENDING 2'], $this->steps('mail-1'));
+    }
+
+    public function testClaimingNeedsABinaryLogOfRows(): void
+    {
+        $this->failed('mail-1', 0);
+        $pdo = MysqlTestDatabase::connect();
+        $pdo->exec("SET SESSION binlog_format = 'STATEMENT'");
+        $this->assertTrue($this->cannotClaim($pdo));
+        $this->assertSame(['RETRYING 1'], $this->steps('mail-1'));
+
+        foreach (['ROW', 'MIXED', null] as $format) {
+            $this->failed("mail-$format", 0);
+            $pdo = MysqlTestDatabase::connect();
+            if ($format !== null) {
+                $pdo->exec("SET SESSION binlog_format = '$format'");
+            }
+            $this->assertFalse($this->cannotClaim($pdo));
+            $this->assertSame(['RETRYING 1', 'SENDING 2'], $this->steps("mail-$format"));
+        }
+    }
+
+    public function testAMissingIndexIsAStorageFailure(): void
+    {
+        $this->failed('mail-1', 0);
+        $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' RENAME INDEX idx_delivery_ops_delivery TO renamed');
+
+        $this->assertTrue($this->cannotClaim($this->pdo));
+        $this->assertSame(['RETRYING 1'], $this->steps('mail-1'));
+        $this->clock->add(10 * 86_400);
+        foreach ([
+            fn() => $this->retries()->failedPermanently(),
+            fn() => DeliveryOperationsFactory::createArchiver($this->pdo, $this->clock)->deleteWithoutArchiving(1),
+        ] as $call) {
+            try {
+                $call();
+                $this->fail('Expected the storage exception.');
+            } catch (DeliveryOperationsStorageException $exception) {
+                $this->assertInstanceOf(PDOException::class, $exception->getPrevious());
+            }
+        }
+        $this->assertSame(1, $this->stored());
+    }
+
+    private function cannotClaim(PDO $pdo): bool
+    {
+        try {
+            $claimed = [...DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue()];
+        } catch (DeliveryOperationsStorageException $exception) {
+            $this->assertInstanceOf(PDOException::class, $exception->getPrevious());
+
+            return true;
+        }
+        $this->assertNotSame([], $claimed);
+
+        return false;
+    }
+
     public function testAnUnreachableTableIsAStorageFailure(): void
     {
         MysqlTestDatabase::dropTables($this->pdo);
