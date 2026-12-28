@@ -11,6 +11,7 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\EventLogging\Tests\Support\RecordedEvents;
 use Maatify\Exceptions\Exception\System\SystemMaatifyException;
 use Maatify\SharedCommon\Contracts\ClockInterface;
+use PhpToken;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -638,16 +639,11 @@ class ArchitectureTest extends TestCase
 
     private function stripComments(string $source): string
     {
-        $tokens = token_get_all($source);
+        $tokens = PhpToken::tokenize($source);
         $code = '';
         foreach ($tokens as $token) {
-            if (is_string($token)) {
-                $code .= $token;
-            } else {
-                list($id, $text) = $token;
-                if ($id !== T_COMMENT && $id !== T_DOC_COMMENT) {
-                    $code .= $text;
-                }
+            if (! $token->is([T_COMMENT, T_DOC_COMMENT])) {
+                $code .= $token->text;
             }
         }
         return $code;

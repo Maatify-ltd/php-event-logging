@@ -52,21 +52,40 @@ $expected = [
     '19-delivery-retries.php' => ["Attempt 1 of order-1001-confirmation: RETRYING\n0 deliveries failed permanently.", ['maa_event_logging_delivery_operations' => 3]],
     // The two events of example 04.
     '20-admin-endpoint.php' => [implode("\n", [
-        'All events: 200 eventKey="customer.export" eventKey="customer.view" page=1 total=2 filtered=2',
-        'Second page, oldest first: 200 eventKey="customer.export" page=2 total=2 filtered=2',
-        'One event key: 200 eventKey="customer.view" page=1 total=2 filtered=1',
-        'Another customer: 200 page=1 total=2 filtered=0',
-        'Another actor type: 200 page=1 total=2 filtered=0',
-        'Before this week: 200 page=1 total=2 filtered=0',
-        'After today: 200 page=1 total=2 filtered=0',
-        'Only orders, asks for customers: 200 page=1 filtered=0',
+        'All events: 200 eventKey="customer.export" eventKey="customer.view" page=1 perPage=20 filtered=2 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'First page of two: 200 eventKey="customer.export" page=1 perPage=1 filtered=2 totalPages=2 hasNext=true hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Second page, oldest first: 200 eventKey="customer.export" page=2 perPage=1 filtered=2 totalPages=2 hasNext=false hasPrevious=true total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'One event key: 200 eventKey="customer.view" page=1 perPage=20 filtered=1 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Another customer: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Another actor type: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Another subject type: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Another request: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Another correlation: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Before this week: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'After today: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Only orders, asks for customers: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false',
         'No permission: 403 error="You may not read events."',
-        'ID without its type: 422 error="The filters are not valid."',
+        'Unknown filter: 422 error="Use only these names: from, to, actorType, actorId, eventKey, entityType, entityId, subjectType, subjectId, requestId, correlationId, page, perPage, direction."',
+        'Actor ID without its type: 422 error="The filters are not valid."',
+        'Subject ID without its type: 422 error="The filters are not valid."',
         'Page as an array: 422 error="page must be a single value."',
         'Impossible date: 422 error="from must be a date such as 2026-04-30."',
-        'Report: 200 actors=1 days=7',
-        'Report, only orders: 200 actors=0 days=7',
+        'Date with a null byte: 422 error="from must be a date such as 2026-04-30."',
+        'Report of 7 days: 200 actors=1 value="customer.export" value="customer.view" value="customer" offset=+04:00 days=7 eventsOfDays=2',
+        'Report of 7 days, only orders: 200 actors=0 offset=+04:00 days=7 eventsOfDays=0',
+        'Report of 7 days in Bogota: 200 actors=1 value="customer.export" value="customer.view" value="customer" offset=-05:00 days=7 eventsOfDays=2',
+        'Report of 31 days: 200 actors=1 value="customer.export" value="customer.view" value="customer" offset=+04:00 days=31 eventsOfDays=2',
         'Report of 32 days: 422 error="A report needs from and to, and at most 31 days."',
+        'Report without dates: 422 error="A report needs from and to, and at most 31 days."',
+        'Report without a start: 422 error="A report needs from and to, and at most 31 days."',
+        'Report without an end: 422 error="A report needs from and to, and at most 31 days."',
+        'Last possible day: 200 eventKey="customer.export" eventKey="customer.view" page=1 perPage=20 filtered=2 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Report of the last possible day: 200 actors=0 offset=+04:00 days=1 eventsOfDays=0',
+        'Last possible day in Bogota: 422 error="The filters are not valid."',
+        '2026-04-24 in Africa/Cairo: 2026-04-24T01:00:00.000000+03:00 to 2026-04-24T23:59:59.999999+03:00',
+        '2026-10-29 in Africa/Cairo: 2026-10-29T00:00:00.000000+03:00 to 2026-10-29T23:59:59.999999+02:00',
+        '2021-10-29 in Asia/Amman: 2021-10-29T00:00:00.000000+03:00 to 2021-10-29T23:59:59.999999+02:00',
+        'Blank entity type: The entity type must not be blank.',
     ]), []],
 ];
 
@@ -116,6 +135,10 @@ try {
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
     }
+    // The endpoint must hide the reason of the failure, and name only the class of the exception in its log.
+    [, $output] = harnessRunExample('20-admin-endpoint.php');
+    harnessExpect(true, str_contains($output, "Reading events failed: Maatify\\EventLogging\\AuditTrail\\Exception\\AuditTrailStorageException\nAll events: 500 error=\"The events cannot be read now.\"\n"), "answer of the endpoint without tables ({$output})");
+    harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the endpoint without tables ({$output})");
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
 
     echo 'All ' . count($expected) . " examples ran successfully, and 15 of them failed as expected without tables.\n";
