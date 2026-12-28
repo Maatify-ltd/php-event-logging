@@ -23,6 +23,9 @@ final readonly class AuditTrailQueryDTO implements \JsonSerializable
     public ?string $subjectId;
 
     /**
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $entityId ID of the entity. A float or a bool is not valid.
+     * @param int|string|null $subjectId ID of the subject. A float or a bool is not valid.
      * @param DateTimeImmutable|null $after Earliest event time, inclusive.
      * @param DateTimeImmutable|null $before Latest event time, inclusive.
      * @param DateTimeImmutable|null $cursorOccurredAt Time of the last event already read. Needs `$cursorId`.
@@ -33,12 +36,12 @@ final readonly class AuditTrailQueryDTO implements \JsonSerializable
      */
     public function __construct(
         public ?string $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?string $eventKey = null,
         public ?string $entityType = null,
-        int|string|null $entityId = null,
+        int|string|float|bool|null $entityId = null,
         public ?string $subjectType = null,
-        int|string|null $subjectId = null,
+        int|string|float|bool|null $subjectId = null,
         public ?string $requestId = null,
         public ?string $correlationId = null,
         public ?DateTimeImmutable $after = null,

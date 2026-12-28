@@ -71,13 +71,14 @@ class DiagnosticsTelemetryRecorder
      * An invalid value is reported with its reason and the event is not stored. Nothing is thrown, except the
      * `TypeError` of PHP for an argument that does not have the declared type.
      *
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
      * @param array<mixed>|null $metadata
      */
     public function record(
         string $eventKey,
         DiagnosticsTelemetrySeverityInterface|string $severity,
         DiagnosticsTelemetryActorTypeInterface|string $actorType,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         ?array $metadata = null,
         ?string $correlationId = null,
         ?string $requestId = null,

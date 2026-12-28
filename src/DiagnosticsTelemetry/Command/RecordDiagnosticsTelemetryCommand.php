@@ -23,6 +23,7 @@ final readonly class RecordDiagnosticsTelemetryCommand
 
     /**
      * @param string $eventKey What happened, such as `query.slow`.
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
      * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
      *     key, not in other values or objects.
      * @param int|null $durationMs Duration in milliseconds. A value that is negative or above 4,294,967,295 is
@@ -33,7 +34,7 @@ final readonly class RecordDiagnosticsTelemetryCommand
         public string $eventKey,
         public DiagnosticsTelemetrySeverityInterface|string $severity,
         public DiagnosticsTelemetryActorTypeInterface|string $actorType,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         public ?array $metadata = null,
         public ?string $correlationId = null,
         public ?string $requestId = null,

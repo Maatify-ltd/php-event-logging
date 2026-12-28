@@ -39,6 +39,8 @@ class AuthoritativeAuditRecorder
     /**
      * Records one event from separate arguments. {@see RecordAuthoritativeAuditCommand} describes them.
      *
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
      * @param array<mixed> $payload
      * @throws AuthoritativeAuditStorageException When the event cannot be stored.
      * @throws AuthoritativeAuditInvalidArgumentException When a value is not valid.
@@ -47,9 +49,9 @@ class AuthoritativeAuditRecorder
         string $action,
         AuthoritativeAuditRiskLevelEnum|string $riskLevel,
         AuthoritativeAuditActorTypeInterface|string $actorType,
-        int|string|null $actorId,
+        int|string|float|bool|null $actorId,
         string $targetType,
-        int|string|null $targetId,
+        int|string|float|bool|null $targetId,
         array $payload,
         string $correlationId,
     ): void {

@@ -38,6 +38,8 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
     public ?string $sortDirection;
 
     /**
+     * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
+     * @param int|string|null $targetId ID of the target. A float or a bool is not valid.
      * @param DateTimeImmutable|null $after Earliest event time, inclusive.
      * @param DateTimeImmutable|null $before Latest event time, inclusive.
      * @param int|string|null $page Page number, starting at 1. The repository normalizes it.
@@ -52,9 +54,9 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
     public function __construct(
         ?string $eventId = null,
         ?string $actorType = null,
-        int|string|null $actorId = null,
+        int|string|float|bool|null $actorId = null,
         ?string $targetType = null,
-        int|string|null $targetId = null,
+        int|string|float|bool|null $targetId = null,
         ?string $action = null,
         ?string $correlationId = null,
         ?DateTimeImmutable $after = null,
@@ -214,7 +216,7 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
      *
      * @throws AuthoritativeAuditAdminQueryInvalidArgumentException When the ID is not valid.
      */
-    private static function normalizeNullableId(int|string|null $id, string $field): ?string
+    private static function normalizeNullableId(int|string|float|bool|null $id, string $field): ?string
     {
         $id = HostId::trim($id);
         if ($id !== null && ! HostId::isValid($id)) {
