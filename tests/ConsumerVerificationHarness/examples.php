@@ -257,6 +257,19 @@ try {
             harnessExpect(1, preg_match($expectedOutput, $output), "error output of the job {$job} that cannot work ({$output})");
         }
     }
+    // The lines for the crontab report even an error that the script cannot catch, such as its missing 00-bootstrap.php.
+    $guide = (string) file_get_contents(__DIR__ . '/vendor/maatify/php-event-logging/docs/guides/USAGE_GUIDE.md');
+    $script = (string) file_get_contents(__DIR__ . '/examples/21-cron.php');
+    harnessExpect(2, preg_match_all('~^(?:[\d*]+ ){5}(/usr/bin/php .* /path/to/21-cron\.php [\w-]+) > /dev/null$~m', $guide, $lines), 'lines for the crontab in the guide');
+    file_put_contents(__DIR__ . '/21-cron.php', $script);
+    foreach ($lines[1] as $index => $line) {
+        harnessExpect(true, str_contains($script, " *     {$lines[0][$index]}\n"), 'the same line for the crontab in example 21');
+        $command = strtr($line, ['/usr/bin/php' => escapeshellarg(PHP_BINARY) . ' -n', '/path/to' => escapeshellarg(__DIR__)]);
+        $report = [];
+        exec("{$command} 2>&1 > /dev/null", $report, $status);
+        harnessExpect(255, $status, "exit status of {$line}");
+        harnessExpect(true, str_contains(implode("\n", $report), '00-bootstrap.php'), "error output of {$line}");
+    }
     [$status, $output] = harnessRunExample('quick-start.php');
     harnessExpect(false, $status === 0, 'success status of the quick start without tables');
     harnessExpect(true, preg_match('/^error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");

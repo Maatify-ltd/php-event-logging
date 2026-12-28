@@ -703,16 +703,16 @@ The package starts nothing by itself. Which jobs you need depends on what you us
 | Any other domain, for a long time | [Archive or delete old events](#archive-and-delete-old-events), or the tables grow without end | Once a day |
 | Delivery retries | [Send what is due](#retry-failed-deliveries) with your own code | Every minute |
 
-[Example 21](../../examples/21-cron.php) is a script for the first two. Copy it, use your own connection, choose the days for each domain, and remove the lines of domains whose tables you did not create. Then add its two lines to your crontab, with the path of your PHP, which `command -v php` shows. Leave out the first one if you do not use AuthoritativeAudit:
+[Example 21](../../examples/21-cron.php) is a script for the first two. Copy it, use your own connection, choose the days for each domain, and remove the lines of domains whose tables you did not create. Then add its two lines to your crontab, with the path of your PHP, which `command -v php` shows. Leave out the first one if you do not use AuthoritativeAudit. Run your commands once by hand, without `> /dev/null`, to see that the paths are right. `old-events` then deletes at once:
 
 ```text
-* * * * * /usr/bin/php /path/to/21-cron.php audit > /dev/null
-30 3 * * * /usr/bin/php /path/to/21-cron.php old-events > /dev/null
+* * * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php audit > /dev/null
+30 3 * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php old-events > /dev/null
 ```
 
 **Result:** Audit events are readable about a minute after they were recorded, and events older than your periods are gone. A problem is written to the error output, and the exit status is then not 0.
 
-**Boundary:** `old-events` deletes events permanently, except those of AuthoritativeAudit, which the package never deletes. To keep old events, [archive](#archive-and-delete-old-events) them instead. In DeliveryOperations, some old events stay [until their delivery is finished](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention). If cron itself stops, no job can tell you, so check `$worker->status()` from somewhere else as well.
+**Boundary:** `old-events` deletes events permanently, except those of AuthoritativeAudit, which the package never deletes. To keep old events, [archive](#archive-and-delete-old-events) them instead. In DeliveryOperations, keep events longer than all attempts of a delivery take, because deleting an event of a delivery that still waits can end its retries. An old event there can also stay while [other events of its delivery](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) are still in the table. If cron itself stops, no job can tell you, so check `$worker->status()` from somewhere else as well.
 
 ## Use your own policy
 

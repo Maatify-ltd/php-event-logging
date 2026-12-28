@@ -59,17 +59,9 @@ Composer also installs these libraries, with the versions in [`composer.json`](c
 
 ## 📦 Installation
 
-No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. To try the package, use its repository:
+No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. To try the package from its repository, follow the [quick start](docs/guides/USAGE_GUIDE.md#quick-start). It leads from the installation to a first event on your screen, with a complete script to copy.
 
-```bash
-git clone https://github.com/Maatify-ltd/php-event-logging.git
-cd php-event-logging
-composer install
-```
-
-Then create the tables of all domains with [`schema/basic-tables.sql`](schema/basic-tables.sql), or those of single domains with [their own files](schema/README.md). The package does not run migrations.
-
-The [quick start](docs/guides/USAGE_GUIDE.md#quick-start) leads from here to a first event on your screen, with a complete script to copy.
+[`schema/basic-tables.sql`](schema/basic-tables.sql) creates the tables of all domains, and [separate files](schema/README.md) create those of single domains. The package does not run migrations.
 
 ---
 

@@ -22,9 +22,10 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
  * 2. Choose the days in example_delete_old_events(), and remove the lines of the domains whose tables you did not create.
  * 3. Add these lines to your crontab, with the path of your PHP. Leave out the first one if you do not use
  *    AuthoritativeAudit.
+ * 4. Run your commands once by hand, to see that the paths are right. `old-events` then deletes at once.
  *
- *     * * * * * /usr/bin/php /path/to/21-cron.php audit > /dev/null
- *     30 3 * * * /usr/bin/php /path/to/21-cron.php old-events > /dev/null
+ *     * * * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php audit > /dev/null
+ *     30 3 * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php old-events > /dev/null
  *
  * Every problem is written to the error output, which cron sends you if your server can send mail.
  *
@@ -56,7 +57,9 @@ function example_copy_audit_events(PDO $pdo, ClockInterface $clock): bool
  * Deletes old events permanently. Returns whether every domain succeeded.
  *
  * You decide about the days, and your legal duties apply. Remove a line to keep all events of its domain. Example 18
- * shows how to move events to an archive instead. Authoritative audit events are never deleted.
+ * shows how to move events to an archive instead. Authoritative audit events are never deleted. In DeliveryOperations, keep
+ * events longer than all attempts of a delivery take, because deleting one of a delivery that still waits can end its
+ * retries.
  */
 function example_delete_old_events(PDO $pdo, ClockInterface $clock): bool
 {
