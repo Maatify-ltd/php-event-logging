@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Common\Repository\Mysql;
 
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
+use Maatify\PhpPersistence\Transaction\Repository\PdoTransactionRunner;
 use PDO;
 use PDOException;
-use Throwable;
 
 /**
- * Runs the transactions of the jobs that the host starts, and reports failure the same way under every PDO error mode.
+ * Runs the transactions of the jobs that the host starts. `maatify/php-persistence` controls each transaction, and this
+ * class only starts it again after a conflict with another connection, which EL-DEC-024 decided.
  *
  * @internal
  */
@@ -44,11 +46,25 @@ final class OwnTransaction
     }
 
     /**
+     * @param string $job Start of the message, such as `Claiming deliveries`.
+     *
+     * @throws PDOException|RowHydrationException
+     * @throws TransactionExecutionException When the connection has an open transaction or no autocommit.
+     */
+    public static function assertPossible(PDO $pdo, string $job): void
+    {
+        if (! self::isPossible($pdo)) {
+            throw new TransactionExecutionException($job . ' needs a connection in autocommit mode without an open transaction.');
+        }
+    }
+
+    /**
      * @template T
      * @param callable(): T $work Runs again, in a new transaction, when another connection was in the way.
      * @param bool $readCommitted Whether to use this isolation level instead of that of the connection.
      * @return T
-     * @throws PDOException Also when PDO only returns false.
+     * @throws PDOException
+     * @throws TransactionExecutionException When a transaction is open already, or PDO returns false for its start or end.
      */
     public static function run(PDO $pdo, callable $work, bool $readCommitted = false): mixed
     {
@@ -73,29 +89,16 @@ final class OwnTransaction
      * @template T
      * @param callable(): T $work
      * @return T
-     * @throws PDOException Also when PDO only returns false.
+     * @throws PDOException
+     * @throws TransactionExecutionException When a transaction is open already, or PDO returns false for its start or end.
      */
     public static function once(PDO $pdo, callable $work): mixed
     {
-        if (! $pdo->beginTransaction()) {
-            throw new PDOException('The transaction could not be started.');
+        // The runner would join an open transaction, and its caller would then decide whether the work is stored.
+        if ($pdo->inTransaction()) {
+            throw new TransactionExecutionException('The connection already has an open transaction.');
         }
 
-        try {
-            $result = $work();
-            if (! $pdo->commit()) {
-                throw new PDOException('The transaction could not be committed.');
-            }
-        } catch (Throwable $failure) {
-            try {
-                $pdo->rollBack();
-            } catch (PDOException) {
-                // The first failure is the one to report. A lost connection or a failed commit leaves no transaction.
-            }
-
-            throw $failure;
-        }
-
-        return $result;
+        return (new PdoTransactionRunner($pdo))->run($work);
     }
 }

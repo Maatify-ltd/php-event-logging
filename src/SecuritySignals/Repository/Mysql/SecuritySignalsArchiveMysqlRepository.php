@@ -9,7 +9,9 @@ use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsStorageExcepti
 use Maatify\EventLogging\SecuritySignals\Repository\SecuritySignalsArchiveInterface;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -51,7 +53,7 @@ final readonly class SecuritySignalsArchiveMysqlRepository implements SecuritySi
     {
         try {
             return $work();
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException $e) {
             throw new SecuritySignalsStorageException('Failed to move or delete old security signals: ' . $e->getMessage(), 0, $e);
         }
     }

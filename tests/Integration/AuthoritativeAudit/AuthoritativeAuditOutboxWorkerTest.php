@@ -17,6 +17,7 @@ use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlIntegrationTestCase;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use Pdo\Mysql;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -415,6 +416,7 @@ final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
 
         $this->assertSame([0, 1, 1], [$result->copied, $result->failed, $result->status->pending]);
         $this->assertSame([], $this->rows(self::LOG));
+        $this->assertSame([1, '2030-01-01 10:01:00.123456', null, TransactionExecutionException::class . ' 0'], $this->state());
     }
 
     /** The whole transaction starts again, and not only that of the log. */

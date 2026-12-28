@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Tests\Unit\Common\Repository\Mysql;
 
+use Closure;
+use ErrorException;
 use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Support\FakePdo;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -35,10 +38,13 @@ final class OwnTransactionTest extends TestCase
         $this->assertSame([...$failed, ...$failed, ...$failed, ...$failed, ...$level, 'BEGIN', 'COMMIT'], $pdo->calls);
     }
 
-    public function testAConflictThatStaysIsReportedAfterFiveTries(): void
+    /** The runner of the library can try again after a deadlock as well, and the tries would multiply. */
+    #[TestWith([1020])]
+    #[TestWith([1213])]
+    public function testAConflictThatStaysIsReportedAfterFiveTries(int $code): void
     {
         $pdo = $this->connection();
-        $failure = self::failure(1020);
+        $failure = self::failure($code);
 
         $this->assertSame($failure, self::reported($pdo, $failure));
         $this->assertSame(array_merge(...array_fill(0, 5, ['BEGIN', 'ROLLBACK'])), $pdo->calls);
@@ -56,6 +62,68 @@ final class OwnTransactionTest extends TestCase
         $this->assertSame(['BEGIN', 'ROLLBACK'], $pdo->calls);
     }
 
+    /** Some databases find a conflict only when the transaction ends. */
+    public function testAConflictAtTheCommitStartsTheTransactionAgain(): void
+    {
+        $pdo = $this->connection();
+        $pdo->onCommit = static fn(int $commits): bool => $commits > 1 ?: throw self::failure(1213);
+
+        $this->assertSame('done', OwnTransaction::run($pdo, static fn(): string => 'done'));
+        $this->assertSame(['BEGIN', 'COMMIT', 'ROLLBACK', 'BEGIN', 'COMMIT'], $pdo->calls);
+    }
+
+    /** An error handler of the host can turn a PHP warning into an exception that is no `PDOException`. */
+    public function testAFailedRollbackNeverHidesTheFirstFailure(): void
+    {
+        foreach ([new PDOException('The rollback failed.'), new ErrorException('Packets out of order.')] as $second) {
+            $pdo = $this->connection();
+            $pdo->onRollBack = static fn(): never => throw $second;
+            $failure = self::failure(1062);
+
+            $this->assertSame($failure, self::reported($pdo, $failure));
+            $this->assertSame(['BEGIN', 'ROLLBACK'], $pdo->calls);
+        }
+    }
+
+    /** The host would otherwise decide later whether the work that was reported as done is stored. */
+    public function testAnOpenTransactionIsNeverJoined(): void
+    {
+        $pdo = $this->connection();
+        $pdo->beginTransaction();
+
+        try {
+            OwnTransaction::run($pdo, fn(): never => $this->fail('The work ran in the transaction of the host.'));
+        } catch (TransactionExecutionException $exception) {
+            $this->assertSame('The connection already has an open transaction.', $exception->getMessage());
+        }
+        $this->assertSame(['BEGIN'], $pdo->calls);
+    }
+
+    public function testATransactionThatDoesNotStartRunsNoWork(): void
+    {
+        $pdo = $this->connection();
+        $pdo->onBegin = static fn(): bool => false;
+
+        try {
+            OwnTransaction::run($pdo, fn(): never => $this->fail('The work ran without a transaction.'));
+        } catch (TransactionExecutionException) {
+            $this->assertSame(['BEGIN'], $pdo->calls);
+        }
+    }
+
+    public function testACommitThatReturnsFalseIsAFailure(): void
+    {
+        $pdo = $this->connection();
+        $pdo->onCommit = static fn(): bool => false;
+
+        try {
+            OwnTransaction::run($pdo, static fn(): string => 'done');
+            $this->fail('The transaction was reported as committed.');
+        } catch (TransactionExecutionException) {
+            $this->assertSame(['BEGIN', 'COMMIT', 'ROLLBACK'], $pdo->calls);
+        }
+    }
+
     private static function reported(PDO $pdo, ?PDOException $failure): ?PDOException
     {
         try {
@@ -70,7 +138,7 @@ final class OwnTransactionTest extends TestCase
     private static function failure(int|string|null $code): PDOException
     {
         $failure = new PDOException('failed');
-        $failure->errorInfo = $code === null ? null : ['HY000', $code, 'failed'];
+        $failure->errorInfo = $code === null ? null : [$code === 1213 ? '40001' : 'HY000', $code, 'failed'];
 
         return $failure;
     }
@@ -86,6 +154,14 @@ final class RecordingPdo extends FakePdo
 {
     /** @var list<string> */
     public array $calls = [];
+    /** @var (Closure(): bool)|null */
+    public ?Closure $onBegin = null;
+    /** @var (Closure(int): bool)|null Receives the number of commits so far. */
+    public ?Closure $onCommit = null;
+    /** @var (Closure(): bool)|null */
+    public ?Closure $onRollBack = null;
+    private bool $open = false;
+    private int $commits = 0;
 
     /** @param array<int, mixed> $options */
     public function prepare(string $query, array $options = []): \PDOStatement|false
@@ -99,20 +175,38 @@ final class RecordingPdo extends FakePdo
     {
         $this->calls[] = 'BEGIN';
 
-        return true;
+        return $this->open = $this->onBegin === null || ($this->onBegin)();
     }
 
     public function commit(): bool
     {
         $this->calls[] = 'COMMIT';
+        $this->commits++;
+        $committed = $this->onCommit === null || ($this->onCommit)($this->commits);
+        $this->open = ! $committed;
 
-        return true;
+        return $committed;
     }
 
     public function rollBack(): bool
     {
         $this->calls[] = 'ROLLBACK';
+        $this->open = false;
 
-        return true;
+        return $this->onRollBack === null || ($this->onRollBack)();
+    }
+
+    /** After a deadlock, the runner asks the server in this way whether the transaction has ended. */
+    public function exec(string $statement): int
+    {
+        $this->calls[] = $statement;
+        $this->open = false;
+
+        return 0;
+    }
+
+    public function inTransaction(): bool
+    {
+        return $this->open;
     }
 }

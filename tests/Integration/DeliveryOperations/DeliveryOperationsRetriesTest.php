@@ -17,6 +17,7 @@ use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsRetries;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\SharedCommon\Contracts\ClockInterface;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -827,11 +828,14 @@ final class DeliveryOperationsRetriesTest extends TestCase
             $this->pdo->exec('DELETE FROM ' . self::TABLE . " WHERE status = 'SENDING'");
         });
 
-        $this->expectException(DeliveryOperationsStorageException::class);
-        $this->expectExceptionMessage('Failed to find or claim deliveries: The claimed delivery is no longer stored.');
-
-        foreach (DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue() as $delivery) {
-            $this->fail('The deleted claim was returned.');
+        try {
+            foreach (DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue() as $delivery) {
+                $this->fail('The deleted claim was returned.');
+            }
+            $this->fail('Expected the storage exception.');
+        } catch (DeliveryOperationsStorageException $exception) {
+            $this->assertSame('Failed to find or claim deliveries: The claimed delivery is no longer stored.', $exception->getMessage());
+            $this->assertNull($exception->getPrevious());
         }
     }
 
@@ -854,7 +858,8 @@ final class DeliveryOperationsRetriesTest extends TestCase
             }
             $this->fail('Expected the storage exception.');
         } catch (DeliveryOperationsStorageException $exception) {
-            $this->assertStringContainsString('autocommit mode without an open transaction', $exception->getMessage());
+            $this->assertSame('Failed to find or claim deliveries: Claiming deliveries needs a connection in autocommit mode without an open transaction.', $exception->getMessage());
+            $this->assertInstanceOf(TransactionExecutionException::class, $exception->getPrevious());
         }
         $this->assertSame($duringTheRun ? ['a'] : [], $claimed);
         $this->assertSame($duringTheRun ? 3 : 2, $this->stored());

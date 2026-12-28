@@ -7,7 +7,9 @@ namespace Maatify\EventLogging\Common\Repository\Mysql;
 use DateTimeImmutable;
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -35,20 +37,20 @@ final readonly class EventArchive
      * @param bool $keepArchived Whether a row whose event the archive already has only leaves the event table. Otherwise
      *     such a row makes the run fail.
      *
-     * @throws PDOException|RowHydrationException
+     * @throws PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException
      */
     public function move(DateTimeImmutable $before, int $limit, bool $keepArchived = false): RetentionRunResultDTO
     {
         return $this->run($this->table, $before, $limit, $this->table . EventTables::ARCHIVE_SUFFIX, $keepArchived);
     }
 
-    /** @throws PDOException|RowHydrationException */
+    /** @throws PDOException|RowHydrationException|TransactionExecutionException */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO
     {
         return $this->run($this->table, $before, $limit);
     }
 
-    /** @throws PDOException|RowHydrationException */
+    /** @throws PDOException|RowHydrationException|TransactionExecutionException */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO
     {
         return $this->run($this->table . EventTables::ARCHIVE_SUFFIX, $before, $limit);
@@ -57,13 +59,11 @@ final readonly class EventArchive
     /**
      * @param string|null $target Table that keeps the rows, or null to delete them.
      *
-     * @throws PDOException|RowHydrationException
+     * @throws PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException
      */
     private function run(string $source, DateTimeImmutable $before, int $limit, ?string $target = null, bool $keepArchived = false): RetentionRunResultDTO
     {
-        if (! OwnTransaction::isPossible($this->pdo)) {
-            throw new PDOException('Moving or deleting old events needs a connection in autocommit mode without an open transaction.');
-        }
+        OwnTransaction::assertPossible($this->pdo, 'Moving or deleting old events');
 
         $columns = $target === null ? '' : $this->sharedColumns($source, $target);
         $params = [':before' => DateTimeFormat::toUtcStorage($before)];
@@ -203,7 +203,7 @@ final readonly class EventArchive
      *
      * @return string The columns of both tables.
      *
-     * @throws PDOException|RowHydrationException
+     * @throws PDOException|RowHydrationException|ArchiveTableException
      */
     private function sharedColumns(string $source, string $target): string
     {
@@ -218,7 +218,7 @@ final readonly class EventArchive
             $columns[$reader->requiredString('table_name')][$reader->requiredString('column_name')] = $reader->requiredString('definition');
         }
         if ($columns[$source] === [] || $columns[$source] !== $columns[$target]) {
-            throw new PDOException("The columns of $target must exist and be the same as those of $source.");
+            throw ArchiveTableException::differentColumns($target, $source);
         }
 
         return implode(', ', array_map(static fn(string $name): string => '`' . str_replace('`', '``', $name) . '`', array_keys($columns[$source])));

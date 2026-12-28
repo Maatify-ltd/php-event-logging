@@ -9,7 +9,9 @@ use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageE
 use Maatify\EventLogging\DeliveryOperations\Repository\DeliveryOperationsArchiveInterface;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -69,7 +71,7 @@ final readonly class DeliveryOperationsArchiveMysqlRepository implements Deliver
     {
         try {
             return $work();
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException|ArchiveTableException $e) {
             throw new DeliveryOperationsStorageException('Failed to move or delete old delivery operations: ' . $e->getMessage(), 0, $e);
         }
     }

@@ -13,6 +13,7 @@ use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Common\Repository\Mysql\RowReader;
 use Maatify\EventLogging\Common\Repository\Mysql\StatementExecutor;
 use Maatify\EventLogging\Exception\RowHydrationException;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 
@@ -228,7 +229,7 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
     {
         try {
             return $work();
-        } catch (PDOException|RowHydrationException $e) {
+        } catch (PDOException|RowHydrationException|TransactionExecutionException $e) {
             throw new AuthoritativeAuditStorageException('Outbox worker failed: ' . $e->getMessage(), 0, $e);
         }
     }

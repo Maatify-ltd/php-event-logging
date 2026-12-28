@@ -7,8 +7,10 @@ namespace Maatify\EventLogging\Tests\Integration\Support;
 use Closure;
 use DateTimeImmutable;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
+use Maatify\EventLogging\Exception\ArchiveTableException;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\Tests\Support\FixedClock;
+use Maatify\PhpPersistence\Transaction\Exception\TransactionExecutionException;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -163,7 +165,9 @@ abstract class ArchiverTestCase extends TestCase
         $this->insert(1, '2025-01-01 10:00:00');
         $this->pdo->exec($change);
 
-        $this->assertStringContainsString('The columns of ' . self::archiveTable() . ' must exist and be the same', $this->failureOf('archive')->getMessage());
+        $failure = $this->failureOf('archive');
+        $this->assertSame(static::failureMessage() . 'The columns of ' . self::archiveTable() . ' must exist and be the same as those of ' . static::table() . '.', $failure->getMessage());
+        $this->assertInstanceOf(ArchiveTableException::class, $failure->getPrevious());
         $this->assertSame([1], $this->ids(static::table()));
     }
 
@@ -212,7 +216,9 @@ abstract class ArchiverTestCase extends TestCase
         $prepare($pdo);
 
         foreach (static::methods() as [$method]) {
-            $this->assertStringContainsString('needs a connection in autocommit mode without an open transaction', $this->failureOf($method, $pdo)->getMessage());
+            $failure = $this->failureOf($method, $pdo);
+            $this->assertSame(static::failureMessage() . 'Moving or deleting old events needs a connection in autocommit mode without an open transaction.', $failure->getMessage());
+            $this->assertInstanceOf(TransactionExecutionException::class, $failure->getPrevious());
         }
         $this->assertSame([[1], [2]], [$this->ids(static::table()), $this->ids(self::archiveTable())]);
     }
