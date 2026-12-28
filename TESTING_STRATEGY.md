@@ -90,10 +90,13 @@ lines that a test really runs, and mutation testing then leaves this test out.
 
 **Mutation testing.** [Infection](https://infection.github.io/) makes one small change at a time to a covered line, such
 as `<` instead of `<=`, and runs the tests that cover the line. When no test fails, the change *escaped*, and a check is
-probably missing. The gate fails when the tests notice less than 91% of the changes in one part, or when a change could
-not be tried because each of its tests needs longer than the timeout. A change also counts as noticed when one test then
-runs longer than a minute, or all of them longer than the timeout, because it can make a loop endless.
-[`infection.json5`](infection.json5) holds the minimum and the timeout.
+probably missing. The gate fails when the tests notice less than 91% of the changes in one part.
+[`infection.json5`](infection.json5) holds this minimum.
+
+A change can make a loop endless, so it also counts as noticed when one test then runs longer than a minute, or when its
+tests together run far longer than they normally do. The gate also fails when the result cannot be trusted: when a test
+process cannot connect to its database, or when a change could not be judged because its tests normally need longer than the `timeout`
+in `infection.json5`.
 
 A part is the directory of one domain, or `Shared` for all other directories of `src/`:
 
@@ -124,12 +127,12 @@ their own MySQL server and need no setup. All use
    in-memory storage;
 3. wait until the test user can run a query;
 4. print the version of the server and run the command;
-5. fail if the command left a table behind;
+5. fail if the command left a table behind, or if the server refused a connection because too many were open;
 6. remove the server, whether the command passed or failed.
 
 Mutation testing runs several test processes at the same time. [`tests/bootstrap.php`](tests/bootstrap.php) gives each of
-them its own new database on the same server. Step 5 does not check these databases, because a change that is tried can
-stop a test before it removes its tables.
+them its own new database on the same server. Step 5 does not look for tables in these databases, because a change that
+is tried can stop a test before it removes them.
 
 Set `EVENT_LOGGING_TEST_MYSQL_VERSION` to run against another MySQL image tag. The Integration job of CI runs on 8.0.46 and
 8.4.13, and the other jobs run on 8.0.46.

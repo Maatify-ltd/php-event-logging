@@ -26,23 +26,32 @@ if [[ ${#paths[@]} -eq 0 ]]; then
 fi
 shift
 
-summary="$(mktemp)"
-trap 'rm -f "${summary}"' EXIT
+# Infection keeps its files in TMPDIR, so two runs at the same time need different ones.
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+summary="${work}/summary.json"
+export EVENT_LOGGING_TEST_SETUP_FAILURES="${work}/setup-failures.txt"
 
 # A change can make a loop endless. The time limit ends such a test after a minute and counts it as failed.
-bash tests/Infrastructure/with-mysql.sh env XDEBUG_MODE=coverage php -d memory_limit=2G vendor/bin/infection \
+bash tests/Infrastructure/with-mysql.sh env XDEBUG_MODE=coverage TMPDIR="${work}" php -d memory_limit=2G vendor/bin/infection \
   --no-interaction --no-progress --only-covering-test-cases --show-mutations=max --logger-github=false \
   --logger-summary-json="${summary}" --threads="$(getconf _NPROCESSORS_ONLN)" --initial-tests-php-options="-d memory_limit=2G" \
   --test-framework-extra-args="--enforce-time-limit --default-time-limit=60 --stop-on-risky" "$@" "${paths[@]}"
 
+if [[ -s "${EVENT_LOGGING_TEST_SETUP_FAILURES}" ]]; then
+  echo "The score is not valid, because some test processes could not use their database:" >&2
+  sort -u "${EVENT_LOGGING_TEST_SETUP_FAILURES}" >&2
+  exit 1
+fi
+
 php -r '
-  $stats = json_decode((string) file_get_contents($argv[1]), true)["stats"] ?? null;
+  $stats = is_file($argv[1]) ? json_decode((string) file_get_contents($argv[1]), true)["stats"] ?? null : null;
   if ($stats === null || $stats["totalMutantsCount"] < 1) {
       fwrite(STDERR, "No change was tried.\n");
       exit(1);
   }
   if ($stats["skippedCount"] > 0) {
-      fwrite(STDERR, "{$stats["skippedCount"]} changes were not tried, because their tests need longer than the timeout.\n");
+      fwrite(STDERR, "{$stats["skippedCount"]} changes could not be judged, because their tests normally need longer than the timeout.\n");
       exit(1);
   }
 ' "${summary}"

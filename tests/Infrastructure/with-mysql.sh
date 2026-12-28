@@ -68,3 +68,12 @@ if [[ -n "${leftovers}" ]]; then
   echo "The command left database objects behind: ${leftovers}" >&2
   exit 1
 fi
+
+refused="$(php -r '
+  $pdo = new PDO(getenv("EVENT_LOGGING_TEST_MYSQL_DSN"), getenv("EVENT_LOGGING_TEST_MYSQL_USER"), getenv("EVENT_LOGGING_TEST_MYSQL_PASSWORD"));
+  echo $pdo->query("SHOW GLOBAL STATUS LIKE \"Connection_errors_max_connections\"")->fetchColumn(1);
+')"
+if [[ "${refused}" != "0" ]]; then
+  echo "The server refused ${refused:-an unknown number of} connections, because too many were open." >&2
+  exit 1
+fi
