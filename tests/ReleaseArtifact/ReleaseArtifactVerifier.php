@@ -158,7 +158,7 @@ final class ReleaseArtifactVerifier
 
     private function verifyCandidate(string $target, string $sha, Workspace $work): void
     {
-        $clone = $work->clone($this->repository, $sha);
+        $clone = $work->clone($this->repository, $sha) ?? throw new RuntimeException("Cannot clone the commit {$sha}.");
         $tree = $this->tree($clone, $sha, $work);
         $this->verifyTree($tree);
 

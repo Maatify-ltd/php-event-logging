@@ -222,7 +222,7 @@ uses no settings of the user, no cache and no proxy. It installs the version in 
 - the qualification is one complete and passed run for this version and commit, and its hashes of the release files match
   the commit. The hashes of the two archives only have to be there, because an archive can get another hash each time it is
   built;
-- the acceptance is a record of its own that names both. When one of the two files fails, nothing is installed;
+- the acceptance names both in its own words. Lines that it shares with the qualification do not count. When one of the two files fails, nothing is installed;
 - the release tag on GitHub is at the commit;
 - Composer installed this version from the `dist` archive, and the reference is the commit. No decision allows a release
   that offers only the source, so the `dist` archive is required;
@@ -239,7 +239,8 @@ The output shows the evidence and `PASS` or `NOT PASS`. Keep it with the release
 | `CONTENT` | The tag is at another commit | Publish a new version. Never move a tag |
 | `UNDETERMINED` | Something failed, such as the network, or the tag was not found | Check whether the version is published, find the cause, and run the command again |
 
-While the tag is wrong or cannot be read, every other problem has the cause of the tag.
+While the tag is wrong or cannot be read, every problem with the installed package has the cause of the tag. An
+installation that fails is always `UNDETERMINED`.
 
 A pass says nothing about whether the package works in an application. The Consumer Verification Harness checks that.
 

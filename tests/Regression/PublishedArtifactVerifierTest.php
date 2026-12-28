@@ -117,7 +117,7 @@ final class PublishedArtifactVerifierTest extends TestCase
             'COMPOSER_HOME' => $home, 'COMPOSER_CACHE_DIR' => $home, 'COMPOSER_VENDOR_DIR' => 'other', 'GIT_DIR' => $home, 'GIT_CONFIG_GLOBAL' => $home,
             'HOME' => $home, 'XDG_CONFIG_HOME' => $home, 'SSH_AUTH_SOCK' => $home, 'https_proxy' => 'http://127.0.0.1:9',
         ];
-        $before = array_map(getenv(...), array_combine(array_keys($settings), array_keys($settings)));
+        $before = array_map(static fn(string $name): string|false => getenv($name), array_combine(array_keys($settings), array_keys($settings)));
         foreach ($settings as $name => $value) {
             putenv("{$name}={$value}");
         }
@@ -157,9 +157,13 @@ final class PublishedArtifactVerifierTest extends TestCase
 
     public function testTheOutputOfTheQualificationIsNoAcceptance(): void
     {
-        $result = $this->verifier()->verify(self::TARGET, $this->sha, $this->qualification(), $this->qualification());
+        $unaccepted = [[PublishedArtifactVerifier::INPUT, 'The acceptance of the Lead does not name this version and the full commit SHA.']];
+        $log = '> verify.php ' . self::TARGET . " {$this->sha}\r\n" . $this->qualification();
+        foreach ([[$log, $log], [$log, $this->qualification()], [$log, "2026-01-01 {$this->qualification()}"]] as [$qualification, $acceptance]) {
+            $this->assertSame($unaccepted, $this->verifier()->verify(self::TARGET, $this->sha, $qualification, $acceptance)['failures']);
+        }
 
-        $this->assertSame([[PublishedArtifactVerifier::INPUT, 'The acceptance of the Lead does not name this version and the full commit SHA.']], $result['failures']);
+        $this->assertSame([], $this->verifier()->verify(self::TARGET, $this->sha, $log, $log . $this->acceptance())['failures']);
     }
 
     public function testTheCommandReportsAMissingFileAsInput(): void
@@ -186,7 +190,7 @@ final class PublishedArtifactVerifierTest extends TestCase
 
         $result = $this->verifier()->verify($target, $sha ?? $this->sha, $qualification, $acceptance);
 
-        $this->assertTrue(array_any($result['failures'], static fn(array $failure): bool => str_ends_with($problem, ': ') ? str_starts_with($failure[1], $problem) : $failure[1] === $problem), $problem);
+        $this->assertContains([PublishedArtifactVerifier::INPUT, $problem], $result['failures']);
         $this->assertSame([PublishedArtifactVerifier::INPUT], array_values(array_unique(array_column($result['failures'], 0))));
         $this->assertArrayNotHasKey('Composer', $result['evidence']);
     }
@@ -216,7 +220,7 @@ final class PublishedArtifactVerifierTest extends TestCase
         yield 'accepted version with another start' => [['/Accepted: v/' => 'Accepted: 2.'], $unaccepted];
         yield 'accepted longer version' => [['/Accepted: (\S+)/' => 'Accepted: $1.2'], $unaccepted];
         yield 'accepted other commit' => [['/commit [0-9a-f]{40}/' => 'commit ' . str_repeat('0', 40)], $unaccepted];
-        yield 'commit that the clone does not have' => [['/[0-9a-f]{40}(?![0-9a-f])/' => str_repeat('0', 40)], 'The local clone does not have the commit: ', self::TARGET, str_repeat('0', 40)];
+        yield 'commit that the clone does not have' => [['/[0-9a-f]{40}(?![0-9a-f])/' => str_repeat('0', 40)], 'The local clone does not have the commit.', self::TARGET, str_repeat('0', 40)];
         yield 'no acceptance' => [['/Accepted.*/' => ''], $unaccepted];
     }
 
@@ -328,22 +332,34 @@ final class PublishedArtifactVerifierTest extends TestCase
         $this->assertStringStartsWith('"composer update" failed: ', $failures[0][1]);
     }
 
-    public function testACheckThatCannotFinishNeverPasses(): void
+    #[DataProvider('brokenCommands')]
+    public function testACheckThatCannotFinishNeverPasses(string $command, string $argument, string $problem): void
     {
         $broken = $this->work->path . '/broken';
         mkdir($broken);
-        file_put_contents($broken . '/composer', "#!/bin/sh\nexit 1\n");
-        chmod($broken . '/composer', 0700);
+        $real = trim($this->work->run(['sh', '-c', "command -v {$command}"], $this->work->path));
+        file_put_contents("{$broken}/{$command}", "#!/bin/sh\ncase \"\$1\" in {$argument}) echo 'No space' >&2; exit 1;; esac\nexec '{$real}' \"\$@\"\n");
+        chmod("{$broken}/{$command}", 0700);
+        $qualification = $this->qualification();
         $path = (string) getenv('PATH');
         putenv("PATH={$broken}:{$path}");
         try {
-            $result = $this->verify();
+            $result = $this->verifier()->verify(self::TARGET, $this->sha, $qualification, $this->acceptance());
         } finally {
             putenv("PATH={$path}");
         }
 
-        $this->assertSame([[PublishedArtifactVerifier::UNDETERMINED, '"composer --version" failed: ']], $result['failures']);
-        $this->assertSame($this->sha, $result['evidence']['tag v1.0.0-rc.1']);
+        $this->assertSame([[PublishedArtifactVerifier::UNDETERMINED, $problem]], $result['failures']);
+        $this->assertArrayHasKey('acceptance SHA-256', $result['evidence']);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function brokenCommands(): iterable
+    {
+        yield 'clone' => ['git', 'clone', '"git clone" failed: No space'];
+        yield 'commits of the clone' => ['git', 'rev-list', '"git rev-list" failed: No space'];
+        yield 'checkout' => ['git', 'checkout', '"git checkout" failed: No space'];
+        yield 'Composer' => ['composer', '--version', '"composer --version" failed: No space'];
     }
 
     public function testATagThatCannotBeReadHasNoKnownCause(): void

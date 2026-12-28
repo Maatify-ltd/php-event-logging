@@ -32,11 +32,14 @@ final readonly class Workspace
         $this->run(['rm', '-rf', '--', $this->path], sys_get_temp_dir());
     }
 
-    /** Returns a clone at the commit. It has only committed files and no local Git attributes. */
-    public function clone(string $repository, string $sha): string
+    /** Returns a clone at the commit, or null when the repository does not have it. It has only committed files and no local Git attributes. */
+    public function clone(string $repository, string $sha): ?string
     {
         $clone = $this->path . '/clone';
         $this->run(['git', 'clone', '--quiet', '--no-checkout', '--', $repository, $clone], $this->path);
+        if (!in_array($sha, explode("\n", $this->run(['git', 'rev-list', '--all'], $clone)), true)) {
+            return null;
+        }
         $this->run(['git', 'checkout', '--quiet', '--detach', $sha], $clone);
 
         return $clone;

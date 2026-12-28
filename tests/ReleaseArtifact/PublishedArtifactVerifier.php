@@ -96,16 +96,16 @@ final class PublishedArtifactVerifier
         if ($titles[1] !== [ReleaseArtifactVerifier::PACKAGE . " {$target} at {$sha}"] || $results[1] !== ['PASS'] || array_map(trim(...), $checks[0]) !== $passed) {
             $this->fail(self::INPUT, 'The qualification is not one complete and passed run of verify:release for this version and commit.');
         }
-        // The output of verify:release names both too, and is no acceptance.
-        $acceptance = (string) preg_replace('/^.*Release artifact of .*$/m', '', $acceptance);
+        // The output of verify:release and its log name both too, and are no acceptance.
+        $acceptance = array_diff(array_map(trim(...), explode("\n", $acceptance)), array_map(trim(...), explode("\n", $qualification)));
+        $acceptance = implode("\n", array_filter($acceptance, static fn(string $line): bool => !str_contains($line, 'Release artifact of ')));
         if (preg_match('/(?<![0-9A-Za-z.+-])v?' . preg_quote($target, '/') . '(?![0-9A-Za-z+-]|\.[0-9A-Za-z])/', $acceptance) !== 1 || !str_contains($acceptance, $sha)) {
             $this->fail(self::INPUT, 'The acceptance of the Lead does not name this version and the full commit SHA.');
         }
 
-        try {
-            $clone = $work->clone($this->repository, $sha);
-        } catch (RuntimeException $exception) {
-            $this->fail(self::INPUT, "The local clone does not have the commit: {$exception->getMessage()}");
+        $clone = $work->clone($this->repository, $sha);
+        if ($clone === null) {
+            $this->fail(self::INPUT, 'The local clone does not have the commit.');
 
             return null;
         }
