@@ -13,7 +13,7 @@ resolution therefore uses `composer update`; the generated lock file is temporar
 - Composer 2.10 or later. CI pins 2.11.3.
 - Docker with Docker Compose, for the gates that use MySQL: Integration, Coverage, Mutation testing and the Consumer
   Verification Harness. The PHP test runner itself never runs in Docker.
-- Xdebug, for the Coverage and Mutation testing gates only.
+- Xdebug, for the Coverage and Mutation testing gates only, and `ext-pcntl` for Mutation testing.
 - `actionlint` for the workflow gate.
 
 ## Gates
@@ -90,9 +90,10 @@ lines that a test really runs, and mutation testing then leaves this test out.
 
 **Mutation testing.** [Infection](https://infection.github.io/) makes one small change at a time to a covered line, such
 as `<` instead of `<=`, and runs the tests that cover the line. When no test fails, the change *escaped*, and a check is
-probably missing. The gate fails when the tests notice less than 85% of the changes in one part, or when a change could
-not be tried because its tests need longer than the timeout. A change that makes the tests run into the timeout counts as
-noticed. [`infection.json5`](infection.json5) holds the minimum.
+probably missing. The gate fails when the tests notice less than 91% of the changes in one part, or when a change could
+not be tried because each of its tests needs longer than the timeout. A change also counts as noticed when one test then
+runs longer than a minute, or all of them longer than the timeout, because it can make a loop endless.
+[`infection.json5`](infection.json5) holds the minimum and the timeout.
 
 A part is the directory of one domain, or `Shared` for all other directories of `src/`:
 

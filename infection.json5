@@ -6,5 +6,5 @@
     // because a change counts as noticed when they run longer.
     "timeout": 300,
     // The minimum for each part of src/. It is never lowered without a decision of the Owner (EL-DEC-022).
-    "minCoveredMsi": 85
+    "minCoveredMsi": 91
 }

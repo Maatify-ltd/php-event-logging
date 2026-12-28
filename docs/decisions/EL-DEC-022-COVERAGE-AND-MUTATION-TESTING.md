@@ -16,7 +16,7 @@
 
 1. All suites together, Integration on real MySQL included, run at least 95% of the lines in `src/`. There is no separate minimum for branches.
 2. Infection runs mutation testing with the tests of all suites. The tests notice at least 95% of the changes in covered lines, in each domain and in the shared code separately.
-3. The 95% of item 2 is reached in two steps. The gate starts at 85%, and rises to 95% once the missing tests exist. This happens before the first release.
+3. The 95% of item 2 is reached in two steps. The gate starts at 91%, the score of the weakest part when it was added, and rises to 95% once the missing tests exist. This happens before the first release.
 4. Both are required gates in CI. Neither minimum is lowered without a new decision of the Owner.
 5. Every change that escapes on a line that a pull request adds or changes is reviewed before the external review, even when the minimum is reached.
 6. Infection is only a development dependency. A host that installs the package does not get it.

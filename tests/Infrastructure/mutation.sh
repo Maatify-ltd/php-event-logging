@@ -29,10 +29,11 @@ shift
 summary="$(mktemp)"
 trap 'rm -f "${summary}"' EXIT
 
+# A change can make a loop endless. The time limit ends such a test after a minute and counts it as failed.
 bash tests/Infrastructure/with-mysql.sh env XDEBUG_MODE=coverage php -d memory_limit=2G vendor/bin/infection \
   --no-interaction --no-progress --only-covering-test-cases --show-mutations=max --logger-github=false \
   --logger-summary-json="${summary}" --threads="$(getconf _NPROCESSORS_ONLN)" --initial-tests-php-options="-d memory_limit=2G" \
-  "$@" "${paths[@]}"
+  --test-framework-extra-args="--enforce-time-limit --default-time-limit=60 --stop-on-risky" "$@" "${paths[@]}"
 
 php -r '
   $stats = json_decode((string) file_get_contents($argv[1]), true)["stats"] ?? null;
