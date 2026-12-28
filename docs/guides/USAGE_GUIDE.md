@@ -420,7 +420,7 @@ Pass the values of the query string to the request object, which checks them:
 - **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on, as `example_text()` in example 20 does.
 - **Text and IDs of your application:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
 - **Integers and arrays:** In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
-- **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on the days on which summer time starts or ends. Only when a zone changes its time for good, which is very rare, can that day begin or end up to a few hours too early or too late.
+- **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on the days on which summer time starts or ends. In a few zones and past years, a day can still begin or end some hours too early or too late.
 - **Unknown names:** Reject them. A misspelled filter would otherwise be ignored, and the page would show more events than the user expects.
 - **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.
 - **Order:** Pass `ASC` or `DESC` as `sortDirection`. Events are always ordered by their time, so offer no other column.
@@ -435,7 +435,9 @@ In DeliveryOperations, some filters have no index, such as `errorMessageLike` an
 | `{Domain}AdminQueryInvalidArgumentException`, or your own check of a value fails | 422 or 400. The filters are not valid |
 | Any other `EventLoggingExceptionInterface` | 500 with a general text |
 
-**Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe. The message of the first exception names only the wrong field and never its value, so you can log it to find the mistake.
+To find a mistake in the filters, log the message of `{Domain}AdminQueryInvalidArgumentException`. It says which rule was broken and contains no value of a filter. In DeliveryOperations, it can contain an unknown name from `nullStateFilters`, so check these names yourself before you pass them on.
+
+**Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe.
 
 ### Show the result
 

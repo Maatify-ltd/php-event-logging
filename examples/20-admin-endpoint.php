@@ -18,8 +18,9 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
  * Answer the requests of an administrative screen: check the permission, read the query string, and return a page of
  * events or a report. The permissions, the routes and the status codes belong to the host.
  *
- * To use it, copy the classes and functions up to the line "Sample requests". Your application has its own autoloader
- * and connection, so it does not need 00-bootstrap.php. Then answer a request like this, or as your framework does it:
+ * To use it, copy the `use` lines, the classes and the functions up to the line "Sample requests". Your application has
+ * its own autoloader and connection, so it does not need 00-bootstrap.php. In a file with a namespace, also import the
+ * classes of PHP that the code uses, such as DateTimeZone. Then answer a request like this, or as your framework does it:
  *
  *     $admin = ExampleAdmin::forAllEvents(new DateTimeZone('Europe/Rome')); // From your own user and permissions
  *     $events = EventLoggingProviderFactory::createReader($pdo)->auditTrail();
@@ -81,23 +82,23 @@ function example_day(?string $value, string $name, DateTimeZone $zone): ?DateTim
         throw new ExampleBadRequest("$name must be a date such as 2026-04-30.");
     }
 
-    return example_start_of_day($value, $zone);
+    return example_start_of_day(new DateTimeImmutable($value, $zone));
 }
 
-/** Also right on the days on which summer time starts or ends. */
-function example_start_of_day(string $date, DateTimeZone $zone): DateTimeImmutable
+/** Returns the first moment of the day of `$time`, which is not always 00:00 when summer time starts. */
+function example_start_of_day(DateTimeImmutable $time): DateTimeImmutable
 {
-    $midnight = new DateTimeImmutable("$date 00:00", $zone);
+    $midnight = $time->setTime(0, 0);
     // In some zones, midnight happens twice when summer time ends, and PHP can return the second one.
     $hourBefore = $midnight->setTimestamp($midnight->getTimestamp() - 3600);
 
-    return $hourBefore->format('Y-m-d') === $date ? $hourBefore : $midnight;
+    return $hourBefore->format('Y-m-d') === $midnight->format('Y-m-d') ? $hourBefore : $midnight;
 }
 
 /** Returns the last moment of the day, which is not always 24 hours after the first one. */
 function example_end_of_day(DateTimeImmutable $day): DateTimeImmutable
 {
-    $next = example_start_of_day($day->modify('+1 day')->format('Y-m-d'), $day->getTimezone());
+    $next = example_start_of_day($day->modify('+1 day'));
 
     return $next->setTimestamp($next->getTimestamp() - 1)->setMicrosecond(999999);
 }
@@ -208,6 +209,7 @@ $range = static function (int $days, DateTimeZone $zone): array {
 
 $requests = [
     'All events' => ['/events', [], $all],
+    'First page of two' => ['/events', ['perPage' => '1'], $all],
     'Second page, oldest first' => ['/events', ['page' => '2', 'perPage' => '1', 'direction' => 'ASC'], $all],
     'One event key' => ['/events', ['eventKey' => 'customer.view'], $all],
     'Another customer' => ['/events', ['entityType' => 'customer', 'entityId' => '999'], $all],
@@ -231,6 +233,11 @@ $requests = [
     'Report of 31 days' => ['/events/report', $range(31, $zone), $all],
     'Report of 32 days' => ['/events/report', $range(32, $zone), $all],
     'Report without dates' => ['/events/report', [], $all],
+    'Report without a start' => ['/events/report', ['to' => $today->format('Y-m-d')], $all],
+    'Report without an end' => ['/events/report', ['from' => $today->format('Y-m-d')], $all],
+    'Last possible day' => ['/events', ['to' => '9999-12-31'], $all],
+    'Report of the last possible day' => ['/events/report', ['from' => '9999-12-31', 'to' => '9999-12-31'], $all],
+    'Last possible day in Bogota' => ['/events', ['to' => '9999-12-31'], ExampleAdmin::forAllEvents($bogota)],
 ];
 
 $failed = false;
@@ -238,7 +245,7 @@ foreach ($requests as $name => [$path, $query, $admin]) {
     [$status, $data] = example_admin_endpoint($path, $query, $admin, $events);
     $json = json_encode($data, JSON_THROW_ON_ERROR);
     // The IDs and times of the events differ in each run, so this example prints only some of the values.
-    preg_match_all('/"(error|eventKey|page|filtered|total|actors)":("[^"]+"|\d+)/', $json, $found, PREG_SET_ORDER);
+    preg_match_all('/"(error|eventKey|value|page|filtered|totalPages|hasNext|hasPrevious|total|actors)":("[^"]+"|\d+|true|false)/', $json, $found, PREG_SET_ORDER);
     $values = array_map(static fn(array $value): string => $value[1] . '=' . $value[2], $found);
     if (preg_match('/"(?:occurredAt|start)":"[^"]+([+-]\d\d:\d\d)"/', $json, $offset) === 1) {
         $values[] = 'offset=' . $offset[1];
@@ -257,7 +264,7 @@ foreach ($requests as $name => [$path, $query, $admin]) {
 
 // Summer time starts at midnight in the first case. In the others, it ends at midnight, and midnight happens twice.
 foreach ([['2026-04-24', 'Africa/Cairo'], ['2026-10-29', 'Africa/Cairo'], ['2021-10-29', 'Asia/Amman']] as [$date, $name]) {
-    $start = example_start_of_day($date, new DateTimeZone($name));
+    $start = example_start_of_day(new DateTimeImmutable($date, new DateTimeZone($name)));
     echo "$date in $name: " . $start->format('Y-m-d\TH:i:s.uP') . ' to ' . example_end_of_day($start)->format('Y-m-d\TH:i:s.uP') . "\n";
 }
 
