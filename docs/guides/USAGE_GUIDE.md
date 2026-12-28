@@ -2,6 +2,79 @@
 
 This guide shows how to use `maatify/php-event-logging` in a host application. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) defines the exact contract, including every limit, filter and exception.
 
+## Quick start
+
+You need PHP 8.4 or later with `pdo_mysql`, `mbstring`, `dom` and `xmlwriter`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later. Only the development tools that come with the repository need `dom` and `xmlwriter`, which some systems have in a package such as `php-xml`. If another extension is missing, `composer install` names it.
+
+**1. Get the package.** No version has been released yet, so use its repository:
+
+```bash
+git clone https://github.com/Maatify-ltd/php-event-logging.git
+cd php-event-logging
+composer install
+```
+
+**2. Create a database with the tables.** The user must be allowed to create both. With MariaDB, the command can be `mariadb` instead of `mysql`:
+
+```bash
+mysql -h 127.0.0.1 -u your_user -p -e "CREATE DATABASE event_log CHARACTER SET utf8mb4"
+mysql -h 127.0.0.1 -u your_user -p event_log < schema/basic-tables.sql
+```
+
+**3. Record an event and show it.** Save this as `start.php` in the same directory, with your own user and password:
+
+```php
+<?php
+
+require __DIR__ . '/vendor/autoload.php';
+
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
+use Maatify\SharedCommon\Infrastructure\SystemClock;
+use Psr\Log\AbstractLogger;
+
+$pdo = new PDO('mysql:host=127.0.0.1;dbname=event_log;charset=utf8mb4', 'your_user', 'your_password');
+$clock = new SystemClock(new DateTimeZone('UTC'));
+
+// Tells you when an event could not be stored. In your application, use its own PSR-3 logger.
+$logger = new class extends AbstractLogger {
+    public function log($level, string|Stringable $message, array $context = []): void
+    {
+        fwrite(STDERR, "{$level}: {$message} " . json_encode($context) . "\n");
+    }
+};
+
+// Record: administrator 123 viewed customer 456.
+$provider = EventLoggingProviderFactory::createDefault($pdo, $clock, $logger);
+$provider->auditTrail()->record(
+    eventKey: 'customer.view',
+    actorType: 'admin',
+    actorId: 123,
+    entityType: 'customer',
+    entityId: 456,
+);
+
+// Show: the newest events of this customer.
+$events = EventLoggingProviderFactory::createReader($pdo);
+$page = $events->auditTrail()->paginate(new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: 456));
+
+foreach ($page->items as $event) {
+    echo "{$event->occurredAt->format('Y-m-d H:i T')}: {$event->actorType} {$event->actorId} viewed {$event->entityType} {$event->entityId}\n";
+}
+```
+
+**4. Run it:**
+
+```bash
+php start.php
+```
+
+**Result:** You see one line such as `2026-05-04 09:30 UTC: ADMIN 123 viewed customer 456`, and one more each time you run it, up to the newest 20 events of a page. The package stores the actor type in capital letters.
+
+**Boundary:** AuditTrail never stops your application. If the event was not stored, a line that starts with `error:` says why.
+
+Next, [choose the domain](#choose-the-domain) of your own events, [give the request data once](#give-the-request-data-once), [show the events](#show-events-in-your-application) in your application, and set up the [regular jobs](#run-the-regular-jobs).
+
 ## Is this package a good fit?
 
 Use it when a PHP application needs to store events in MySQL or MariaDB, keep different kinds of events apart, and read them back for administrators, exports or investigations.
@@ -32,6 +105,7 @@ You need:
 
 | I want to | Walkthrough | Example |
 |---|---|---|
+| Record and show a first event | [Quick start](#quick-start) | |
 | Install the package and create the tables | [Install](#install) | [00-bootstrap.php](../../examples/00-bootstrap.php) |
 | Get the recorders | [Create the recorders](#create-the-recorders) | [01-factory-provider.php](../../examples/01-factory-provider.php) |
 | Wire one domain myself | [Create the recorders](#create-the-recorders) | [02-manual-wiring.php](../../examples/02-manual-wiring.php) |
@@ -54,23 +128,22 @@ You need:
 | Write an export to a CSV file | [Export events](#export-events) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Export or migrate large amounts of events | [Read by cursor](#read-by-cursor) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Archive or delete old events | [Archive and delete old events](#archive-and-delete-old-events) | [18-archive.php](../../examples/18-archive.php) |
+| Run the regular jobs from cron | [Run the regular jobs](#run-the-regular-jobs) | [21-cron.php](../../examples/21-cron.php) |
 | Change the rules of a domain | [Use your own policy](#use-your-own-policy) | [12-custom-policy.php](../../examples/12-custom-policy.php) |
 
 ## Install
 
-No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. To try the package, use its repository:
+No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. The [quick start](#quick-start) shows how to use the repository.
 
-```bash
-git clone https://github.com/Maatify-ltd/php-event-logging.git
-cd php-event-logging
-composer install
-```
-
-Then create the tables. Apply the files of the domains you use from [`schema/`](../../schema/README.md) with your own migration tool. In an installed copy they are in `vendor/maatify/php-event-logging/schema/`.
+Then create the tables with your own migration tool. [`basic-tables.sql`](../../schema/basic-tables.sql) creates those of all six domains. If you use only some domains, apply [their own files](../../schema/README.md) instead. In an installed copy, the files are in `vendor/maatify/php-event-logging/schema/`.
 
 If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](UPGRADE_FROM_EVENT_LOGGING_1.0.md) instead.
 
-To run the examples, create an empty MySQL or MariaDB database, apply every file in `schema/` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
+To run the examples, create an empty MySQL or MariaDB database, apply `schema/basic-tables.sql` and `schema/schema.maa_event_logging_audit_trail_archive.sql` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
+
+**Result:** The database has the tables of your domains, and the recorders and readers can use them.
+
+**Boundary:** The package never creates or changes a table itself. Archive tables are optional and have their own files, which you need only to [archive events](#archive-and-delete-old-events).
 
 ## Create the recorders
 
@@ -90,6 +163,8 @@ $auditTrail = $provider->auditTrail();
 ```
 
 If you need only one domain, or your own policy, use that domain's factory, such as `AuditTrailFactory::create($pdo, $clock, $psrLogger, $policy)`. You can also construct the recorder and its storage class yourself, as example 02 does.
+
+**Result:** `$provider` has the recorders of all six domains, and `$auditTrail` is the one of AuditTrail. Nothing is stored until you record an event.
 
 **Boundary:** The package does not open, configure or close the connection.
 
@@ -114,9 +189,11 @@ $builder->addDefinitions([
 $auditTrail = $builder->build()->get(AuditTrailRecorder::class);
 ```
 
-Add a definition for `Psr\Log\LoggerInterface` to receive recording problems.
+Add a definition for `Psr\Log\LoggerInterface` to receive recording problems. An entry that is no PSR-3 logger is ignored without an error, and lost events then leave no trace.
 
 This example needs `php-di/php-di`, which the package only suggests. Install it in your application if you use it.
+
+**Result:** The container creates the recorders, readers and jobs when you ask for them by their class name.
 
 **Boundary:** The container must pass itself, or another object with a `get()` method, to each closure. A container that calls factories in another way needs an adapter. If the logger is optional in your container, it also needs a `has()` method. The definitions cover both providers, the recorders, the readers, the outbox worker, the delivery retries, the archivers and the interfaces for reading. All of them use the one `PDO` of the container. To use your own implementation of one of these interfaces, define it after `...EventLoggingBindings::definitions()`, so that it replaces the entry of the package. The reader and the reading provider then use it. To read from another connection, build the readers with `EventLoggingProviderFactory::createReader()` yourself.
 
@@ -250,9 +327,13 @@ If your container gives you a recorder, call `withRequestContext()` on the recor
 
 ### Notice lost events
 
-Pass a PSR-3 logger when you create the provider or the recorder. It receives an error for each event that was not stored, and a warning when metadata was replaced, a SecuritySignals severity was blank or a DiagnosticsTelemetry duration was out of range. Without a logger, you cannot tell that an event was lost.
+Pass a PSR-3 logger when you create the provider or the recorder. It receives an error for each event that was not stored, and a warning when metadata was replaced, a SecuritySignals severity was blank or replaced by your own policy, or a DiagnosticsTelemetry duration was out of range.
 
 A report names the class and codes of the failure, such as the SQLSTATE and the error number of the database, and never its message. If `record()` rejected the event, the report has a `reason`, such as a blank event key. It also carries the request and correlation ID of the event, when it has them. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#7-failure-behavior) lists the context keys.
+
+**Result:** Your log says which events were lost and why.
+
+**Boundary:** Without a logger, you cannot tell that an event was lost. AuthoritativeAudit does not use the logger, because it throws.
 
 ## Get the readers
 
@@ -272,6 +353,8 @@ If you need only one domain, use its factory, such as `AuditTrailFactory::create
 - `find()` and `read()` for [large amounts of events](#read-by-cursor), such as an export.
 
 The readers also [count events for reports](#count-events-for-reports).
+
+**Result:** `$events` has the readers of all six domains, and `$auditTrail` is the one of AuditTrail.
 
 **Boundary:** Code that only records needs no reader. The connection can differ from the one that records. A read replica can be a moment behind, so an event that you have just recorded may be missing there. AuthoritativeAudit returns or counts an event only after the [outbox worker](#make-authoritative-audit-events-readable) has copied it.
 
@@ -400,6 +483,8 @@ The reader decides which events a screen can show. To include archived events, [
 Check the permission before you call a reader, because the package does not know your users. When someone may see only some of the events, set that filter yourself, and do not take it from the request:
 
 ```php
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+
 if (trim($user->allowedEntityType ?? '') === '') { // Your own user object
     throw new LogicException('The user has no entity type.');
 }
@@ -517,6 +602,8 @@ $recorder->record('EMAIL', 'NOTIFICATION', 'RETRYING', 0, targetType: 'order', t
 Then run this regularly, such as every minute from cron:
 
 ```php
+use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
+
 $retries = DeliveryOperationsFactory::createRetries($pdo, $clock);
 
 foreach ($retries->claimDue() as $delivery) {
@@ -564,6 +651,8 @@ $archiver->deleteArchived(olderThanDays: 730); // Deletes events permanently
 To show archived events as well, create the reader with `includeArchive`:
 
 ```php
+use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
+
 $auditTrail = AuditTrailFactory::createReader($pdo, includeArchive: true);
 ```
 
@@ -604,6 +693,27 @@ $audit = AuthoritativeAuditFactory::createReader($pdo, includeArchive: true);
 
 **Boundary:** The package deletes no audit event. If the log is in another database, create the archive table there and pass its connection to both calls. If you rebuild the log, use the [statement for a log with an archive](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#maintenance), or the reader returns archived events twice until `archive()` has removed them from the log again.
 
+## Run the regular jobs
+
+The package starts nothing by itself. Which jobs you need depends on what you use:
+
+| You use | Run | How often |
+|---|---|---|
+| AuthoritativeAudit | The [outbox worker](#make-authoritative-audit-events-readable), or its events cannot be read | Every minute |
+| Any other domain, for a long time | [Archive or delete old events](#archive-and-delete-old-events), or the tables grow without end | Once a day |
+| Delivery retries | [Send what is due](#retry-failed-deliveries) with your own code | Every minute |
+
+[Example 21](../../examples/21-cron.php) is a script for the first two. Copy it, use your own connection, choose the days for each domain, and remove the lines of domains whose tables you did not create. Then add its two lines to your crontab, with the path of your PHP, which `command -v php` shows. Leave out the first one if you do not use AuthoritativeAudit. Run your commands once by hand, without `> /dev/null`, to see that the paths are right. `old-events` then deletes at once:
+
+```text
+* * * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php audit > /dev/null
+30 3 * * * /usr/bin/php -d display_errors=stderr /path/to/21-cron.php old-events > /dev/null
+```
+
+**Result:** Audit events are readable about a minute after they were recorded, and events older than your periods are gone. A problem is written to the error output, and the exit status is then not 0.
+
+**Boundary:** `old-events` deletes events permanently, except those of AuthoritativeAudit, which the package never deletes. To keep old events, [archive](#archive-and-delete-old-events) them instead. In DeliveryOperations, keep events longer than all attempts of a delivery take, because deleting an event of a delivery that still waits can end its retries. An old event there can also stay while [other events of its delivery](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention) are still in the table. If cron itself stops, no job can tell you, so check `$worker->status()` from somewhere else as well.
+
 ## Use your own policy
 
 A policy decides which actor types and severities a domain records and how large metadata may be, within the [fixed limits](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets). Implement the domain's policy interface and pass it to the domain factory:
@@ -615,5 +725,7 @@ $auditTrail = AuditTrailFactory::create($pdo, $clock, $psrLogger, new MyAuditTra
 ```
 
 An AuthoritativeAudit policy also decides whether a payload is safe. If you replace it, check the whole payload, including nested arrays.
+
+**Result:** This recorder follows your rules. The other domains keep their default policies.
 
 **Boundary:** A policy applies only to recording, and events are returned as they were stored. In BehaviorTrace and DiagnosticsTelemetry, make sure that the policy returns values that fit the columns, because the recorder does not shorten them.

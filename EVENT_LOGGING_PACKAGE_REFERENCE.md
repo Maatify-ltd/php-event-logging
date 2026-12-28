@@ -324,9 +324,9 @@ A key names such a secret when its last words are in this table. Words can be jo
 
 | Secret | Last words of the key |
 |---|---|
-| One-time code | `otp`, `totp`, `hotp`, `pin`, `passcode`, `one time code`, `one time pass`, `one time pin` |
+| One-time code | `otp`, `totp`, `hotp`, `pin`, `passcode`, `pass code`, `one time code`, `one time pass`, `one time pin` |
 | One-time code | `code` after `otp`, `pin`, `verification`, `verify`, `confirmation`, `confirm`, `authentication`, `auth`, `authorization`, `login`, `sign in`, `access`, `security`, `recovery`, `backup`, `reset`, `activation`, `sms`, `mfa`, `2fa`, `tfa`, `two fa`, `two factor` or `step up` |
-| Session | `session`, or `id`, `key` or `cookie` after `session`, `sess`, `phpsess` or `jsess` |
+| Session | `session`, or `id`, `key` or `cookie` after `session`, `sess`, `phpsess`, `phpsession`, `jsess` or `jsession` |
 | Session | `sid`, `connect sid`, `cookie` or `set cookie`, only as the whole key |
 
 - The plural counts too, except `sessions` and the names in the last row.
@@ -674,7 +674,7 @@ Database failures become storage exceptions under every PDO error mode, includin
 
 ## 12. Database schema
 
-The package supports MySQL from version 8.0 and MariaDB from version 11.4, as [EL-DEC-023](docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided. It is tested on MySQL 8.0 and 8.4, and on MariaDB 11.4, 11.8 and 12.3. MySQL 5.7 and older versions of MariaDB are not supported. Both databases use the same files, and the host configures nothing for either. The package has one SQL file per domain in `schema/`, and one for each optional [archive table](#archiving-and-retention); the [schema index](schema/README.md) lists the files and tables. The host applies them with its own migration tool, because the package never changes the database structure. The connection must use the `utf8mb4` character set and strict SQL mode, `STRICT_TRANS_TABLES` or `STRICT_ALL_TABLES`. Strict mode is the default of all supported versions. Without it, the database changes a value that does not fit its column and stores it without an error. Neither the fallback logger nor AuthoritativeAudit can notice that.
+The package supports MySQL from version 8.0 and MariaDB from version 11.4, as [EL-DEC-023](docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md) decided. It is tested on MySQL 8.0 and 8.4, and on MariaDB 11.4, 11.8 and 12.3. MySQL 5.7 and older versions of MariaDB are not supported. Both databases use the same files, and the host configures nothing for either. The package has one SQL file per domain in `schema/`, and one for each optional [archive table](#archiving-and-retention). `schema/basic-tables.sql` creates the tables of all six domains, without the archives. The [schema index](schema/README.md) lists the files and tables. The host applies them with its own migration tool, because the package never changes the database structure. The connection must use the `utf8mb4` character set and strict SQL mode, `STRICT_TRANS_TABLES` or `STRICT_ALL_TABLES`. Strict mode is the default of all supported versions. Without it, the database changes a value that does not fit its column and stores it without an error. Neither the fallback logger nor AuthoritativeAudit can notice that.
 
 The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the collation `utf8mb4_bin`. All other text uses `utf8mb4_unicode_ci`.
 

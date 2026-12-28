@@ -48,8 +48,20 @@ function harnessPdo(): PDO
 /** Applies the schema files that Composer installed with the package. */
 function harnessInstallSchema(PDO $pdo): void
 {
-    $files = glob(__DIR__ . '/vendor/maatify/php-event-logging/schema/schema.*.sql');
-    harnessExpect(12, is_array($files) ? count($files) : 0, 'installed schema files');
+    harnessApplySchemaFiles($pdo, 'schema.*.sql', 12);
+}
+
+/** Creates the same tables from the one file with the basic tables and the files of the archives. */
+function harnessInstallBasicTablesAndArchives(PDO $pdo): void
+{
+    harnessApplySchemaFiles($pdo, 'basic-tables.sql', 1);
+    harnessApplySchemaFiles($pdo, 'schema.*_archive.sql', 6);
+}
+
+function harnessApplySchemaFiles(PDO $pdo, string $pattern, int $count): void
+{
+    $files = glob(__DIR__ . '/vendor/maatify/php-event-logging/schema/' . $pattern);
+    harnessExpect($count, is_array($files) ? count($files) : 0, "installed schema files {$pattern}");
 
     foreach ($files ?: [] as $file) {
         $pdo->exec((string) file_get_contents($file));

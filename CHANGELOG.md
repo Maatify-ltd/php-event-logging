@@ -27,6 +27,8 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - The outbox worker, the archivers and the delivery retries start their own transaction again when it fails only because of a deadlock or a row that another connection changed. They try it up to five times in all.
 - Added a guide for the [upgrade from `maatify/event-logging` 1.0.0](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), with the new names and the statements that move the stored events. CI runs these statements on tables of that version.
 - Composer refuses to install this package together with `maatify/event-logging`, because both use the namespace `Maatify\EventLogging`.
+- Added `schema/basic-tables.sql`, which creates the tables of all six domains at once. The separate files stay.
+- Added a quick start to the Usage Guide, and `examples/21-cron.php` with the regular jobs of all domains.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 

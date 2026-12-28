@@ -87,23 +87,74 @@ $expected = [
         '2021-10-29 in Asia/Amman: 2021-10-29T00:00:00.000000+03:00 to 2021-10-29T23:59:59.999999+02:00',
         'Blank entity type: The entity type must not be blank.',
     ]), []],
+    // Example 16 copied the only audit event. Without an argument, the script must not delete anything.
+    '21-cron.php' => ['Copied 0 audit events, 0 failed, 0 still wait.', []],
 ];
 
+/** The script of the quick start in the Usage Guide, as a reader copies it, with the connection of this run. */
+function harnessQuickStart(): string
+{
+    $guide = (string) file_get_contents(__DIR__ . '/vendor/maatify/php-event-logging/docs/guides/USAGE_GUIDE.md');
+    harnessExpect(1, preg_match('/^## Quick start\n.*?^```php\n(<\?php\n.*?)^```$/ms', $guide, $match), 'script of the quick start');
+    $connection = "'mysql:host=127.0.0.1;dbname=event_log;charset=utf8mb4', 'your_user', 'your_password'";
+    harnessExpect(1, substr_count($match[1] ?? '', $connection), 'connection of the quick start');
+    $values = array_map(static fn(string $name): string => var_export(harnessEnvironment("EVENT_LOGGING_TEST_MYSQL_{$name}"), true), ['DSN', 'USER', 'PASSWORD']);
+
+    return str_replace($connection, implode(', ', $values), $match[1] ?? '');
+}
+
+/**
+ * @param array<string, int> $before
+ * @return array<string, int> The change of every table that has another number of rows than before.
+ */
+function harnessAddedRows(PDO $pdo, array $before): array
+{
+    $added = [];
+    foreach (harnessRowCounts($pdo) as $table => $count) {
+        if ($count !== $before[$table]) {
+            $added[$table] = $count - $before[$table];
+        }
+    }
+
+    return $added;
+}
+
 /** @return array{int, string} The exit status and everything the example printed. */
-function harnessRunExample(string $file): array
+function harnessRunExample(string $file, string ...$arguments): array
 {
     $lines = [];
-    $command = [PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', __DIR__ . "/examples/{$file}"];
+    $command = [PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', __DIR__ . "/examples/{$file}", ...$arguments];
     exec(implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1', $lines, $status);
 
     return [$status, implode("\n", $lines)];
+}
+
+/**
+ * @param array<string, string> $environment
+ * @return array{int, string} The exit status and the error output, when PHP itself reports nothing.
+ */
+function harnessRunCronJob(string $job, array $environment): array
+{
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=0', __DIR__ . '/examples/21-cron.php', $job],
+        [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        null,
+        [...getenv(), ...$environment],
+    );
+    if ($process === false) {
+        throw new RuntimeException('Cannot start the cron job.');
+    }
+    $output = (string) stream_get_contents($pipes[2]);
+
+    return [proc_close($process), $output];
 }
 
 $files = array_map(basename(...), glob(__DIR__ . '/examples/*.php') ?: []);
 harnessExpect(['00-bootstrap.php', ...array_keys($expected)], $files, 'example files');
 
 $pdo = harnessPdo();
-harnessInstallSchema($pdo);
+harnessInstallBasicTablesAndArchives($pdo);
 
 try {
     foreach (['DB_DSN' => 'DSN', 'DB_USER' => 'USER', 'DB_PASSWORD' => 'PASSWORD'] as $name => $suffix) {
@@ -119,18 +170,69 @@ try {
         harnessExpect($file === '13-psr-fallback-logger.php', str_contains($output, 'FALLBACK LOGGER'), "fallback use in {$file} ({$output})");
         harnessExpect(false, preg_match('/\b(Warning|Notice|Deprecated|Fatal error)\b: /', $output) === 1, "PHP diagnostics in {$file} ({$output})");
 
-        $added = [];
-        foreach (harnessRowCounts($pdo) as $table => $count) {
-            if ($count !== $before[$table]) {
-                $added[$table] = $count - $before[$table];
+        harnessExpect($newRows, harnessAddedRows($pdo, $before), "rows stored by {$file}");
+    }
+
+    // The script of the quick start stores one event and shows all events of its customer, which has no others.
+    file_put_contents(__DIR__ . '/examples/quick-start.php', str_replace('/vendor/', '/../vendor/', harnessQuickStart()));
+    foreach ([1, 2] as $events) {
+        $before = harnessRowCounts($pdo);
+        [$status, $output] = harnessRunExample('quick-start.php');
+        harnessExpect(0, $status, "exit status of the quick start ({$output})");
+        harnessExpect(1, preg_match("/\A(\d{4}-\d\d-\d\d \d\d:\d\d UTC: ADMIN 123 viewed customer 456\n){{$events}}\z/", "{$output}\n"), "output of the quick start ({$output})");
+        harnessExpect(['maa_event_logging_audit_trail' => 1], harnessAddedRows($pdo, $before), 'rows of the quick start');
+    }
+
+    // The job `audit` copies a new event, and reports one that waits too long or is set aside.
+    $pending = 'UPDATE maa_event_logging_authoritative_audit_pending SET ';
+    foreach ([
+        [null, 0, 'Copied 1 audit events, 0 failed, 0 still wait.'],
+        ["{$pending} created_at = UTC_TIMESTAMP(6) - INTERVAL 270 SECOND, next_attempt_at = '2100-01-01'", 0, 'Copied 0 audit events, 0 failed, 1 still wait.'],
+        ["{$pending} created_at = UTC_TIMESTAMP(6) - INTERVAL 301 SECOND, next_attempt_at = '2100-01-01'", 1, 'Authoritative audit events are not being copied, 0 of them are set aside.'],
+        ["{$pending} set_aside_at = '2020-01-01'", 1, 'Authoritative audit events are not being copied, 3 of them are set aside.'],
+    ] as [$change, $expectedStatus, $text]) {
+        harnessExpect(0, harnessRunExample('03-authoritative-audit-record.php')[0], 'exit status of example 03');
+        if ($change !== null) {
+            $pdo->exec($change);
+        }
+        [$status, $output] = harnessRunExample('21-cron.php', 'audit');
+        harnessExpect($expectedStatus, $status, "exit status of the job audit ({$output})");
+        harnessExpect(true, str_contains($output, $text), "output of the job audit ({$output})");
+    }
+
+    // The job `old-events` keeps every event one hour before the end of its period, and deletes it one hour after that.
+    // No other call of the script deletes anything.
+    $periods = ['audit_trail' => 90, 'behavior_trace' => 180, 'delivery_operations' => 180, 'diagnostics_telemetry' => 30, 'security_signals' => 180];
+    foreach ([[-1, 'old-events'], [1, 'audit'], [1, 'delete'], [1, 'old-events']] as [$hours, $job]) {
+        foreach ($periods as $table => $period) {
+            $pdo->exec("UPDATE maa_event_logging_{$table} SET occurred_at = UTC_TIMESTAMP(6) - INTERVAL {$period} DAY - INTERVAL {$hours} HOUR");
+        }
+        if ($hours === -1) {
+            // This old event waits for others of its delivery, so it stays, and the script must still end.
+            $pdo->exec("UPDATE maa_event_logging_delivery_operations SET occurred_at = '2020-01-01', status = 'SENT' WHERE delivery_id IS NOT NULL ORDER BY id DESC LIMIT 1");
+        } elseif ($job === 'old-events') {
+            // More events than one run of the archiver deletes.
+            $columns = 'actor_type, event_key, entity_type, metadata, occurred_at';
+            $pdo->exec("INSERT INTO maa_event_logging_audit_trail (event_id, {$columns}) SELECT UUID(), {$columns} FROM maa_event_logging_audit_trail CROSS JOIN (SELECT 1 FROM information_schema.columns LIMIT 200) a CROSS JOIN (SELECT 1 FROM information_schema.columns LIMIT 60) b");
+            harnessExpect(true, harnessRowCounts($pdo)['maa_event_logging_audit_trail'] > 10000, 'more than 10,000 events');
+        }
+        $before = harnessRowCounts($pdo);
+        [$status, $output] = harnessRunExample('21-cron.php', $job);
+        harnessExpect(['old-events' => 0, 'audit' => 1, 'delete' => 2][$job], $status, "exit status of the job {$job} ({$output})");
+
+        $deleted = [];
+        if ($hours === 1 && $job === 'old-events') {
+            foreach (array_keys($periods) as $table) {
+                $deleted["maa_event_logging_{$table}"] = -$before["maa_event_logging_{$table}"];
+                harnessExpect(true, $before["maa_event_logging_{$table}"] > 0, "events of {$table} to delete");
             }
         }
-        harnessExpect($newRows, $added, "rows stored by {$file}");
+        harnessExpect($deleted, harnessAddedRows($pdo, $before), "rows after the job {$job} ({$output})");
     }
 
     // With a working connection but no tables, every example that stores or reads must fail and must not claim success.
     harnessDropSchema($pdo);
-    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php'] as $file) {
+    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php', '21-cron.php'] as $file) {
         [$status, $output] = harnessRunExample($file);
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
@@ -141,7 +243,38 @@ try {
     harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the endpoint without tables ({$output})");
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
 
-    echo 'All ' . count($expected) . " examples ran successfully, and 15 of them failed as expected without tables.\n";
+    // One domain that fails does not stop the others, and no detail of the database is shown.
+    [$status, $output] = harnessRunExample('21-cron.php', 'old-events');
+    harnessExpect(1, $status, "exit status of the job old-events without tables ({$output})");
+    harnessExpect(5, preg_match_all('/^Deleting old \w+ events failed: Maatify\S+StorageException, code 42S02$/m', $output), "failures of the job old-events without tables ({$output})");
+    harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the job old-events ({$output})");
+    // Cron sends only the error output, so a problem must be there with every configuration of PHP.
+    foreach (['audit' => 1, 'old-events' => 5] as $job => $problems) {
+        foreach ([[], ['DB_DSN' => 'mysql:host=127.0.0.1;port=1']] as $environment) {
+            [$status, $output] = harnessRunCronJob($job, $environment);
+            harnessExpect(1, $status, "exit status of the job {$job} that cannot work ({$output})");
+            $expectedOutput = $environment === [] ? "/\\A(?:.* failed: Maatify\\S+StorageException, code 42S02\n){{$problems}}\\z/" : "/\\AThe job {$job} failed: PDOException, code 2002\n\\z/";
+            harnessExpect(1, preg_match($expectedOutput, $output), "error output of the job {$job} that cannot work ({$output})");
+        }
+    }
+    // The lines for the crontab report even an error that the script cannot catch, such as its missing 00-bootstrap.php.
+    $guide = (string) file_get_contents(__DIR__ . '/vendor/maatify/php-event-logging/docs/guides/USAGE_GUIDE.md');
+    $script = (string) file_get_contents(__DIR__ . '/examples/21-cron.php');
+    harnessExpect(2, preg_match_all('~^(?:[\d*]+ ){5}(/usr/bin/php .* /path/to/21-cron\.php [\w-]+) > /dev/null$~m', $guide, $lines), 'lines for the crontab in the guide');
+    file_put_contents(__DIR__ . '/21-cron.php', $script);
+    foreach ($lines[1] as $index => $line) {
+        harnessExpect(true, str_contains($script, " *     {$lines[0][$index]}\n"), 'the same line for the crontab in example 21');
+        $command = strtr($line, ['/usr/bin/php' => escapeshellarg(PHP_BINARY) . ' -n', '/path/to' => escapeshellarg(__DIR__)]);
+        $report = [];
+        exec("{$command} 2>&1 > /dev/null", $report, $status);
+        harnessExpect(255, $status, "exit status of {$line}");
+        harnessExpect(true, str_contains(implode("\n", $report), '00-bootstrap.php'), "error output of {$line}");
+    }
+    [$status, $output] = harnessRunExample('quick-start.php');
+    harnessExpect(false, $status === 0, 'success status of the quick start without tables');
+    harnessExpect(true, preg_match('/^error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");
+
+    echo 'All ' . count($expected) . " examples ran successfully, and 16 of them failed as expected without tables.\n";
 } finally {
     harnessDropSchema($pdo);
 }

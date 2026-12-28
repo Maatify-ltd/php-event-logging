@@ -242,7 +242,7 @@ final class UpgradeFromEventLogging100Test extends TestCase
     private function upgrade(string $timeZone = '+00:00', string $logTimeZone = '+00:00', ?string $leaveOut = null, array $changes = []): void
     {
         $this->runStatements(UpgradeGuide::sql('TO old_maa_event_logging_audit_trail'));
-        $files = glob(__DIR__ . '/../../../schema/*.sql');
+        $files = glob(__DIR__ . '/../../../schema/schema.*.sql');
         $this->assertNotFalse($files);
         foreach ($files as $file) {
             $this->runStatements((string) file_get_contents($file));
