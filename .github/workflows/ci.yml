@@ -55,7 +55,7 @@ jobs:
           import os
           import subprocess
 
-          # Tests run the statements of the listed documents, so a change of one of them needs the tests as well.
+          # Tests read the listed documents, so a change of one of them needs the tests as well.
           def is_relevant(path):
               return (
                   path.startswith(("src/", "tests/", "examples/", "schema/", ".github/workflows/"))

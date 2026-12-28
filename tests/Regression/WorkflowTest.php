@@ -4,28 +4,27 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Tests\Regression;
 
-use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
-use SplFileInfo;
 
-/** Checks that CI runs the tests when a file changes that they read. */
+/** Checks that CI runs the tests when a file changes whose repository path is written in the tests. */
 final class WorkflowTest extends TestCase
 {
-    public function testCiRunsTheTestsForEveryFileThatTheyRead(): void
+    /** They name release files as text, and read them only in a repository of their own or for a release. */
+    private const RELEASE_ARTIFACT = ['tests/Regression/ReleaseArtifactVerifierTest.php', 'tests/ReleaseArtifact/ReleaseArtifactVerifier.php'];
+
+    public function testCiRunsTheTestsForEveryFileThatTheyName(): void
     {
-        $root = (string) realpath(__DIR__ . '/../..');
+        $root = dirname(__DIR__, 2);
         [$directories, $files] = $this->relevantPaths($root);
-        $read = $this->filesThatTestsRead($root);
+        $named = $this->filesThatTestsName($root);
 
         // Without these, the search itself would no longer find anything.
-        $this->assertContains('docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md', $read);
-        $this->assertContains('docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md', $read);
-        $this->assertContains('EVENT_LOGGING_PACKAGE_REFERENCE.md', $read);
+        $this->assertContains('docs/architecture/AUTHORITATIVE_AUDIT_PIPELINE.md', $named);
+        $this->assertContains('docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md', $named);
+        $this->assertContains('EVENT_LOGGING_PACKAGE_REFERENCE.md', $named);
 
         $skipped = array_filter(
-            $read,
+            $named,
             static fn(string $path): bool => ! in_array($path, $files, true)
                 && array_filter($directories, static fn(string $directory): bool => str_starts_with($path, $directory)) === [],
         );
@@ -35,7 +34,7 @@ final class WorkflowTest extends TestCase
     /** @return array{list<string>, list<string>} The directories and the files that is_relevant() of the workflow names. */
     private function relevantPaths(string $root): array
     {
-        $workflow = (string) file_get_contents($root . '/.github/workflows/ci.yml');
+        $workflow = (string) preg_replace('/#.*/', '', (string) file_get_contents($root . '/.github/workflows/ci.yml'));
         $found = preg_match('/def is_relevant\(path\):.*?startswith\(\((.*?)\)\).*?path in \{(.*?)\}/s', $workflow, $lists);
         $this->assertSame(1, $found, 'The workflow has no is_relevant() that this test can read.');
 
@@ -50,24 +49,22 @@ final class WorkflowTest extends TestCase
         return $matches[1];
     }
 
-    /** @return list<string> Files outside `vendor/`, relative to the repository, that a `__DIR__ . '/…'` in the tests leads to. */
-    private function filesThatTestsRead(string $root): array
+    /** @return list<string> */
+    private function filesThatTestsName(string $root): array
     {
-        $read = [];
-        /** @var SplFileInfo $file */
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/tests', FilesystemIterator::SKIP_DOTS)) as $file) {
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            preg_match_all("~__DIR__ \\. '(/[^']+)'~", (string) file_get_contents($file->getPathname()), $paths);
-            foreach ($paths[1] as $path) {
-                $target = realpath($file->getPath() . $path);
-                if ($target !== false && is_file($target) && ! str_starts_with($target, $root . '/vendor/')) {
-                    $read[substr($target, strlen($root) + 1)] = true;
-                }
+        exec('git -C ' . escapeshellarg($root) . ' -c core.quotePath=false ls-files', $tracked, $exitCode);
+        $this->assertSame(0, $exitCode, 'Git could not list the files of the repository.');
+
+        $tests = '';
+        foreach ($tracked as $path) {
+            if (str_starts_with($path, 'tests/') && $path !== 'tests/Regression/WorkflowTest.php' && ! in_array($path, self::RELEASE_ARTIFACT, true)) {
+                $tests .= file_get_contents($root . '/' . $path) . "\n";
             }
         }
 
-        return array_keys($read);
+        return array_values(array_filter(
+            $tracked,
+            static fn(string $path): bool => preg_match('~(?<![\w.-])' . preg_quote($path, '~') . '(?![\w.-])~', $tests) === 1,
+        ));
     }
 }
