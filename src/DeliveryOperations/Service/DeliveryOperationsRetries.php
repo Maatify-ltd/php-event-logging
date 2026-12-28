@@ -98,8 +98,8 @@ final readonly class DeliveryOperationsRetries
      *     a delivery without a result is due again, so choose it safely longer than your longest attempt.
      * @return iterable<DeliveryOperationsViewDTO>
      * @throws DeliveryOperationsInvalidArgumentException When $claimSeconds is not from 1 to 31,536,000 (365 days).
-     * @throws DeliveryOperationsStorageException While the result is iterated, when the database fails or a transaction is
-     *     open. The delivery must then not be sent.
+     * @throws DeliveryOperationsStorageException While the result is iterated, when the database fails, or the connection
+     *     has an open transaction or no autocommit. The delivery must then not be sent.
      */
     public function claimDue(int $limit = 100, int $claimSeconds = 600): iterable
     {
@@ -134,7 +134,8 @@ final readonly class DeliveryOperationsRetries
      * Claims while it is iterated, so its failures appear there.
      *
      * @return iterable<DeliveryOperationsViewDTO>
-     * @throws DeliveryOperationsStorageException When the database fails or a transaction is open.
+     * @throws DeliveryOperationsStorageException When the database fails, or the connection has an open transaction or no
+     *     autocommit.
      */
     private function claims(int $limit, int $claimSeconds): iterable
     {

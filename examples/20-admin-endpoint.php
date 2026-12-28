@@ -47,6 +47,12 @@ final readonly class ExampleAdmin
         return new self(true, null, $zone);
     }
 
+    /**
+     * This administrator sees only the events of one entity type.
+     *
+     * @param DateTimeZone $zone The zone in which this administrator reads and writes dates.
+     * @throws LogicException When the entity type is blank.
+     */
     public static function forEntityType(string $entityType, DateTimeZone $zone): self
     {
         // A blank filter restricts nothing, so this administrator would see all events.
@@ -61,7 +67,12 @@ final readonly class ExampleAdmin
 /** The query string is not valid. The message is safe to show, and the endpoint answers with the status 422. */
 final class ExampleBadRequest extends RuntimeException {}
 
-/** @param array<mixed> $query The query string, such as $_GET. PHP turns `?page[]=1` into an array. */
+/**
+ * Returns one value of the query string, or null when the name is missing.
+ *
+ * @param array<mixed> $query The query string, such as $_GET. PHP turns `?page[]=1` into an array.
+ * @throws ExampleBadRequest When the value is not text.
+ */
 function example_text(array $query, string $name): ?string
 {
     $value = $query[$name] ?? null;
@@ -72,7 +83,11 @@ function example_text(array $query, string $name): ?string
     return $value;
 }
 
-/** Reads a day such as 2026-04-30 and returns its first moment. */
+/**
+ * Reads a day such as 2026-04-30 and returns its first moment. Null or empty text gives null.
+ *
+ * @throws ExampleBadRequest When the text is not an existing day in this form.
+ */
 function example_day(?string $value, string $name, DateTimeZone $zone): ?DateTimeImmutable
 {
     if ($value === null || $value === '') {

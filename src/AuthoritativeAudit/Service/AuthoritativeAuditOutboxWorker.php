@@ -52,7 +52,7 @@ final readonly class AuthoritativeAuditOutboxWorker
      * Call it outside a transaction, because each event gets its own.
      *
      * @throws AuthoritativeAuditStorageException When a database cannot be reached, the pending table cannot be used, or
-     *     a transaction is open. Events that were already copied stay copied, and the others wait for the next run.
+     *     a connection has an open transaction or no autocommit. Events that were already copied stay copied, and the others wait for the next run.
      */
     public function run(int $limit = 500): AuthoritativeAuditOutboxRunResultDTO
     {
@@ -86,7 +86,8 @@ final readonly class AuthoritativeAuditOutboxWorker
      * outside a transaction.
      *
      * @return int Number of these events.
-     * @throws AuthoritativeAuditStorageException When the database fails or a transaction is open.
+     * @throws AuthoritativeAuditStorageException When the database fails, or a connection has an open transaction or no
+     *     autocommit.
      */
     public function retrySetAside(): int
     {
