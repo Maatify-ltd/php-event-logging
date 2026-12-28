@@ -744,6 +744,28 @@ final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
             ->record('too large', 'LOW', 'ADMIN', 1, 'user', 7, ['text' => str_repeat('x', (int) $limit)], 'correlation');
     }
 
+    /** MySQL needs several times more bytes than the text for many small values. */
+    public function testThePacketLimitAlsoCountsTheFormInWhichMySqlStoresAPayload(): void
+    {
+        $limit = $this->connection()->query('SELECT @@max_allowed_packet');
+        $this->assertNotFalse($limit);
+        $limit = $limit->fetchColumn();
+        $this->assertIsNumeric($limit);
+        $payload = array_fill(0, intdiv((int) $limit, 8), [1]);
+        $this->assertLessThan(0.6 * (int) $limit, strlen(json_encode($payload, JSON_THROW_ON_ERROR)));
+
+        try {
+            $this->record('many values', $payload);
+            $stored = true;
+        } catch (AuthoritativeAuditStorageException $exception) {
+            $this->assertStringContainsString('max_allowed_packet', $exception->getMessage());
+            $stored = false;
+        }
+
+        $this->assertSame(MysqlTestDatabase::isMariaDb($this->connection()), $stored);
+        $this->assertCount($stored ? 1 : 0, $this->rows(self::OUTBOX));
+    }
+
     public function testAMissingPendingTableFailsTheRunAndTheRecorder(): void
     {
         $this->connection()->exec('DROP TABLE ' . self::PENDING);

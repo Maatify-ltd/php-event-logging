@@ -19,7 +19,7 @@ final class SecretKeyName
             [th]?otps?
             | pins?
             | pass_?codes?
-            | one_?time_?(?:code|pass|pin)s?
+            | one_?time_?(?:codes?|pass(?:es)?|pins?)
             | (?:otp|pin|verification|verify|confirmation|confirm|authentication|auth|authorization|login|sign_?in|access
                 |security|recovery|backup|reset|activation|sms|mfa|2_?fa|tfa|two_?fa(?:ctor)?|step_?up)_?codes?
             | session
