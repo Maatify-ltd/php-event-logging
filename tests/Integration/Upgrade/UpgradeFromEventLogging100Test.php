@@ -132,14 +132,20 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $this->upgrade(leaveOut: 'INSERT INTO ' . self::AUDIT . 'log', changes: $changes);
         $this->assertSame([], $this->riskLevels());
 
-        $this->runStatements(str_replace('2026-01-01', '2026-07-01', UpgradeGuide::sql("'UNKNOWN', changes")));
-        $this->assertSame(['only-log' => 'UNKNOWN'], $this->riskLevels());
         UpgradeGuide::runPhp('$worker', ['worker' => AuthoritativeAuditFactory::createOutboxWorker($this->pdo, $this->clock())]);
 
+        $this->assertSame(['in-both' => 'HIGH', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
+
+        $this->runStatements(UpgradeGuide::sql("'UNKNOWN', l.changes"));
+
         $this->assertSame(['in-both' => 'HIGH', 'only-log' => 'UNKNOWN', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
-        $copied = $this->rows(self::AUDIT . 'log')[0];
-        unset($copied['risk_level']);
-        $this->assertSame($this->rows('old_' . self::AUDIT . 'log')[0], $copied);
+        $copied = $this->rows(self::AUDIT . 'log')[3];
+        $old = $this->rows('old_' . self::AUDIT . 'log')[0];
+        unset($copied['id'], $copied['risk_level'], $old['id']);
+        $this->assertSame($old, $copied);
+
+        $this->runStatements(UpgradeGuide::sql("'UNKNOWN', l.changes"));
+        $this->assertCount(4, $this->rows(self::AUDIT . 'log'));
     }
 
     public function testTheTimeZoneCheckHasTheAnswersOfTheGuide(): void
@@ -305,7 +311,7 @@ final class UpgradeFromEventLogging100Test extends TestCase
             $this->insert('authoritative_audit_log', $audit + [
                 'id' => $action === 'only-log' ? 5 : 8, 'event_id' => $action, 'action' => $action, 'changes' => $changes,
                 'ip_address' => '192.0.2.1', 'user_agent' => 'agent',
-                'occurred_at' => $action === 'only-log' ? '2026-06-10 10:00:00.5' : '2026-07-10 10:00:00.5',
+                'occurred_at' => $action === 'only-log' ? '2026-07-20 10:00:00.5' : '2026-07-10 10:00:00.5',
             ]);
         }
     }

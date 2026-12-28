@@ -141,19 +141,29 @@ In the two cases above, the worker fills the new log from the outbox, and these 
    - In the database of the outbox, drop the empty log table that step 3 creates.
    - In the last statement of the copy, replace the line `WHERE l.event_id IS NULL` with `WHERE TRUE`, and remove the line `LEFT JOIN`.
    - Give the worker the connection to the log as `logPdo:`, and create the reader with the same connection, as the [Usage Guide](USAGE_GUIDE.md#make-authoritative-audit-events-readable) shows.
-3. If you deleted old outbox rows, their events are only in the old log, and the worker cannot copy them. Copy them in the database of the log before the worker runs for the first time. Replace `2026-01-01` with the time of the oldest event in the outbox, as your log stores it, and the first `+00:00` with the time zone of your log:
+3. If you ever deleted outbox rows, their events are only in the old log, and the worker cannot copy them. Copy them after step 5 and before you start the application. First [run the worker](#6-run-the-outbox-worker) until `$worker->status()` shows no waiting and no set aside event. Then run the next block in the database of the log. Replace the first `+00:00` with the time zone of your log, and run it from a file, as the copy in section 5:
 
 ```sql
+SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'STRICT_TRANS_TABLES');
+
 INSERT INTO maa_event_logging_authoritative_audit_log
-      (id, event_id, actor_type, actor_id, action, target_type, target_id, risk_level, changes, ip_address,
+      (event_id, actor_type, actor_id, action, target_type, target_id, risk_level, changes, ip_address,
        user_agent, correlation_id, occurred_at)
-SELECT id, event_id, actor_type, actor_id, action, target_type, target_id, 'UNKNOWN', changes, ip_address,
-       user_agent, correlation_id, CONVERT_TZ(occurred_at, '+00:00', '+00:00')
-FROM old_maa_event_logging_authoritative_audit_log
-WHERE occurred_at < '2026-01-01';
+SELECT l.event_id, l.actor_type, l.actor_id, l.action, l.target_type, l.target_id, 'UNKNOWN', l.changes, l.ip_address,
+       l.user_agent, l.correlation_id, CONVERT_TZ(l.occurred_at, '+00:00', '+00:00')
+FROM old_maa_event_logging_authoritative_audit_log l
+LEFT JOIN maa_event_logging_authoritative_audit_log n ON n.event_id = l.event_id
+WHERE n.event_id IS NULL
+ORDER BY l.id;
 ```
 
-Keep the old log for good if you need the IP addresses and user agents. The outbox does not have them, so the new log has them only for the events that you copied.
+   If your code gave the log its own event IDs, the database cannot know which events the worker has already copied. Add a condition that selects only the events without an outbox row, such as `AND l.occurred_at < '2026-01-01'` if you deleted the rows by age. Without it, events appear twice.
+
+   When you run the block again, it must copy no event. With the same event IDs in the log and the outbox, this shows that the new log has every event.
+
+These events get a new `id`. Keep the old log for good if you need the IP addresses and user agents of the others, because the outbox does not have them.
+
+To go back with a log in another database, leave the log out of the `RENAME` in section 7 as well. In its own database, drop the new log and give the old one its name back.
 
 ## 5. Move the data
 
@@ -293,7 +303,7 @@ If the copy failed or a number differs, start again: drop the new tables, which 
 
 What to know about the copied events:
 
-- They keep their `id` and `event_id`.
+- They keep their `id` and `event_id`, except in a log that the worker filled.
 - When clocks went back, one hour of local time happened twice. For these events the database has to choose one of the two, so they can be one hour off.
 - A saved position of `read()` stays valid if the time zone was UTC. Otherwise convert its time as well.
 - The stored metadata does not change. `v1.0.0` redacted nothing in the five domains other than AuthoritativeAudit, and removed only the query from the referrer path of AuditTrail. If your application recorded passwords, tokens, one-time codes, session IDs or links with a secret in their path, remove them from the old and the new tables.
