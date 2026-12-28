@@ -98,6 +98,9 @@ tests together run far longer than they normally do. The gate also fails when th
 process cannot connect to its database, or when a change could not be judged because its tests normally need longer than the `timeout`
 in `infection.json5`.
 
+Tests use no `#[RunInSeparateProcess]` or similar attribute. Such a test always fails in mutation testing, so every change
+would look noticed. A test that needs a new PHP process starts it itself.
+
 A part is the directory of one domain, or `Shared` for all other directories of `src/`:
 
 ```bash

@@ -533,13 +533,16 @@ class ArchitectureTest extends TestCase
         }
     }
 
-    /** They hide lines that a test really runs, and mutation testing then leaves the test out (EL-DEC-022). */
-    public function testNoTestClassUsesACoverageAttribute(): void
+    /**
+     * Coverage attributes hide lines that a test really runs, and mutation testing then leaves the test out (EL-DEC-022).
+     * A test that PHPUnit runs in its own process always fails in mutation testing, so every change would look noticed.
+     */
+    public function testNoTestUsesAnAttributeThatMakesTheMutationScoreWrong(): void
     {
         $found = [];
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/..', RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
             $this->assertInstanceOf(SplFileInfo::class, $file);
-            if (preg_match('/PHPUnit\\\\Framework\\\\Attributes\\\\(?:Covers|Uses)/', (string) file_get_contents($file->getPathname())) === 1) {
+            if (preg_match('/PHPUnit\\\\Framework\\\\Attributes\\\\(?:Covers|Uses|Run)/', (string) file_get_contents($file->getPathname())) === 1) {
                 $found[] = $file->getPathname();
             }
         }

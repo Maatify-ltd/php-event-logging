@@ -44,6 +44,7 @@ final class TrendPeriodsTest extends TestCase
         yield 'weeks that start on Monday' => ['Africa/Cairo', TrendIntervalEnum::WEEK, '2025-01-05T12:00Z', '2025-01-13T12:00Z', ['2024-12-30 00:00 +02:00', '2025-01-06 00:00 +02:00', '2025-01-13 00:00 +02:00']];
         yield 'a week from Monday itself' => ['UTC', TrendIntervalEnum::WEEK, '2025-01-06T00:00Z', '2025-01-06T00:00Z', ['2025-01-06 00:00 +00:00']];
         yield 'months from any day of the first one' => ['UTC', TrendIntervalEnum::MONTH, '2023-12-31T12:00Z', '2024-03-01T00:00Z', ['2023-12-01 00:00 +00:00', '2024-01-01 00:00 +00:00', '2024-02-01 00:00 +00:00', '2024-03-01 00:00 +00:00']];
+        yield 'a month whose first midnight happens twice' => ['Europe/Rome', TrendIntervalEnum::MONTH, '1978-10-29T19:04Z', '1978-11-15T00:00Z', ['1978-10-01 00:00 +01:00', '1978-11-01 00:00 +01:00']];
         yield 'the last year that the storage holds' => ['+14:00', TrendIntervalEnum::MONTH, '9999-12-01T12:00Z', '9999-12-31T23:59Z', ['9999-12-01 00:00 +14:00', '10000-01-01 00:00 +14:00']];
     }
 

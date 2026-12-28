@@ -13,6 +13,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxQueueInterface;
 use Maatify\EventLogging\Common\FailureDescription;
+use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 
 /**
@@ -101,7 +102,7 @@ final readonly class AuthoritativeAuditOutboxWorker
             ? $failure->getMessage()
             : implode(' ', FailureDescription::of($failure->getPrevious()));
 
-        $this->queue->fail($id, $attempts, mb_substr($error, 0, 255), $now, $attempts >= $this->maxAttempts ? null : $this->nextAttempt($now, $attempts));
+        $this->queue->fail($id, $attempts, TextLimiter::limit($error, 255), $now, $attempts >= $this->maxAttempts ? null : $this->nextAttempt($now, $attempts));
     }
 
     private function nextAttempt(DateTimeImmutable $now, int $attempts): DateTimeImmutable

@@ -171,7 +171,8 @@ final class AuthoritativeAuditRecorderTest extends TestCase
         foreach (['PHP default' => 0x3F, 'host removes invalid characters' => 'none'] as $name => $setting) {
             yield "short, $name" => ["a\xFF", "a\xFF", $setting];
             yield "past the limit, $name" => [str_repeat('a', 128) . "\xFF", str_repeat('a', 128), $setting];
-            yield "before the limit, $name" => ["\xFF" . str_repeat('a', 128), "\xFF" . str_repeat('a', 128), $setting];
+            yield "before the limit, $name" => ["\xFF" . str_repeat('a', 200), "\xFF" . str_repeat('a', 127), $setting];
+            yield "at the limit, $name" => [str_repeat('é', 127) . "\xE2\x82" . 'aa', str_repeat('é', 127) . "\xE2", $setting];
         }
     }
 

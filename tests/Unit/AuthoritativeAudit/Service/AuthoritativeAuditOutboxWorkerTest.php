@@ -102,6 +102,25 @@ final class AuthoritativeAuditOutboxWorkerTest extends TestCase
         (new AuthoritativeAuditOutboxWorker($queue, new FixedClock()))->run();
     }
 
+    public function testAFailureIsRecordedInTheSameWayWhateverTheHostDefaultEncodingIs(): void
+    {
+        $cause = new PDOException('Data too long');
+        $cause->errorInfo = ['22001', 1406, 'Data too long'];
+        $queue = $this->createMock(AuthoritativeAuditOutboxQueueInterface::class);
+        $queue->method('due')->willReturn([1 => 0]);
+        $queue->method('copy')->willThrowException(new AuthoritativeAuditStorageException('Copy failed', 0, $cause));
+        $queue->expects($this->once())->method('fail')->with(1, 1, 'PDOException 0 22001 1406');
+        $queue->method('status')->willReturn(new AuthoritativeAuditOutboxStatusDTO(1, 0, 0));
+        $encoding = mb_internal_encoding();
+        mb_internal_encoding('UTF-16');
+
+        try {
+            (new AuthoritativeAuditOutboxWorker($queue, new FixedClock()))->run();
+        } finally {
+            mb_internal_encoding($encoding);
+        }
+    }
+
     public function testAFailureThatCannotBeRecordedStopsTheRun(): void
     {
         $lost = new AuthoritativeAuditStorageException('Connection lost');

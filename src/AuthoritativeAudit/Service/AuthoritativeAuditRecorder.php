@@ -123,16 +123,17 @@ class AuthoritativeAuditRecorder
     }
 
     /**
-     * Cuts by characters. Invalid UTF-8 past the limit is cut off with the rest. When some comes earlier, the text stays
-     * as it is, and MySQL in strict SQL mode rejects it.
+     * Cuts by characters and repairs nothing. From the first byte that is not valid UTF-8, each byte counts as one
+     * character. When such a byte remains after the cut, MySQL in strict SQL mode rejects the text.
      *
      * @param positive-int $limit
      */
     private function truncateString(string $value, int $limit): string
     {
-        // The cut text has `?` in place of invalid UTF-8, so it is then not the start of the original.
-        $cut = TextLimiter::limit($value, $limit);
+        // This text has `?` in place of the first invalid byte, so both texts are the same only up to there.
+        $repaired = TextLimiter::limit($value, $limit);
+        $valid = strspn($value ^ $repaired, "\0");
 
-        return str_starts_with($value, $cut) ? $cut : $value;
+        return substr($value, 0, $valid + $limit - mb_strlen(substr($repaired, 0, $valid), 'UTF-8'));
     }
 }

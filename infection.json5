@@ -10,7 +10,8 @@
     // These changes still escape, because they do not change what the code does, or because Infection cannot see the test
     // that notices them. They count as escaped: an exception for a line would also hide its other changes.
     //
-    // - Casts: without the cast, PHP uses the value in the same way.
+    // - Casts: without the cast, PHP uses the value in the same way. In UrlSanitizer, the cast matters when PCRE
+    //   reaches a limit of the host, and in other places the patterns are too simple for that.
     // - `&&` between the two cursor fields of a query: the query object accepts only both or none.
     // - The limit of `explode()` and `preg_split()` when only the first part is used.
     // - `>` before a value is cut to the same length: a value with exactly this length stays the same.
@@ -22,8 +23,8 @@
     // - FailOpenReporter, `?->`: without a logger, the error is caught like that of a failing logger.
     // - RowReader, JSON depth 512: MySQL stores at most 100 levels.
     // - TextLimiter, `return` of valid text: the code after it returns the same text.
-    // - TrendPeriods, first day of the month: the search starts one period earlier and skips it.
-    // - UrlSanitizer, `]` in a key: SecretKeyName also ends a word there.
-    // - UrlSanitizer, `arg_separator.input`: only a new PHP process can change this setting, and Infection changes the
-    //   code only in its own process. UrlSanitizerTest starts such processes.
+    // - UrlSanitizer, order of the separators: it makes no difference between the brackets of a pattern.
+    // - UrlSanitizer, other changes of the separators and the cast: they matter only with settings that need a new PHP
+    //   process, and Infection does not change the code there. UrlSanitizerTest starts such processes and fails for these
+    //   changes.
 }
