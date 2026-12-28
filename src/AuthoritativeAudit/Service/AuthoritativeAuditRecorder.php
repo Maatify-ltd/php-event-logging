@@ -11,6 +11,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface;
+use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Ramsey\Uuid\Uuid;
 
@@ -122,11 +123,17 @@ class AuthoritativeAuditRecorder
     }
 
     /**
-     * Cuts by characters. Invalid UTF-8 past the limit is cut off with the rest; what remains is not repaired, and
-     * MySQL in strict SQL mode rejects it.
+     * Cuts by characters and repairs nothing. From the first byte that is not valid UTF-8, each byte counts as one
+     * character. When such a byte remains after the cut, MySQL in strict SQL mode rejects the text.
+     *
+     * @param positive-int $limit
      */
     private function truncateString(string $value, int $limit): string
     {
-        return mb_strlen($value, 'UTF-8') > $limit ? mb_substr($value, 0, $limit, 'UTF-8') : $value;
+        // This text has `?` in place of the first invalid byte, so both texts are the same only up to there.
+        $repaired = TextLimiter::limit($value, $limit);
+        $valid = strspn($value ^ $repaired, "\0");
+
+        return substr($value, 0, $valid + $limit - mb_strlen(substr($repaired, 0, $valid), 'UTF-8'));
     }
 }

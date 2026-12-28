@@ -359,6 +359,41 @@ final class AuthoritativeAuditOutboxWorkerTest extends MysqlIntegrationTestCase
         $this->assertSame($fits ? 0 : 1, $this->worker('2030-01-01T11:00:00+00:00')->run()->copied);
     }
 
+    /** @param array<int, mixed> $options */
+    #[TestWith([[]])]
+    #[TestWith([[PDO::ATTR_EMULATE_PREPARES => true]])]
+    public function testAnEventCanFillThePacketOfTheLogExactly(array $options): void
+    {
+        $this->record('full');
+        $event = $this->rows('maa_event_logging_authoritative_audit_outbox')[0];
+        // The package keeps 4,096 bytes for the statement itself, and an emulated statement puts each value in quotes.
+        $size = 4096;
+        foreach (['event_id', 'actor_type', 'actor_id', 'action', 'target_type', 'target_id', 'risk_level', 'payload', 'correlation_id', 'created_at'] as $column) {
+            $value = $event[$column];
+            $this->assertIsString($value);
+            $size += strlen($options === [] ? $value : (string) $this->connection()->quote($value));
+        }
+
+        foreach ([[$size - 1, [0, 1]], [$size, [1, 0]]] as [$packet, $expected]) {
+            $clock = new FixedClock(new DateTimeImmutable($packet === $size ? '2030-01-01T11:00:00+00:00' : self::TIME));
+            $result = AuthoritativeAuditFactory::createOutboxWorker(MysqlTestDatabase::connect(), $clock, $this->specialConnection($options, packet: $packet))->run();
+            $this->assertSame($expected, [$result->copied, $result->failed]);
+        }
+    }
+
+    public function testAnEventIsSetAsideAfterTenFailedAttemptsByDefault(): void
+    {
+        $this->record('a long action');
+        $this->connection()->exec('ALTER TABLE ' . self::LOG . ' MODIFY action VARCHAR(5) NOT NULL');
+        $this->connection()->exec('UPDATE ' . self::PENDING . ' SET attempts = 8');
+
+        foreach ([['2030-01-01T10:00:00+00:00', 0], ['2030-01-01T11:00:00+00:00', 1]] as [$time, $setAside]) {
+            $worker = AuthoritativeAuditFactory::createOutboxWorker($this->connection(), new FixedClock(new DateTimeImmutable($time)));
+            $this->assertSame($setAside, $worker->run()->status->setAside);
+        }
+        $this->assertSame(10, $this->state()[0]);
+    }
+
     /** @return iterable<string, array{array<int, mixed>, int, bool}> */
     public static function statementModes(): iterable
     {

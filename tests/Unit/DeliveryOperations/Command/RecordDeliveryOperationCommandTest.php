@@ -106,7 +106,7 @@ class RecordDeliveryOperationCommandTest extends TestCase
         new RecordDeliveryOperationCommand(
             'EMAIL',
             'SEND',
-            '',
+            ' ',
         );
     }
 

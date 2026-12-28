@@ -6,5 +6,25 @@
     // this. It must stay above the normal time, or a change whose tests run out of time is skipped and the gate fails.
     "timeout": 300,
     // The minimum for each part of src/. It is never lowered without a decision of the Owner (EL-DEC-022).
-    "minCoveredMsi": 91
+    "minCoveredMsi": 95
+    // These changes still escape, because they do not change what the code does, or because Infection cannot see the test
+    // that notices them. They count as escaped: an exception for a line would also hide its other changes.
+    //
+    // - Casts: without the cast, PHP uses the value in the same way. In UrlSanitizer, the cast matters when PCRE
+    //   reaches a limit of the host, and in other places the patterns are too simple for that.
+    // - `&&` between the two cursor fields of a query: the query object accepts only both or none.
+    // - The limit of `explode()` and `preg_split()` when only the first part is used.
+    // - `>` before a value is cut to the same length: a value with exactly this length stays the same.
+    // - The blank between two parts of an SQL statement, where MySQL needs none.
+    // - The `s` flag of `/./us`: the text was trimmed, so it never holds only line breaks.
+    // - AuthoritativeAuditOutboxWorker, `min(10, ...)`: the longest wait is reached before.
+    // - DeliveryOperationsRetryMysqlRepository, `$attempts = 0`: it is only used when the event was found.
+    // - EventArchive, default of `$keepArchived`: it has no effect without an archive table, and all others pass it.
+    // - FailOpenReporter, `?->`: without a logger, the error is caught like that of a failing logger.
+    // - RowReader, JSON depth 512: MySQL stores at most 100 levels.
+    // - TextLimiter, `return` of valid text: the code after it returns the same text.
+    // - UrlSanitizer, order of the separators: it makes no difference between the brackets of a pattern.
+    // - UrlSanitizer, other changes of the separators and the cast: they matter only with settings that need a new PHP
+    //   process, and Infection does not change the code there. UrlSanitizerTest starts such processes and fails for these
+    //   changes.
 }

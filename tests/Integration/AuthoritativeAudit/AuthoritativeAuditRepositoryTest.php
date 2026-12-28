@@ -8,12 +8,14 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxWriteDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditQueryDTO;
+use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditOutboxWriterMysqlRepository;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
+use PDOException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -131,6 +133,23 @@ final class AuthoritativeAuditRepositoryTest extends TestCase
         $viewDto = $results[0];
         $this->assertSame('event-corrupt', $viewDto->eventId);
         $this->assertNull($viewDto->changes);
+    }
+
+    public function testAnEventWithInvalidUtf8IsRejectedWhateverItsLengthIs(): void
+    {
+        $recorder = AuthoritativeAuditFactory::create($this->pdo, new FixedClock());
+        foreach (["\xFF", "\xFF" . str_repeat('a', 200)] as $action) {
+            try {
+                $recorder->record($action, 'HIGH', 'ADMIN', 1, 'user', 1, [], 'correlation');
+                $this->fail('The event was stored.');
+            } catch (AuthoritativeAuditStorageException $exception) {
+                $this->assertInstanceOf(PDOException::class, $exception->getPrevious());
+            }
+        }
+
+        $count = $this->pdo->query('SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_outbox');
+        $this->assertNotFalse($count);
+        $this->assertSame([0], $count->fetchAll(PDO::FETCH_COLUMN));
     }
 
     public function testCursorPagination(): void

@@ -10,6 +10,7 @@ use LogicException;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
+use Maatify\EventLogging\Common\HostId;
 use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
@@ -64,6 +65,28 @@ final class ReadContractsTest extends TestCase
             array_map(static fn(mixed $value): mixed => $value instanceof DateTimeImmutable ? $value->format('Y-m-d\TH:i:s.uP') : $value, $values),
             $object->jsonSerialize(),
         );
+    }
+
+    #[DataProvider('dataObjects')]
+    public function testAMissingValueIsSerializedAsNull(string $class): void
+    {
+        $values = [];
+        $missing = [];
+        foreach (self::parameters($class) as $position => $parameter) {
+            if (! $parameter->allowsNull()) {
+                $values[$parameter->getName()] = self::valueFor($parameter, $position + 1);
+            } elseif (self::reflect($class)->getProperty($parameter->getName())->getType()?->allowsNull()) {
+                $values[$parameter->getName()] = null;
+                $missing[$parameter->getName()] = null;
+            }
+        }
+
+        $object = self::create($class, $values);
+
+        $this->assertInstanceOf(JsonSerializable::class, $object);
+        $serialized = $object->jsonSerialize();
+        $this->assertIsArray($serialized);
+        $this->assertSame($missing, array_intersect_key($serialized, $missing));
     }
 
     /** @return iterable<string, array{string}> */
@@ -137,6 +160,19 @@ final class ReadContractsTest extends TestCase
             yield "$domain find" => [$domain, 'find'];
             yield "$domain read" => [$domain, 'read'];
         }
+    }
+
+    #[DataProvider('domains')]
+    public function testReadTakesAHundredEventsByDefault(string $domain): void
+    {
+        $pdo = new FakePdo();
+        $repository = self::create("$domain\\Repository\\Mysql\\{$domain}QueryMysqlRepository", ['pdo' => $pdo]);
+        $this->assertTrue(method_exists($repository, 'read'));
+        $events = $repository->read(null);
+        $this->assertIsIterable($events);
+
+        $this->assertSame([], iterator_to_array($events, false));
+        $this->assertStringEndsWith(' LIMIT 100', $pdo->lastStatement->queryString ?? '');
     }
 
     #[DataProvider('domains')]
@@ -276,7 +312,7 @@ final class ReadContractsTest extends TestCase
         foreach (array_filter(self::parameters($class), self::isHostId(...)) as $parameter) {
             // MySQL ignores spaces at the end, so such a value would find another ID.
             foreach ([0, '', 'abc ', "\xB1", str_repeat('x', 65)] as $invalid) {
-                $this->assertRejected($class, [$parameter->getName() => $invalid], $parameter->getName());
+                $this->assertSame($parameter->getName() . ' ' . HostId::RULE, $this->rejection($class, [$parameter->getName() => $invalid]));
             }
         }
     }
@@ -296,6 +332,7 @@ final class ReadContractsTest extends TestCase
         $this->assertRejected($class, ['metadataFilters' => $five + ['$.f' => 6]], 'count');
         $this->assertRejected($class, ['metadataFilters' => ['$.a.b.c.d.e.f' => 1]], 'path');
         $this->assertRejected($class, ['metadataFilters' => [$longest . 'a' => 1]], 'path');
+        $this->assertRejected($class, ['metadataFilters' => ['x$.a' => 1]], 'path');
         $this->assertRejected($class, ['attemptNoMin' => -1], 'attemptNoMin');
         $this->assertRejected($class, ['attemptNoMax' => -1], 'attemptNoMax');
         $this->assertRejected($class, ['attemptNoMin' => 2, 'attemptNoMax' => 1], 'range');
@@ -310,7 +347,10 @@ final class ReadContractsTest extends TestCase
             $this->assertSame($date, get_object_vars(self::create($class, $others + [$field => $date]))[$field]);
         }
         foreach (['9999-12-31T23:59:59-05:00', '0000-01-01T01:59:59+02:00'] as $date) {
-            $this->assertRejected($class, $others + [$field => new DateTimeImmutable($date)], $field);
+            $this->assertSame(
+                (str_contains($class, 'AdminQuery') ? 'Invalid ' . explode('\\', $class)[0] . ' Admin Query date' : 'Date is') . " outside the years 0 to 9999 in UTC: $field",
+                $this->rejection($class, $others + [$field => new DateTimeImmutable($date)]),
+            );
         }
     }
 
@@ -355,15 +395,23 @@ final class ReadContractsTest extends TestCase
     /** @param array<string, mixed> $values */
     private function assertRejected(string $class, array $values, string $message): void
     {
+        $this->assertStringContainsString($message, $this->rejection($class, $values));
+    }
+
+    /**
+     * Returns the message of the exception.
+     *
+     * @param array<string, mixed> $values
+     */
+    private function rejection(string $class, array $values): string
+    {
         try {
             self::create($class, $values);
         } catch (EventLoggingExceptionInterface $exception) {
-            $this->assertStringContainsString($message, $exception->getMessage());
-
-            return;
+            return $exception->getMessage();
         }
 
-        $this->fail("$class accepted an invalid $message.");
+        $this->fail("$class accepted an invalid " . array_key_last($values) . '.');
     }
 
     /** @param array<string, mixed> $values */

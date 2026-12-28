@@ -134,17 +134,30 @@ class UrlSanitizerTest extends TestCase
     public function testFindsASecretBehindEverySeparatorOfTheHost(string $separators): void
     {
         // `ini_set()` cannot change this setting.
-        $script = 'require $argv[1]; echo ' . UrlSanitizer::class . '::sanitize("https://h/?a=1;token=2&b=3&token=4");';
+        $this->assertSame(
+            'https://h/?a=1&token=%5Bredacted%5D&b=3&token=%5Bredacted%5D',
+            self::sanitizeInNewProcess(["arg_separator.input=\"$separators\""], 'https://h/?a=1;token=2&b=3&token=4'),
+        );
+    }
+
+    /** @param list<string> $settings */
+    private static function sanitizeInNewProcess(array $settings, string $url): string
+    {
+        $options = [];
+        foreach ($settings as $setting) {
+            array_push($options, '-d', $setting);
+        }
+        $script = 'require $argv[1]; echo ' . UrlSanitizer::class . '::sanitize($argv[2]);';
         $process = proc_open(
-            [PHP_BINARY, '-d', "arg_separator.input=\"$separators\"", '-r', $script, dirname(__DIR__, 3) . '/vendor/autoload.php'],
+            [PHP_BINARY, ...$options, '-r', $script, dirname(__DIR__, 3) . '/vendor/autoload.php', $url],
             [1 => ['pipe', 'w']],
             $pipes,
         );
-        $this->assertIsResource($process);
+        self::assertIsResource($process);
         $output = stream_get_contents($pipes[1]);
+        self::assertSame(0, proc_close($process));
 
-        $this->assertSame(0, proc_close($process));
-        $this->assertSame('https://h/?a=1&token=%5Bredacted%5D&b=3&token=%5Bredacted%5D', $output);
+        return (string) $output;
     }
 
     /** @return iterable<string, array{string}> */
@@ -188,5 +201,34 @@ class UrlSanitizerTest extends TestCase
     {
         $this->assertSame('https://h/?otp=1&color=%5Bredacted%5D', UrlSanitizer::sanitize('https://h/?otp=1&color=red', ['color']));
         $this->assertSame('/otp/1/color/[redacted]', UrlSanitizer::sanitizePath('/otp/1/color/red', ['color']));
+    }
+
+    public function testOnlyTheUserOfTheHostIsRemoved(): void
+    {
+        $this->assertSame('https://[redacted]@h//x@y', UrlSanitizer::sanitize('https://user@h//x@y'));
+    }
+
+    public function testAUrlThatIsTooLongForTheLimitsOfTheHostIsDropped(): void
+    {
+        // PHP keeps a pattern as it compiled it first, so these settings have an effect only in a new process.
+        $this->assertSame('', self::sanitizeInNewProcess(['pcre.jit=0', 'pcre.backtrack_limit=1000'], 'https://user:password@' . str_repeat('h', 5000)));
+    }
+
+    public function testAWordAfterABracketIsAlsoAName(): void
+    {
+        $this->assertSame('https://h/?user%5B0%5Dotp=%5Bredacted%5D', UrlSanitizer::sanitize('https://h/?user[0]otp=1'));
+    }
+
+    public function testAMarkerWithoutAValueChangesNothingAfterIt(): void
+    {
+        $this->assertSame('/reset/token', UrlSanitizer::sanitizePath('/reset/token'));
+        $this->assertSame('/reset/token/', UrlSanitizer::sanitizePath('/reset/token/'));
+    }
+
+    public function testACustomMarkerIsPlainTextWithoutTheSpacesAroundIt(): void
+    {
+        $this->assertSame('/color/[redacted]', UrlSanitizer::sanitizePath('/color/red', ['', ' color ']));
+        $this->assertSame('/a.b/[redacted]/axb/1', UrlSanitizer::sanitizePath('/a.b/1/axb/1', ['a.b']));
+        $this->assertSame('/a%2Fb/[redacted]', UrlSanitizer::sanitizePath('/a%2Fb/1', ['a/b']));
     }
 }

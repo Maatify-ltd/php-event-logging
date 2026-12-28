@@ -90,8 +90,8 @@ final class UrlSanitizer
             }
         }
 
-        // In `user[otp][value]`, each part between the brackets is a name.
-        return $sensitiveKeys === null && array_any(explode('[', str_replace(']', '', $key)), SecretKeyName::matches(...));
+        // In `user[otp][value]`, each part after a bracket is a name, and `]` ends a word.
+        return $sensitiveKeys === null && array_any(explode('[', $key), SecretKeyName::matches(...));
     }
 
     /**

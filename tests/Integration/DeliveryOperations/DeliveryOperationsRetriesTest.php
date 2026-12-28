@@ -731,6 +731,22 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertSame(['RETRYING 1'], $this->steps('mail-1'));
     }
 
+    public function testAClaimThatIsDeletedBeforeItIsReturnedIsAStorageFailure(): void
+    {
+        $this->failed('mail-1');
+        $this->clock->add(60);
+        $pdo = new InterruptedPdo('SELECT id, ', function (): void {
+            $this->pdo->exec('DELETE FROM ' . self::TABLE . " WHERE status = 'SENDING'");
+        });
+
+        $this->expectException(DeliveryOperationsStorageException::class);
+        $this->expectExceptionMessage('Failed to find or claim deliveries: The claimed delivery is no longer stored.');
+
+        foreach (DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue() as $delivery) {
+            $this->fail('The deleted claim was returned.');
+        }
+    }
+
     #[DataProvider('hostTransactions')]
     public function testClaimingNeedsItsOwnTransactions(string $statement, bool $duringTheRun): void
     {

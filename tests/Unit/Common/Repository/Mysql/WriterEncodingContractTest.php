@@ -48,6 +48,8 @@ final class WriterEncodingContractTest extends TestCase
                 ->write(new AuthoritativeAuditOutboxWriteDTO('id', 'ADMIN', '1', 'update', 'doc', '1', 'LOW', $payload, 'corr', new DateTimeImmutable('2024-01-01')));
         } catch (AuthoritativeAuditStorageException $exception) {
             $this->assertNull($pdo->lastStatement);
+            $this->assertSame('Payload encoding failed: ' . $exception->getPrevious()?->getMessage(), $exception->getMessage());
+            $this->assertSame(0, $exception->getCode());
 
             return $exception;
         }
