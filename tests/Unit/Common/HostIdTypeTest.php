@@ -23,7 +23,7 @@ use Throwable;
  */
 final class HostIdTypeTest extends TestCase
 {
-    /** PHP would turn them into the IDs 1, '', 1, '1.5', '1.0E+30' and 'NAN'. */
+    /** For `int|string`, PHP would turn them into 1, 0, 1, 1, '1.0E+30' and 'NAN'. */
     private const array INVALID = [true, false, 1.0, 1.5, 1e30, NAN];
 
     /** The IDs of the host in the commands. */

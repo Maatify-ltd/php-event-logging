@@ -18,7 +18,7 @@ final class HostId
      * Tells whether the column can hold the identifier unchanged. An integer below 1 is not an identifier.
      *
      * Neither is a float or a bool. Every signature that takes an ID names these types, because PHP would otherwise
-     * turn `true` and `1.0` into 1, and `1.5` into text, for a caller without `strict_types`.
+     * turn `true`, `1.0` and `1.5` into 1 for a caller without `strict_types`.
      */
     public static function isValid(int|string|float|bool $id): bool
     {

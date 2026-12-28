@@ -70,7 +70,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - Commands and query DTOs throw `{Domain}InvalidArgumentException` instead of the native `InvalidArgumentException`. A query DTO with only one of the two cursor values is now rejected.
 - The IDs of actors, entities, subjects and targets are text, so that a host can use UUIDs and other text IDs:
   - Recorders, commands and filters accept an integer or text of 1 to 64 visible ASCII characters. IDs are compared exactly, including letter case.
-  - A float or a bool, such as `1.5` or `true`, is rejected as an invalid ID, also from a file without `strict_types`. PHP used to turn it into another ID without a message. The `id` filter of the DeliveryOperations Admin Query rejects them as well.
+  - A float or a bool, such as `1.5` or `true`, is rejected as an invalid ID, also from a file without `strict_types`. PHP used to turn both into the ID 1. The `id` filter of the DeliveryOperations Admin Query rejects them as well.
   - `find()` queries now reject an invalid ID. An integer below 1 used to find nothing.
   - Commands and record, view and query objects hold the ID as text, also in JSON: `123` became `"123"`. A custom writer receives text.
   - A subclass of a recorder that overrides `record()` must accept `int|string|float|bool|null` for the IDs. Otherwise PHP does not load it.
