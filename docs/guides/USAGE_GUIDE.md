@@ -4,7 +4,7 @@ This guide shows how to use `maatify/php-event-logging` in a host application. T
 
 ## Quick start
 
-You need PHP 8.4 or later with `pdo_mysql` and `mbstring`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later.
+You need PHP 8.4 or later with `pdo_mysql`, `mbstring`, `dom` and `xmlwriter`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later. Only the development tools that come with the repository need `dom` and `xmlwriter`, which some systems have in a package such as `php-xml`. If another extension is missing, `composer install` names it.
 
 **1. Get the package.** No version has been released yet, so use its repository:
 
@@ -17,8 +17,8 @@ composer install
 **2. Create a database with the tables.** The user must be allowed to create both. With MariaDB, the command can be `mariadb` instead of `mysql`:
 
 ```bash
-mysql -u your_user -p -e "CREATE DATABASE event_log CHARACTER SET utf8mb4"
-mysql -u your_user -p event_log < schema/basic-tables.sql
+mysql -h 127.0.0.1 -u your_user -p -e "CREATE DATABASE event_log CHARACTER SET utf8mb4"
+mysql -h 127.0.0.1 -u your_user -p event_log < schema/basic-tables.sql
 ```
 
 **3. Record an event and show it.** Save this as `start.php` in the same directory, with your own user and password:
@@ -36,11 +36,11 @@ use Psr\Log\AbstractLogger;
 $pdo = new PDO('mysql:host=127.0.0.1;dbname=event_log;charset=utf8mb4', 'your_user', 'your_password');
 $clock = new SystemClock(new DateTimeZone('UTC'));
 
-// Tells you when an event could not be stored. Use the PSR-3 logger of your application if it has one.
+// Tells you when an event could not be stored. In your application, use its own PSR-3 logger.
 $logger = new class extends AbstractLogger {
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        error_log("{$level}: {$message} " . json_encode($context));
+        fwrite(STDERR, "{$level}: {$message} " . json_encode($context) . "\n");
     }
 };
 
@@ -69,9 +69,9 @@ foreach ($page->items as $event) {
 php start.php
 ```
 
-**Result:** You see one line such as `2026-05-04 09:30 UTC: ADMIN 123 viewed customer 456`, and one more each time you run it. The package stores the actor type in capital letters.
+**Result:** You see one line such as `2026-05-04 09:30 UTC: ADMIN 123 viewed customer 456`, and one more each time you run it, up to the newest 20 events of a page. The package stores the actor type in capital letters.
 
-**Boundary:** AuditTrail never stops your application. If you see no new line, the error output says why the event was not stored.
+**Boundary:** AuditTrail never stops your application. If the event was not stored, a line that starts with `error:` says why.
 
 Next, [choose the domain](#choose-the-domain) of your own events, [give the request data once](#give-the-request-data-once), [show the events](#show-events-in-your-application) in your application, and set up the [regular jobs](#run-the-regular-jobs).
 
@@ -703,16 +703,16 @@ The package starts nothing by itself. Which jobs you need depends on what you us
 | Any other domain, for a long time | [Archive or delete old events](#archive-and-delete-old-events), or the tables grow without end | Once a day |
 | Delivery retries | [Send what is due](#retry-failed-deliveries) with your own code | Every minute |
 
-[Example 21](../../examples/21-cron.php) is a script for the first two. Copy it, use your own connection, choose the days for each domain, and add its two lines to your crontab:
+[Example 21](../../examples/21-cron.php) is a script for the first two. Copy it, use your own connection, choose the days for each domain, and remove the lines of domains whose tables you did not create. Then add its two lines to your crontab, with the path of your PHP, which `command -v php` shows. Leave out the first one if you do not use AuthoritativeAudit:
 
 ```text
-* * * * * php /path/to/21-cron.php audit > /dev/null
-30 3 * * * php /path/to/21-cron.php old-events > /dev/null
+* * * * * /usr/bin/php /path/to/21-cron.php audit > /dev/null
+30 3 * * * /usr/bin/php /path/to/21-cron.php old-events > /dev/null
 ```
 
 **Result:** Audit events are readable about a minute after they were recorded, and events older than your periods are gone. A problem is written to the error output, and the exit status is then not 0.
 
-**Boundary:** `old-events` deletes events permanently, except those of AuthoritativeAudit, which the package never deletes. To keep old events, [archive](#archive-and-delete-old-events) them instead. If cron itself stops, no job can tell you, so check `$worker->status()` from somewhere else as well.
+**Boundary:** `old-events` deletes events permanently, except those of AuthoritativeAudit, which the package never deletes. To keep old events, [archive](#archive-and-delete-old-events) them instead. In DeliveryOperations, some old events stay [until their delivery is finished](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention). If cron itself stops, no job can tell you, so check `$worker->status()` from somewhere else as well.
 
 ## Use your own policy
 

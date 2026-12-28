@@ -129,6 +129,27 @@ function harnessRunExample(string $file, string ...$arguments): array
     return [$status, implode("\n", $lines)];
 }
 
+/**
+ * @param array<string, string> $environment
+ * @return array{int, string} The exit status and the error output, when PHP itself reports nothing.
+ */
+function harnessRunCronJob(string $job, array $environment): array
+{
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'display_errors=0', '-d', 'log_errors=0', __DIR__ . '/examples/21-cron.php', $job],
+        [1 => ['file', '/dev/null', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        null,
+        [...getenv(), ...$environment],
+    );
+    if ($process === false) {
+        throw new RuntimeException('Cannot start the cron job.');
+    }
+    $output = (string) stream_get_contents($pipes[2]);
+
+    return [proc_close($process), $output];
+}
+
 $files = array_map(basename(...), glob(__DIR__ . '/examples/*.php') ?: []);
 harnessExpect(['00-bootstrap.php', ...array_keys($expected)], $files, 'example files');
 
@@ -166,8 +187,9 @@ try {
     $pending = 'UPDATE maa_event_logging_authoritative_audit_pending SET ';
     foreach ([
         [null, 0, 'Copied 1 audit events, 0 failed, 0 still wait.'],
-        ["{$pending} created_at = '2020-01-01', next_attempt_at = '2100-01-01'", 1, 'Authoritative audit events are not being copied.'],
-        ["{$pending} set_aside_at = '2020-01-01'", 1, 'Authoritative audit events are not being copied.'],
+        ["{$pending} created_at = UTC_TIMESTAMP(6) - INTERVAL 270 SECOND, next_attempt_at = '2100-01-01'", 0, 'Copied 0 audit events, 0 failed, 1 still wait.'],
+        ["{$pending} created_at = UTC_TIMESTAMP(6) - INTERVAL 301 SECOND, next_attempt_at = '2100-01-01'", 1, 'Authoritative audit events are not being copied, 0 of them are set aside.'],
+        ["{$pending} set_aside_at = '2020-01-01'", 1, 'Authoritative audit events are not being copied, 3 of them are set aside.'],
     ] as [$change, $expectedStatus, $text]) {
         harnessExpect(0, harnessRunExample('03-authoritative-audit-record.php')[0], 'exit status of example 03');
         if ($change !== null) {
@@ -224,11 +246,20 @@ try {
     // One domain that fails does not stop the others, and no detail of the database is shown.
     [$status, $output] = harnessRunExample('21-cron.php', 'old-events');
     harnessExpect(1, $status, "exit status of the job old-events without tables ({$output})");
-    harnessExpect(5, preg_match_all('/^Deleting old \w+ events failed: Maatify\S+StorageException$/m', $output), "failures of the job old-events without tables ({$output})");
+    harnessExpect(5, preg_match_all('/^Deleting old \w+ events failed: Maatify\S+StorageException, code 42S02$/m', $output), "failures of the job old-events without tables ({$output})");
     harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the job old-events ({$output})");
+    // Cron sends only the error output, so a problem must be there with every configuration of PHP.
+    foreach (['audit' => 1, 'old-events' => 5] as $job => $problems) {
+        foreach ([[], ['DB_DSN' => 'mysql:host=127.0.0.1;port=1']] as $environment) {
+            [$status, $output] = harnessRunCronJob($job, $environment);
+            harnessExpect(1, $status, "exit status of the job {$job} that cannot work ({$output})");
+            $expectedOutput = $environment === [] ? "/\\A(?:.* failed: Maatify\\S+StorageException, code 42S02\n){{$problems}}\\z/" : "/\\AThe job {$job} failed: PDOException, code 2002\n\\z/";
+            harnessExpect(1, preg_match($expectedOutput, $output), "error output of the job {$job} that cannot work ({$output})");
+        }
+    }
     [$status, $output] = harnessRunExample('quick-start.php');
     harnessExpect(false, $status === 0, 'success status of the quick start without tables');
-    harnessExpect(true, preg_match('/^(?:\[.*\] )?error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");
+    harnessExpect(true, preg_match('/^error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");
 
     echo 'All ' . count($expected) . " examples ran successfully, and 16 of them failed as expected without tables.\n";
 } finally {

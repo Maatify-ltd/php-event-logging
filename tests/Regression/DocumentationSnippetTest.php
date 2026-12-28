@@ -13,7 +13,6 @@ final class DocumentationSnippetTest extends TestCase
     #[DataProvider('snippets')]
     public function testEverySnippetImportsItsClasses(string $code): void
     {
-        // PHP-DI is no dependency of the package.
         $tokens = array_values(array_filter(
             \PhpToken::tokenize(str_starts_with($code, '<?php') ? $code : "<?php\n{$code}", TOKEN_PARSE),
             static fn(\PhpToken $token): bool => ! $token->isIgnorable(),
@@ -22,6 +21,7 @@ final class DocumentationSnippetTest extends TestCase
         foreach ($tokens as $index => $token) {
             $previous = $tokens[$index - 1] ?? null;
             if ($token->is(T_NAME_QUALIFIED) && $previous?->is(T_USE) === true) {
+                // PHP-DI is no dependency of the package.
                 $this->assertTrue($token->text === 'DI\\ContainerBuilder' || class_exists($token->text) || interface_exists($token->text) || enum_exists($token->text), $token->text);
                 $imported[] = substr((string) strrchr($token->text, '\\'), 1);
             } elseif ($token->is(T_STRING) && preg_match('/^[A-Z]\w*[a-z]/', $token->text) === 1

@@ -222,6 +222,7 @@ final class SchemaMetadataTest extends TestCase
             static fn(string $file): bool => !str_ends_with($file, '_archive.sql'),
         );
         $this->assertCount(6, $files);
+        $this->assertCount(13, glob(__DIR__ . '/../../schema/*.sql') ?: [], 'Another SQL file would escape the checks of this class.');
         $names = implode('', array_map(static fn(string $file): string => '--   - ' . basename($file) . "\n", $files));
         $copy = implode("\n", array_map(file_get_contents(...), $files));
 

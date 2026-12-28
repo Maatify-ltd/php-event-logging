@@ -16,15 +16,26 @@ use Maatify\SharedCommon\Contracts\ClockInterface;
 /**
  * 21 - Cron jobs
  *
- * Make audit events readable every minute, and delete old events every night. To use it, copy this file, replace
- * 00-bootstrap.php, example_pdo() and example_clock() with your own, choose the days below, and add these lines to your
- * crontab. Cron sends you what the script writes to the error output, if your server can send mail:
+ * Make audit events readable every minute, and delete old events every night. To use it:
  *
- *     * * * * * php /path/to/21-cron.php audit > /dev/null
- *     30 3 * * * php /path/to/21-cron.php old-events > /dev/null
+ * 1. Copy this file, and replace 00-bootstrap.php, example_pdo() and example_clock() with your own.
+ * 2. Choose the days in example_delete_old_events(), and remove the lines of the domains whose tables you did not create.
+ * 3. Add these lines to your crontab, with the path of your PHP. Leave out the first one if you do not use
+ *    AuthoritativeAudit.
+ *
+ *     * * * * * /usr/bin/php /path/to/21-cron.php audit > /dev/null
+ *     30 3 * * * /usr/bin/php /path/to/21-cron.php old-events > /dev/null
+ *
+ * Every problem is written to the error output, which cron sends you if your server can send mail.
  *
  * Retries of failed deliveries need your own code that sends them, so example 19 shows that job.
  */
+
+/** Names a failure without its message, which can contain details of the database. The code can be an SQLSTATE. */
+function example_failure(Throwable $e): string
+{
+    return $e::class . ', code ' . ($e->getPrevious() ?? $e)->getCode();
+}
 
 /** Returns whether all audit events are copied in time. */
 function example_copy_audit_events(PDO $pdo, ClockInterface $clock): bool
@@ -33,7 +44,7 @@ function example_copy_audit_events(PDO $pdo, ClockInterface $clock): bool
     echo "Copied {$result->copied} audit events, {$result->failed} failed, {$result->status->pending} still wait.\n";
 
     if ($result->status->setAside > 0 || ($result->status->oldestPendingSeconds ?? 0) > 300) {
-        fwrite(STDERR, "Authoritative audit events are not being copied.\n");
+        fwrite(STDERR, "Authoritative audit events are not being copied, {$result->status->setAside} of them are set aside. The Usage Guide says what to do.\n");
 
         return false;
     }
@@ -66,8 +77,8 @@ function example_delete_old_events(PDO $pdo, ClockInterface $clock): bool
                 $deleted += $result->events;
             } while ($result->events > 0 && $result->hasMore);
         } catch (EventLoggingExceptionInterface $e) {
-            // The other domains continue. The message can contain details of the database, so this shows only the class.
-            fwrite(STDERR, "Deleting old {$domain} events failed: " . $e::class . "\n");
+            // The other domains continue.
+            fwrite(STDERR, "Deleting old {$domain} events failed: " . example_failure($e) . "\n");
             $succeeded = false;
         }
         echo "Deleted {$deleted} {$domain} events older than {$days} days.\n";
@@ -83,6 +94,12 @@ if (! in_array($job, ['audit', 'old-events'], true)) {
     exit(2);
 }
 
-$pdo = example_pdo();
-$succeeded = $job === 'audit' ? example_copy_audit_events($pdo, example_clock()) : example_delete_old_events($pdo, example_clock());
+try {
+    $pdo = example_pdo();
+    $succeeded = $job === 'audit' ? example_copy_audit_events($pdo, example_clock()) : example_delete_old_events($pdo, example_clock());
+} catch (Throwable $e) {
+    // PHP itself can write this to a place that cron does not send you.
+    fwrite(STDERR, "The job {$job} failed: " . example_failure($e) . "\n");
+    $succeeded = false;
+}
 exit($succeeded ? 0 : 1);
