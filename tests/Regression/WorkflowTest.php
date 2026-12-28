@@ -62,9 +62,12 @@ final class WorkflowTest extends TestCase
             }
         }
 
+        // `/README.md`, `../README.md` and `$root/README.md` name the file of the root, but `schema/README.md` does not.
+        $before = '(?:(?<![\w./-])|(?<![\w-])/|\$(?:\w+->)?\w+/)';
+
         return array_values(array_filter(
             $tracked,
-            static fn(string $path): bool => preg_match('~(?<![\w.-])' . preg_quote($path, '~') . '(?![\w.-])~', $tests) === 1,
+            static fn(string $path): bool => preg_match('~' . $before . preg_quote($path, '~') . '(?![\w.-])~', $tests) === 1,
         ));
     }
 }
