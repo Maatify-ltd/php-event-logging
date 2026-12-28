@@ -6,6 +6,7 @@
     "logging",
     "pdo",
     "mysql",
+    "mariadb",
     "audit",
     "audit-trail",
     "security-signals",

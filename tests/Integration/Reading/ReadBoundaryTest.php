@@ -62,7 +62,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Throwable;
 
-/** Checks which failures a read translates and which it leaves alone, against real MySQL. */
+/** Checks which failures a read translates and which it leaves alone, against a real database. */
 final class ReadBoundaryTest extends MysqlIntegrationTestCase
 {
     private const array SCHEMAS = [

@@ -532,6 +532,22 @@ final class DeliveryOperationsRetriesTest extends TestCase
         $this->assertLessThan(3000, self::rowsRead($pdo) - $before);
     }
 
+    /** Finding the due deliveries reads the table once, and starting an attempt reads only the events of the delivery. */
+    public function testClaimingDoesNotReadTheWholeTableForEachEvent(): void
+    {
+        $this->pdo->exec('ALTER TABLE ' . self::TABLE . ' STATS_AUTO_RECALC = 0');
+        MysqlTestDatabase::allowLongRecursion($this->pdo);
+        // Every delivery failed once. All but the last 20 were sent by the second attempt.
+        foreach (["i, 1, 'RETRYING' FROM n", "i, 2, 'SENT' FROM n WHERE i <= 1980"] as $event) {
+            $this->pdo->exec('INSERT INTO ' . self::TABLE . ' (event_id, channel, operation_type, metadata, occurred_at, scheduled_at, delivery_id, attempt_no, status)'
+                . " WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) SELECT UUID(), 'c', 'o', '{}', '2024-12-01', '2024-12-01', $event");
+        }
+
+        $pdo = MysqlTestDatabase::connect();
+        $this->assertCount(20, iterator_to_array(DeliveryOperationsFactory::createRetries($pdo, $this->clock)->claimDue(), false));
+        $this->assertLessThan(5000, self::rowsRead($pdo));
+    }
+
     /** Rows that the connection has read by going through a whole table. */
     private static function rowsRead(PDO $pdo): int
     {

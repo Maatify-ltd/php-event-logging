@@ -310,7 +310,7 @@ final class ReadContractsTest extends TestCase
     {
         $class = "$domain\\Criteria\\{$domain}QueryDTO";
         foreach (array_filter(self::parameters($class), self::isHostId(...)) as $parameter) {
-            // MySQL ignores spaces at the end, so such a value would find another ID.
+            // The database ignores spaces at the end, so such a value would find another ID.
             foreach ([0, '', 'abc ', "\xB1", str_repeat('x', 65)] as $invalid) {
                 $this->assertSame($parameter->getName() . ' ' . HostId::RULE, $this->rejection($class, [$parameter->getName() => $invalid]));
             }

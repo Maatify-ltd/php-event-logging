@@ -62,7 +62,7 @@ class AuthoritativeAuditDefaultPolicyTest extends TestCase
         $this->assertFalse($this->policy->validatePayload($create()));
     }
 
-    public function testValidatePayloadRejectsMoreLevelsThanMysqlCanStore(): void
+    public function testValidatePayloadRejectsMoreLevelsThanEveryDatabaseCanStore(): void
     {
         $payload = [];
         for ($level = 1; $level < 31; $level++) {

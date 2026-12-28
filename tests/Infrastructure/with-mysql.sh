@@ -36,7 +36,7 @@ teardown() {
   local status=$?
   trap - EXIT
   if ! compose down --volumes --remove-orphans --timeout 5 > /dev/null 2>&1; then
-    echo "The disposable MySQL project ${project} could not be removed." >&2
+    echo "The disposable database project ${project} could not be removed." >&2
     [[ ${status} -ne 0 ]] || status=1
   fi
   exit "${status}"
@@ -46,7 +46,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if ! compose up --detach --wait --wait-timeout 150; then
-  compose logs --tail 40 mysql >&2 || echo "MySQL logs are not available." >&2
+  compose logs --tail 40 mysql >&2 || echo "The logs of the database are not available." >&2
   exit 1
 fi
 

@@ -196,7 +196,7 @@ final class DiagnosticsTelemetryAdminQueryMysqlRepositoryTest extends TestCase
 
     public function testItHydratesDTOsAndMetadataCorrectlyIncludingNumericArrays(): void
     {
-        // Recreate the table with metadata as TEXT to bypass MySQL JSON validation for this specific test
+        // Recreate the table with metadata as TEXT to bypass the JSON validation for this specific test
         $schema = file_get_contents(__DIR__ . '/../../../schema/schema.maa_event_logging_diagnostics_telemetry.sql');
         if (! is_string($schema)) {
             $this->fail('Failed to load schema.');

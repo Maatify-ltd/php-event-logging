@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One clean consumer run. run.sh starts it with a disposable MySQL server.
+# One clean consumer run. run.sh starts it with a disposable database server.
 
 set -euo pipefail
 

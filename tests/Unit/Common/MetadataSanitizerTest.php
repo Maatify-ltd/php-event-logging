@@ -120,7 +120,7 @@ class MetadataSanitizerTest extends TestCase
         MetadataSanitizer::sanitize($create());
     }
 
-    public function testRejectsMoreLevelsThanMysqlCanStore(): void
+    public function testRejectsMoreLevelsThanEveryDatabaseCanStore(): void
     {
         $metadata = [];
         for ($level = 1; $level < 31; $level++) {

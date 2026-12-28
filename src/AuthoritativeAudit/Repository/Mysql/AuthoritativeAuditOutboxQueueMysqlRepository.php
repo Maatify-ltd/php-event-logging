@@ -89,7 +89,8 @@ final readonly class AuthoritativeAuditOutboxQueueMysqlRepository implements Aut
             } else {
                 // The log must be committed before the event leaves the queue. After a crash in between, it is copied again.
                 $event = $this->rows($this->pdo, self::SELECT_EVENT, $eventId)[0] ?? [];
-                OwnTransaction::run($this->logPdo, fn() => $this->insertIntoLog($event));
+                // When another connection is in the way there, the transaction around this one starts again.
+                OwnTransaction::once($this->logPdo, fn() => $this->insertIntoLog($event));
             }
             StatementExecutor::execute($this->pdo, sprintf('DELETE FROM %s WHERE id = :id', self::PENDING), [':id' => $id]);
 

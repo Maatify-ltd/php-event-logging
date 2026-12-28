@@ -75,7 +75,7 @@ An internal change that claims to keep this behavior proves it with Regression a
 
 This rule applies to every API until the first Stable release. After it, the rule applies only to an API that no release contains and that is explicitly classified as superseded. The replacement is one change set:
 
-1. Add the approved replacement, with Unit tests, and with Integration tests on real MySQL when it touches storage.
+1. Add the approved replacement, with Unit tests, and with Integration tests on real MySQL and MariaDB when it touches storage.
 2. Keep the behavior that a Stable release protects, and prove it with Regression tests.
 3. Delete the old code, its tests, and every reference that presents it as usable.
 4. Update the documents that describe it, and `CHANGELOG.md`.

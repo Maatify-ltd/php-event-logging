@@ -34,15 +34,15 @@ final readonly class DeliveryOperationsRetryMysqlRepository implements DeliveryO
      * Condition for an open event that is the state of its delivery. The state is the last event, without the late results of
      * old attempts: open events with a lower attempt number than an earlier event. So no event has a higher number, and no
      * later one is a result or has the same number.
+     * Without FORCE INDEX, the database can read the whole table for each event while its statistics are old, such as after
+     * many events were added at once.
      */
-    private const string IS_OPEN_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other WHERE other.delivery_id = ' . self::TABLE . '.delivery_id'
+    private const string IS_OPEN_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' other FORCE INDEX (idx_delivery_ops_delivery) WHERE other.delivery_id = ' . self::TABLE . '.delivery_id'
         . ' AND (other.attempt_no > ' . self::TABLE . '.attempt_no OR other.id > ' . self::TABLE . '.id AND (other.status NOT IN ' . self::OPEN
         . ' OR other.attempt_no = ' . self::TABLE . '.attempt_no)))';
     /**
      * Condition for a result that is the state of its delivery: every later event is the late result of an old attempt. An
      * event with a higher number that comes even later is no late result itself, so its place does not matter.
-     * Without FORCE INDEX, the database can read the whole table for each result while its statistics are old, such as after
-     * many events were added at once.
      */
     private const string IS_FINAL_STATE = 'NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' later FORCE INDEX (idx_delivery_ops_delivery) WHERE later.delivery_id = ' . self::TABLE . '.delivery_id'
         . ' AND later.id > ' . self::TABLE . '.id AND (later.status NOT IN ' . self::OPEN . ' OR NOT EXISTS (SELECT 1 FROM ' . self::TABLE . ' higher FORCE INDEX (idx_delivery_ops_delivery)'

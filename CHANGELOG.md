@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The archiver of DeliveryOperations keeps an old event a little longer when the retries need it to see that its delivery is finished.
 - Added the section "Show events in your application" to the Usage Guide, and `examples/20-admin-endpoint.php`. They show the permission check, the filters of a query string, the status codes, reports and a CSV export in a host application.
 - Added support for MariaDB from version 11.4, with the same code and schema files as for MySQL. CI tests 11.4, 11.8 and 12.3. For this, metadata and payloads may have at most 31 nested levels on every database.
-- The outbox worker, the archivers and the delivery retries start their own transaction again, up to five times in all, when it fails only because of a deadlock or a row that another connection changed.
+- The outbox worker, the archivers and the delivery retries start their own transaction again when it fails only because of a deadlock or a row that another connection changed. They try it up to five times in all.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 

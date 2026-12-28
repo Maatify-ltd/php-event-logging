@@ -57,7 +57,7 @@ final class OwnTransaction
                 StatementExecutor::execute($pdo, 'SET TRANSACTION ISOLATION LEVEL READ COMMITTED', []);
             }
             try {
-                return self::runOnce($pdo, $work);
+                return self::once($pdo, $work);
             } catch (PDOException $failure) {
                 if ($try === self::TRIES || ! in_array($failure->errorInfo[1] ?? null, self::CONFLICTS, true)) {
                     throw $failure;
@@ -67,12 +67,14 @@ final class OwnTransaction
     }
 
     /**
+     * Runs the work without trying it again.
+     *
      * @template T
      * @param callable(): T $work
      * @return T
-     * @throws PDOException
+     * @throws PDOException Also when PDO only returns false.
      */
-    private static function runOnce(PDO $pdo, callable $work): mixed
+    public static function once(PDO $pdo, callable $work): mixed
     {
         if (! $pdo->beginTransaction()) {
             throw new PDOException('The transaction could not be started.');
