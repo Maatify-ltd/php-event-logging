@@ -85,7 +85,7 @@ final class UpgradeFromEventLogging100Test extends TestCase
     {
         $this->upgrade();
 
-        $statement = $this->pdo->query(UpgradeGuide::sql(2));
+        $statement = $this->pdo->query(UpgradeGuide::sql('UNION ALL'));
         $this->assertNotFalse($statement);
         $counts = $statement->fetchAll(PDO::FETCH_NUM);
         $this->assertSame(array_keys(self::TABLES), array_column($counts, 0));
@@ -102,7 +102,7 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $worker = AuthoritativeAuditFactory::createOutboxWorker($this->pdo, $this->clock());
 
         $this->assertSame(['in-both' => 'HIGH', 'only-log' => 'UNKNOWN'], $this->riskLevels());
-        $this->assertSame(2, $worker->run()->copied);
+        UpgradeGuide::runPhp('$worker', ['worker' => $worker]);
         $this->assertSame(['in-both' => 'HIGH', 'only-log' => 'UNKNOWN', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
 
         $ipAddresses = [];
@@ -110,6 +110,42 @@ final class UpgradeFromEventLogging100Test extends TestCase
             $ipAddresses[$event->action] = $event->ipAddress;
         }
         $this->assertSame('192.0.2.1', $ipAddresses['in-both']);
+    }
+
+    /** The guide leaves the log out when it has event IDs of its own. */
+    public function testTheWorkerFillsALogThatWasNotCopied(): void
+    {
+        $statement = $this->pdo->query(UpgradeGuide::sql('only_in_log'));
+        $this->assertNotFalse($statement);
+        $this->assertSame('1', (string) $statement->fetchColumn());
+
+        $this->upgrade(leaveOut: 'INSERT INTO ' . self::AUDIT . 'log');
+        $this->assertSame([], $this->riskLevels());
+        UpgradeGuide::runPhp('$worker', ['worker' => AuthoritativeAuditFactory::createOutboxWorker($this->pdo, $this->clock())]);
+
+        $this->assertSame(['in-both' => 'HIGH', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
+    }
+
+    public function testTheTimeZoneCheckHasTheAnswersOfTheGuide(): void
+    {
+        $statement = $this->pdo->query(UpgradeGuide::sql('AS summer'));
+        $this->assertNotFalse($statement);
+
+        $this->assertSame(['summer' => '2026-07-10 09:00:00', 'winter' => '2026-01-10 10:00:00'], $statement->fetch(PDO::FETCH_ASSOC));
+    }
+
+    public function testTheRecordingExampleRecordsAnEvent(): void
+    {
+        $this->upgrade();
+        $auditTrail = EventLoggingProviderFactory::createDefault($this->pdo, $this->clock())->auditTrail();
+
+        UpgradeGuide::runPhp('$auditTrail', ['auditTrail' => $auditTrail, 'correlationId' => 'c-9']);
+
+        $rows = $this->rows(self::PREFIX . 'audit_trail');
+        $this->assertCount(4, $rows);
+        $this->assertSame(['customer.view', '15', '42', 'c-9'], [
+            $rows[3]['event_key'], $rows[3]['actor_id'], $rows[3]['entity_id'], $rows[3]['correlation_id'],
+        ]);
     }
 
     public function testTheReadersReturnOldAndNewEvents(): void
@@ -158,7 +194,8 @@ final class UpgradeFromEventLogging100Test extends TestCase
         } catch (PDOException $exception) {
             $this->assertStringContainsString("Column 'occurred_at' cannot be null", $exception->getMessage());
         }
-        $this->pdo->exec('ROLLBACK');
+        // A client that stops at the error closes its connection.
+        $this->pdo = MysqlTestDatabase::connect();
         foreach (array_keys(self::TABLES) as $table) {
             $this->assertSame([], $this->rows($table), $table);
         }
@@ -174,20 +211,20 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $this->upgrade('Africa/Cairo');
         MysqlTestDatabase::dropTables($this->pdo);
 
-        $this->runStatements(UpgradeGuide::sql(3));
+        $this->runStatements(UpgradeGuide::sql('    old_maa_event_logging_audit_trail TO'));
 
         $this->assertSame($before, array_map($this->rows(...), array_keys(self::TABLES)));
     }
 
-    private function upgrade(string $timeZone = '+00:00', string $logTimeZone = '+00:00'): void
+    private function upgrade(string $timeZone = '+00:00', string $logTimeZone = '+00:00', ?string $leaveOut = null): void
     {
-        $this->runStatements(UpgradeGuide::sql(0));
+        $this->runStatements(UpgradeGuide::sql('TO old_maa_event_logging_audit_trail'));
         $files = glob(__DIR__ . '/../../../schema/*.sql');
         $this->assertNotFalse($files);
         foreach ($files as $file) {
             $this->runStatements((string) file_get_contents($file));
         }
-        $this->runStatements($this->copy($timeZone, $logTimeZone));
+        $this->runStatements($this->copy($timeZone, $logTimeZone), $leaveOut);
     }
 
     private function copy(string $timeZone, string $logTimeZone): string
@@ -195,7 +232,7 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $sql = str_replace(
             ["SET @v1_time_zone = '+00:00';", "SET @v1_log_time_zone = '+00:00';"],
             ["SET @v1_time_zone = '$timeZone';", "SET @v1_log_time_zone = '$logTimeZone';"],
-            UpgradeGuide::sql(1),
+            UpgradeGuide::sql('START TRANSACTION'),
             $count,
         );
         $this->assertSame(2, $count);
@@ -297,11 +334,18 @@ final class UpgradeFromEventLogging100Test extends TestCase
         return $levels;
     }
 
-    private function runStatements(string $sql): void
+    /** @param string|null $leaveOut The start of the one statement that is not run. */
+    private function runStatements(string $sql, ?string $leaveOut = null): void
     {
+        $left = 0;
         foreach (UpgradeGuide::statements($sql) as $statement) {
+            if ($leaveOut !== null && str_starts_with($statement, $leaveOut)) {
+                ++$left;
+                continue;
+            }
             $this->pdo->exec($statement);
         }
+        $this->assertSame($leaveOut === null ? 0 : 1, $left);
     }
 
     private function dropTables(): void

@@ -13,11 +13,14 @@ You change the code first, test it, and then move the data while the application
 
 ## 2. Replace the package
 
-Remove `maatify/event-logging`, and then install the new package as the [Usage Guide](USAGE_GUIDE.md#install) shows. Both packages use the namespace `Maatify\EventLogging`, so Composer refuses to install them together.
+Both packages use the namespace `Maatify\EventLogging`, so Composer refuses to install them together. Remove the old one first:
 
 ```bash
 composer remove maatify/event-logging
+composer require maatify/php-event-logging:dev-main
 ```
+
+No version of the new package has been released yet. `dev-main` is its development branch: use it to prepare and test the upgrade, and wait for a release before you move your production data.
 
 ## 3. Change the code
 
@@ -62,18 +65,69 @@ $auditTrail->record(
 - **`createLogger()` and `createWriter()`** of the factories are gone. Call the constructor of the writer instead, such as `new AuditTrailWriterMysqlRepository($pdo)`.
 - **To read events,** use the [readers](USAGE_GUIDE.md#get-the-readers). The query repositories and `find()` still work, but those of BehaviorTrace and DiagnosticsTelemetry no longer take a policy.
 - **Your own policy, writer or subclass of a recorder** must match the new interfaces. A writer of a fail-open domain receives the metadata as JSON text. An `AuthoritativeAuditOutboxWriterInterface` must also write to the [pending table](../architecture/AUTHORITATIVE_AUDIT_PIPELINE.md#the-tables), in the same transaction.
-- **Your own SQL** that reads these tables keeps working, because no table or column has another name. Do not write to them yourself: a recorded audit event now needs a second row, and the log a risk level. Pass the IDs as text, such as `actor_id = '42'`. With a number, the database cannot use the index of the column. Replace every copy of the old table definitions in your application, such as in migrations for tests.
+- **Your own SQL** that reads these tables still finds every table and column. If your clock was not in UTC, [its times change](#the-time-zone). Do not write to them yourself: a recorded audit event now needs a second row, and the log a risk level. Pass the IDs as text, such as `actor_id = '42'`. With a number, the database cannot use the index of the column. Replace every copy of the old table definitions in your application, such as in migrations for tests.
 
-The [changelog](../../CHANGELOG.md) lists every change of behavior, such as events that AuthoritativeAudit now rejects, the format of dates in JSON, and the keys of the reports to your logger. Static analysis, such as PHPStan, finds the names that you missed.
+Static analysis, such as PHPStan, finds the names that you missed.
 
-## 4. Find the time zone of the old events
+### Behavior
 
-The new package stores every time in UTC. In `v1.0.0`, AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry stored the time of the clock that you passed, in the time zone of that clock. Find that time zone in your old code:
+These changes give no error in your code, or only when an event is recorded. The [changelog](../../CHANGELOG.md) lists the others.
 
-- With `new SystemClock()` or a UTC clock, the times are already in UTC.
-- With another clock, such as `new SystemClock(new DateTimeZone('Africa/Cairo'))`, the next step converts them. Without the conversion, every old event would be shown at the wrong time.
+- **A change with an audit event can now fail.** AuthoritativeAudit throws an exception, and your transaction then rolls back, when:
+  - the risk level is not `LOW`, `MEDIUM`, `HIGH` or `CRITICAL`, in any letter case;
+  - the actor type is blank or longer than 32 characters;
+  - a key of the payload names a one-time code or a session secret, such as `otp`, `pin` or `session_id`. `v1.0.0` rejected only `password`, `secret` and `token`;
+  - the payload has more than 31 nested levels.
+- **Metadata of the other five domains is now redacted.** `v1.0.0` stored it as you passed it. Now a value becomes `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session secret. This also affects harmless names: `keyword` contains `key`. Rename such a key if you need its value. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) has the exact rules. The referrer path of AuditTrail follows [similar rules](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#url-and-metadata-sanitizers).
+- **Invalid arguments** throw `{Domain}InvalidArgumentException` and no longer PHP's own `InvalidArgumentException`. Change every `catch` for it, also around AuthoritativeAudit.
+- **The reports to your logger** no longer contain the messages of exceptions, and their keys have other names.
+- **Dates in JSON** have microseconds.
 
-If your own code filled the AuthoritativeAudit log, check which time zone it used as well. The outbox and DeliveryOperations always used UTC.
+### The outbox worker
+
+`v1.0.0` left it to you to copy AuthoritativeAudit events from the outbox to the log. The new package has a [worker](USAGE_GUIDE.md#make-authoritative-audit-events-readable) for it. Remove your own code for this, because it fails on the new log table, and prepare the worker in its place.
+
+## 4. Check the old events
+
+### The time zone
+
+The new package stores and returns every time in UTC. In `v1.0.0`, AuditTrail, SecuritySignals, BehaviorTrace and DiagnosticsTelemetry stored the time of the clock that you passed, in the time zone of that clock, and returned it as if it were UTC. Find that time zone in your old code:
+
+- With `new SystemClock()` or a UTC clock, the times are already in UTC. Nothing changes.
+- With another clock, such as `new SystemClock(new DateTimeZone('Africa/Cairo'))`, the next section converts the old times. Your application must then change as well:
+  - Convert `occurredAt` to the time zone of the user before you show it. Remove code that corrected the wrong time zone.
+  - Your own SQL gets other results from conditions such as `occurred_at >= '2026-07-10 00:00:00'` and from `DATE(occurred_at)`. Use the limits of the day in UTC.
+  - The dates that you pass to `find()` need the right time zone, because they are now converted to UTC.
+
+If your own code filled the AuthoritativeAudit log, find out which time zone it used as well. The outbox and DeliveryOperations always used UTC.
+
+If a time zone is not UTC, check that the database knows its rules. Use your time zone, with one summer date and one winter date:
+
+```sql
+SELECT CONVERT_TZ('2026-07-10 12:00:00', 'Africa/Cairo', '+00:00') AS summer,
+       CONVERT_TZ('2026-01-10 12:00:00', 'Africa/Cairo', '+00:00') AS winter;
+```
+
+For Cairo, the right answers are `09:00:00` in summer and `10:00:00` in winter. If the answer is `NULL` or wrong by an hour, the time zone tables of the server are missing or too old. Load them again, as the manual of [MySQL](https://dev.mysql.com/doc/refman/8.4/en/time-zone-support.html) or [MariaDB](https://mariadb.com/docs/server/reference/data-types/string-data-types/character-sets/internationalization-and-localization/time-zones) describes. An offset such as `+02:00` works without these tables, but it is right only if the clock always had this offset.
+
+### The AuthoritativeAudit log
+
+Skip this part if your application never wrote to the table `maa_event_logging_authoritative_audit_log`. Otherwise count the events of the log that the outbox does not know:
+
+```sql
+SELECT COUNT(*) AS only_in_log
+FROM maa_event_logging_authoritative_audit_log l
+LEFT JOIN maa_event_logging_authoritative_audit_outbox o ON o.event_id = l.event_id
+WHERE o.event_id IS NULL;
+```
+
+- **`0`:** Copy the log as the next section shows.
+- **More, because you deleted old outbox rows:** Copy the log as well. These events get the risk level `UNKNOWN`, because `v1.0.0` stored it only in the outbox.
+- **More, because your code gave the log its own event IDs:** Leave out the statement for the log in the next section. Otherwise each of these events would appear twice. The worker then fills the new log from the outbox. The outbox has no IP address and no user agent, so these stay only in the old table.
+
+If you deleted old rows of the log but kept them in the outbox, the worker brings them back. To prevent this, add a date to the last statement of the copy, such as `AND o.created_at >= '2026-01-01'`.
+
+If the log is in another database on the same server, write the name of that database before the log tables in every statement. If it is on another server, create the new log table there, leave out the statement for the log, and remove the lines `LEFT JOIN` and `WHERE` from the last statement. Give the [worker and the reader](USAGE_GUIDE.md#make-authoritative-audit-events-readable) the connection to that server.
 
 ## 5. Move the data
 
@@ -94,9 +148,14 @@ RENAME TABLE
     maa_event_logging_authoritative_audit_log TO old_maa_event_logging_authoritative_audit_log;
 ```
 
-**3.** Create the new tables from the files of your domains in [`schema/`](../../schema/README.md). If you added columns, indexes, foreign keys or triggers of your own, add them again, and the columns also to the next statements.
+**3.** Create the new tables from the files of your domains in [`schema/`](../../schema/README.md). If you changed the old tables yourself:
 
-**4.** Copy the events in one session. Set the two time zones first: `+00:00` for UTC, or the name or offset that you found in section 4.
+- **Columns and indexes:** Add them to the new tables now, and the columns also to the statements of the copy.
+- **Triggers:** They moved with the old tables. Remove them there, and create them on the new tables only after step 5, or they run for every copied event.
+- **Foreign keys on an ID column,** such as `actor_id`: They are no longer possible, because these columns are now text.
+- **Foreign keys of other tables to an event table:** They now lead to the `old_` table. Create them again for the new table after step 5.
+
+**4.** Copy the events. Save this block as a file, set the two time zones in it, `+00:00` for UTC or the one that you found in section 4, and run the file in one session with a tool that stops at the first error, such as `mysql your_database < copy.sql`. Do not paste it into an interactive client: that continues after an error and stores an incomplete copy.
 
 ```sql
 SET SESSION sql_mode = CONCAT_WS(',', NULLIF(@@SESSION.sql_mode, ''), 'STRICT_TRANS_TABLES');
@@ -181,7 +240,7 @@ ORDER BY o.id;
 COMMIT;
 ```
 
-If a statement fails, run `ROLLBACK`, fix the cause and run the whole block again. Nothing was copied until then. The error `Column 'occurred_at' cannot be null` means that the server does not know the name of the time zone. Load the time zone tables of the server, as the manual of [MySQL](https://dev.mysql.com/doc/refman/8.4/en/time-zone-support.html) or [MariaDB](https://mariadb.com/docs/server/reference/data-types/string-data-types/character-sets/internationalization-and-localization/time-zones) describes. An offset such as `+02:00` works without them, but it is right only if the clock never changed between summer and winter time.
+If a domain had another clock, write its time zone directly into the statement of that domain. If your clock changed its time zone at some point, copy the events before and after that point with two statements that differ in the time zone and have a `WHERE occurred_at < …` and a `WHERE occurred_at >= …`.
 
 **5.** Compare the number of events. Both numbers must be equal in every row:
 
@@ -201,31 +260,34 @@ UNION ALL
 SELECT 'maa_event_logging_authoritative_audit_log', (SELECT COUNT(*) FROM old_maa_event_logging_authoritative_audit_log), (SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log);
 ```
 
-**6.** Start the application with the new code.
+If the copy failed or a number differs, start again: drop the new tables, which are those without `old_` in their names, correct the cause and repeat steps 3 to 5. The old tables are unchanged. If you left out the statement for the log, its numbers differ until the worker has run.
+
+**6.** Start the application with the new code, and [run the worker](#6-run-the-outbox-worker).
 
 What to know about the copied events:
 
 - They keep their `id` and `event_id`.
 - When clocks went back, one hour of local time happened twice. For these events the database has to choose one of the two, so they can be one hour off.
 - A saved position of `read()` stays valid if the time zone was UTC. Otherwise convert its time as well.
-- An event of the AuthoritativeAudit log that the outbox does not have gets the risk level `UNKNOWN`, because `v1.0.0` stored it only in the outbox.
-- The stored metadata does not change. `v1.0.0` did not recognize one-time codes and session IDs as secrets. If your application recorded them, remove them from the old and the new tables.
+- The stored metadata does not change. `v1.0.0` redacted nothing in the five domains other than AuthoritativeAudit, and removed only the query from the referrer path of AuditTrail. If your application recorded passwords, tokens, one-time codes, session IDs or links with a secret in their path, remove them from the old and the new tables.
 
 ## 6. Run the outbox worker
 
-`v1.0.0` left it to you to copy AuthoritativeAudit events from the outbox to the log. Delete that code. The new package has a [worker](USAGE_GUIDE.md#make-authoritative-audit-events-readable) for it. Run it regularly from now on. Its first runs also copy the old events that the log did not have, and until then a reader does not show them. If there are many, repeat the first run until nothing is left to copy:
+The first runs also copy the old events that the log does not have. Until then, a reader does not show them. Repeat the first run until no event is due:
 
 ```php
 do {
     $result = $worker->run(limit: 500);
-} while ($result->copied > 0);
+} while ($result->copied + $result->failed > 0);
 ```
+
+A failed event is tried again later. From now on, run the worker regularly, and watch `$worker->status()`, as the [Usage Guide](USAGE_GUIDE.md#make-authoritative-audit-events-readable) shows.
 
 ## 7. Finish, or go back
 
-When everything works, delete the seven `old_` tables.
+When everything works, delete the `old_` tables.
 
-To go back, stop the application, drop the new tables, give the old ones their names back, and deploy the old code. Events that were recorded after the upgrade are only in the new tables, so save them first.
+To go back, stop the application, drop the new tables, which are those without `old_` in their names, give the old ones their names back, and deploy the old code with the old package. Triggers that you removed must be created again. Events that were recorded after the upgrade are only in the new tables, so save them first.
 
 ```sql
 RENAME TABLE

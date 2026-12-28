@@ -63,8 +63,8 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - Corrected primitive `find()` cursor placeholders for native PDO prepared statements without changing cursor semantics in affected domains.
 - Polished Composer metadata (`composer.json`) to accurately reflect package scope, requirements, and dependencies.
 - Replaced the local `SystemClock` implementation with a direct dependency on `maatify/shared-common` `ClockInterface`.
-- Enforced path-safe referrer sanitization in the AuditTrail domain.
-- Enforced structural metadata sanitization before persistence in the five non-authoritative domains.
+- AuditTrail replaces the part of a referrer path after a name such as `reset-token` with `[redacted]`, as the [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) describes.
+- The five fail-open domains replace a metadata value with `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`. `maatify/event-logging` 1.0.0 stored metadata as it was given. This includes harmless keys such as `keyword`, so rename a key whose value you need.
 - Dates are stored, filtered and compared in UTC in every domain, whatever timezone the host clock or query uses.
 - DTO dates serialize as ISO 8601 with microseconds instead of `DATE_ATOM`.
 - Commands and query DTOs throw `{Domain}InvalidArgumentException` instead of the native `InvalidArgumentException`. A query DTO with only one of the two cursor values is now rejected.

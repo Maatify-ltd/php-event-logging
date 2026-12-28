@@ -9,15 +9,37 @@ use RuntimeException;
 /** Reads the statements and the names from docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md, so that the tests check the guide itself. */
 final class UpgradeGuide
 {
-    /** Returns one SQL block of the guide: 0 keeps the old tables, 1 copies the events, 2 compares the counts, 3 goes back. */
-    public static function sql(int $number): string
+    /**
+     * Returns the SQL block that contains this text.
+     *
+     * @param string $text Text that only one block has.
+     */
+    public static function sql(string $text): string
     {
-        preg_match_all('/^```sql\n(.*?)^```$/ms', self::text(), $blocks);
-        if (count($blocks[1]) !== 4) {
-            throw new RuntimeException('The guide must have four SQL blocks.');
+        return self::block('sql', $text);
+    }
+
+    /**
+     * Runs a PHP example of the guide.
+     *
+     * @param string $text Text that only this example has.
+     * @param array<string, mixed> $variables The variables that the example expects.
+     */
+    public static function runPhp(string $text, array $variables): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'guide');
+        if ($file === false || file_put_contents($file, "<?php\n" . self::block('php', $text)) === false) {
+            throw new RuntimeException('The example cannot be written.');
         }
 
-        return $blocks[1][$number] ?? throw new RuntimeException("There is no SQL block $number.");
+        try {
+            (static function (string $guideExample, array $guideVariables): void {
+                extract($guideVariables);
+                require $guideExample;
+            })($file, $variables);
+        } finally {
+            unlink($file);
+        }
     }
 
     /**
@@ -38,6 +60,14 @@ final class UpgradeGuide
         preg_match_all('/^\| (`[^|]+) \| ([^|]+) \|$/m', self::text(), $rows, PREG_SET_ORDER);
 
         return array_map(static fn(array $row): array => [$row[1], $row[2]], $rows);
+    }
+
+    private static function block(string $language, string $text): string
+    {
+        preg_match_all('/^```' . $language . '\n(.*?)^```$/ms', self::text(), $blocks);
+        $found = array_values(array_filter($blocks[1], static fn(string $block): bool => str_contains($block, $text)));
+
+        return count($found) === 1 ? $found[0] : throw new RuntimeException(count($found) . " $language blocks contain: $text");
     }
 
     private static function text(): string

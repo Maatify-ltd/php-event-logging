@@ -136,7 +136,7 @@ Required checks include all applicable package gates at that future exact head, 
 - whitespace/diff check;
 - CI Gate;
 - current documentation/runtime alignment;
-- release presentation/version/license consistency;
+- release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are empty today;
 - final current-release commitment inventory with zero unresolved items.
 

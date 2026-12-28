@@ -6,32 +6,67 @@ namespace Maatify\EventLogging\Tests\Regression;
 
 use Maatify\EventLogging\Tests\Support\UpgradeGuide;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use ReflectionParameter;
 
-/** Checks the names in the upgrade guide against every type of `maatify/event-logging` 1.0.0. */
+/** Checks the names in the upgrade guide against `maatify/event-logging` 1.0.0. The fixtures list its types with their new names, and its arguments. */
 final class UpgradeGuideTest extends TestCase
 {
     private const string NAMESPACE = 'Maatify\EventLogging\\';
 
-    public function testTheGuideLeadsFromEveryOldTypeToAnExistingOne(): void
+    public function testTheGuideLeadsFromEveryOldTypeToItsNewName(): void
     {
-        $types = file(__DIR__ . '/../Fixtures/EventLogging100/types.txt', FILE_IGNORE_NEW_LINES);
-        $this->assertNotFalse($types);
-        $this->assertCount(101, $types);
+        $lines = $this->fixture('types.txt');
+        $this->assertCount(101, $lines);
 
         $used = [];
-        foreach ($types as $type) {
+        foreach ($lines as $line) {
+            $expected = explode(' ', $line);
+            $type = array_shift($expected);
             [$row, $names] = $this->newNames($type);
             $used[$row] = true;
-            if ($row >= 0) {
-                $this->assertFalse($this->exists(self::NAMESPACE . $type), "$type has not changed.");
-            }
-            $this->assertNotSame([], $names, $type);
+
+            $this->assertSame(array_map($this->fullName(...), $expected), $names, $type);
             foreach ($names as $name) {
                 $this->assertTrue($this->exists($name), "$type leads to $name, which does not exist.");
             }
+            $this->assertSame($row === -1, $this->exists(self::NAMESPACE . $type), $type);
         }
         unset($used[-1]);
         $this->assertCount(count(UpgradeGuide::names()), $used, 'A row of the guide fits no old type.');
+    }
+
+    /** The guide advises named arguments, so no argument may have lost its name. */
+    public function testEveryOldArgumentKeepsItsName(): void
+    {
+        $lines = $this->fixture('arguments.txt');
+        $this->assertCount(20, $lines);
+
+        foreach ($lines as $line) {
+            $old = explode(' ', $line);
+            [$type, $method] = array_splice($old, 0, 2);
+            $class = $this->newNames($type)[1][0];
+            $this->assertTrue(method_exists($class, $method));
+            $new = array_map(
+                static fn(ReflectionParameter $parameter): string => $parameter->getName(),
+                new ReflectionMethod($class, $method)->getParameters(),
+            );
+            $this->assertSame([], array_values(array_diff($old, $new)), "$type::$method()");
+        }
+    }
+
+    /** @return list<string> */
+    private function fixture(string $name): array
+    {
+        $lines = file(__DIR__ . '/../Fixtures/EventLogging100/' . $name, FILE_IGNORE_NEW_LINES);
+        $this->assertNotFalse($lines);
+
+        return $lines;
+    }
+
+    private function fullName(string $name): string
+    {
+        return str_starts_with($name, '\\') ? substr($name, 1) : self::NAMESPACE . $name;
     }
 
     /** @return array{int, list<string>} The number of the row, or -1 if no row fits, and the new names. */
@@ -46,11 +81,10 @@ final class UpgradeGuideTest extends TestCase
             }
 
             preg_match_all('/`([^`]+)`/', $new, $names);
-            $names = array_map(static function (string $name) use ($match): string {
-                $name = str_replace(['{Domain}', '*'], [$match['domain'] ?? '', $match['rest'] ?? ''], $name);
-
-                return str_starts_with($name, '\\') ? substr($name, 1) : self::NAMESPACE . $name;
-            }, $names[1]);
+            $names = array_map(
+                fn(string $name): string => $this->fullName(str_replace(['{Domain}', '*'], [$match['domain'] ?? '', $match['rest'] ?? ''], $name)),
+                $names[1],
+            );
 
             return [$number, $names];
         }
