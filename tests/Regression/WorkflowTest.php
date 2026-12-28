@@ -62,8 +62,9 @@ final class WorkflowTest extends TestCase
             }
         }
 
-        // `/README.md`, `../README.md` and `$root/README.md` name the file of the root, but `schema/README.md` does not.
-        $before = '(?:(?<![\w./-])|(?<![\w-])/|\$(?:\w+->)?\w+/)';
+        // `/README.md`, `../README.md` and `$root/README.md` name the file of the root, and so does the
+        // copy that the Consumer Verification Harness installs, but `schema/README.md` does not.
+        $before = '(?:(?<![\w./-])|(?<![\w-])/|\$(?:\w+->)?\w+/|%s/|/vendor/maatify/php-event-logging/)';
 
         return array_values(array_filter(
             $tracked,
