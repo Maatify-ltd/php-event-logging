@@ -18,6 +18,8 @@ interface AuthoritativeAuditArchiveInterface
     /**
      * Takes the oldest events first, and only those before the date.
      *
+     * @param int $limit Most events to move. A limit below 1 is raised to 1.
+     *
      * @throws AuthoritativeAuditStorageException
      */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;

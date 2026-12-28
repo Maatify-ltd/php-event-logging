@@ -32,6 +32,7 @@ interface AuthoritativeAuditQueryInterface
      *
      * An event can be stored after later ones were read. A saved cursor that has passed its position never returns it.
      *
+     * @param int $limit Most events to return. The reader of the package raises a value below 1 to 1.
      * @return iterable<AuthoritativeAuditViewDTO>
      * @throws AuthoritativeAuditStorageException When the database fails or a stored row is invalid.
      */

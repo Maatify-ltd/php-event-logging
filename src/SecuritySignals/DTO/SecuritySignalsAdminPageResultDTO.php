@@ -21,7 +21,7 @@ final readonly class SecuritySignalsAdminPageResultDTO implements IteratorAggreg
      * @param int $perPage Page size that was used, after normalization.
      * @param int $total All events in the table, without filters. With the archive, those of both tables.
      * @param int $filtered Events that match the filters.
-     * @param int $totalPages Pages of matching events.
+     * @param int $totalPages Pages of matching events. 0 when none matches, although `$page` is then 1.
      */
     public function __construct(
         public array $items,

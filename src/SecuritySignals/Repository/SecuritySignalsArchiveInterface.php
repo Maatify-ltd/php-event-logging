@@ -9,7 +9,9 @@ use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsStorageExcepti
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 
 /**
- * Moves and deletes old security signals. Each method takes the oldest signals first, and only those before the date.
+ * Moves and deletes old security signals.
+ *
+ * Each method takes the oldest signals first, and only those before the date, up to the limit. A limit below 1 is raised to 1.
  *
  * @internal
  */

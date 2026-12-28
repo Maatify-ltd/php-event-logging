@@ -68,7 +68,7 @@ class SecuritySignalsRecorder
      * An invalid value is reported with its reason and the event is not stored. Nothing is thrown, except the
      * `TypeError` of PHP for an argument that does not have the declared type.
      *
-     * @param array<string, mixed>|null $metadata
+     * @param array<mixed>|null $metadata
      */
     public function record(
         string $signalType,

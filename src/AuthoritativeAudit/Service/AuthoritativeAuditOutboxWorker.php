@@ -52,7 +52,8 @@ final readonly class AuthoritativeAuditOutboxWorker
      * Call it outside a transaction, because each event gets its own.
      *
      * @throws AuthoritativeAuditStorageException When a database cannot be reached, the pending table cannot be used, or
-     *     a transaction is open. Events that were already copied stay copied, and the others wait for the next run.
+     *     a connection has an open transaction or no autocommit. Events that were already copied stay copied, and the
+     *     others wait for the next run.
      */
     public function run(int $limit = 500): AuthoritativeAuditOutboxRunResultDTO
     {
@@ -86,7 +87,8 @@ final readonly class AuthoritativeAuditOutboxWorker
      * outside a transaction.
      *
      * @return int Number of these events.
-     * @throws AuthoritativeAuditStorageException When the database fails or a transaction is open.
+     * @throws AuthoritativeAuditStorageException When the database fails, or a connection has an open transaction or no
+     *     autocommit.
      */
     public function retrySetAside(): int
     {
@@ -105,6 +107,11 @@ final readonly class AuthoritativeAuditOutboxWorker
         $this->queue->fail($id, $attempts, TextLimiter::limit($error, 255), $now, $attempts >= $this->maxAttempts ? null : $this->nextAttempt($now, $attempts));
     }
 
+    /**
+     * The wait doubles after each failed attempt, from 1 minute up to 60.
+     *
+     * @param int $attempts Number of failed attempts so far, from 1.
+     */
     private function nextAttempt(DateTimeImmutable $now, int $attempts): DateTimeImmutable
     {
         $seconds = min(self::LONGEST_RETRY_SECONDS, self::FIRST_RETRY_SECONDS * 2 ** min(10, $attempts - 1));

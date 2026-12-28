@@ -8,7 +8,10 @@ use DateTimeImmutable;
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentException;
 
-/** Position of the last event that `read()` returned. The next read continues after it. */
+/**
+ * Position of the last event already read. `read()` continues with newer events, and `failedPermanently()` of the retries
+ * with older ones.
+ */
 final readonly class DeliveryOperationsCursorDTO implements \JsonSerializable
 {
     /** @throws DeliveryOperationsInvalidArgumentException When the UTC year of the date is not from 0 to 9999. */

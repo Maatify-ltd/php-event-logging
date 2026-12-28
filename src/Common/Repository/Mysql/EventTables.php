@@ -164,6 +164,8 @@ final readonly class EventTables
     }
 
     /**
+     * Adds each parameter a second time, under the name that {@see self::forArchive()} gives it.
+     *
      * @param array<string, int|string> $params
      *
      * @return array<string, int|string>

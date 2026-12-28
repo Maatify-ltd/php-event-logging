@@ -27,8 +27,8 @@ final readonly class RecordAuditTrailCommand
      * @param string $entityType Kind of resource that was accessed.
      * @param string|null $subjectType Kind of person or record whose data was accessed, when it differs from the
      *     entity.
-     * @param array<string, mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only
-     *     by array key, not in other values or objects.
+     * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
+     *     key, not in other values or objects.
      * @param string|null $referrerPath Path or URL that led here. Only its path is recorded.
      * @throws AuditTrailInvalidArgumentException When the event key or entity type is blank, or an ID is not valid.
      */

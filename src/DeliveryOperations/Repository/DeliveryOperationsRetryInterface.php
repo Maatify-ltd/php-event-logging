@@ -19,8 +19,10 @@ interface DeliveryOperationsRetryInterface
     /**
      * Returns the IDs of the events that are the state of the deliveries that are due, the longest waiting first.
      *
+     * @param int $limit Most events to return. A limit below 1 is raised to 1.
      * @return list<int>
-     * @throws DeliveryOperationsStorageException
+     * @throws DeliveryOperationsStorageException When the database fails, or the connection has an open transaction or no
+     *     autocommit.
      */
     public function due(DateTimeImmutable $now, int $limit): array;
 
@@ -31,13 +33,19 @@ interface DeliveryOperationsRetryInterface
      * @param DateTimeImmutable $until When the delivery is due again if no other event is recorded.
      * @return DeliveryOperationsViewDTO|null The start of the attempt. Null when no attempt is left, or the state of the
      *     delivery has changed or another run is claiming it.
-     * @throws DeliveryOperationsStorageException
+     * @throws DeliveryOperationsStorageException When the database fails, or the connection has an open transaction or no
+     *     autocommit.
      */
     public function claim(int $id, DateTimeImmutable $now, DateTimeImmutable $until, int $maxAttempts): ?DeliveryOperationsViewDTO;
 
     /**
+     * Returns the `FAILED_PERMANENT` events that are the state of their delivery, newest first. An event without a `deliveryId`
+     * stands for itself.
+     *
+     * @param int $limit Most events to return. A limit below 1 is raised to 1.
+     * @param DeliveryOperationsCursorDTO|null $cursor Returns only events older than this position.
      * @return array<DeliveryOperationsViewDTO>
-     * @throws DeliveryOperationsStorageException
+     * @throws DeliveryOperationsStorageException When the database fails or a stored row is invalid.
      */
     public function failedPermanently(int $limit, ?DeliveryOperationsCursorDTO $cursor): array;
 }

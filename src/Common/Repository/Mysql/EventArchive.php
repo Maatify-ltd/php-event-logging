@@ -81,7 +81,12 @@ final readonly class EventArchive
     }
 
     /**
+     * Moves or deletes the oldest rows that no other run holds. It must run inside a transaction.
+     *
      * @param array<string, string> $params
+     * @param string|null $target Table that keeps the rows, or null to delete them.
+     *
+     * @return int Rows that left $source. 0 ends the run.
      *
      * @throws PDOException|RowHydrationException
      */

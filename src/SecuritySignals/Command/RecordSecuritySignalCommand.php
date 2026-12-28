@@ -23,8 +23,8 @@ final readonly class RecordSecuritySignalCommand
 
     /**
      * @param string $signalType What was noticed, such as `failed_login`.
-     * @param array<string, mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only
-     *     by array key, not in other values or objects.
+     * @param array<mixed>|null $metadata Extra details. Must not contain secrets; redaction finds them only by array
+     *     key, not in other values or objects.
      * @throws SecuritySignalsInvalidArgumentException When the signal type is blank, or the actor ID is not valid.
      */
     public function __construct(

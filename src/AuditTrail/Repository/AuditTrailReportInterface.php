@@ -21,7 +21,8 @@ use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
 interface AuditTrailReportInterface
 {
     /**
-     * Counts the matching events and finds their most frequent values. Equal counts are ordered by value.
+     * Counts the matching events and finds their most frequent values. Equal counts are ordered by value, null
+     * first.
      *
      * The numbers come from separate reads, so concurrent writes can make them disagree. When they must agree, the
      * host must call this in a transaction whose isolation level gives all reads one snapshot, such as `REPEATABLE

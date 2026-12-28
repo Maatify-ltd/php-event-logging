@@ -9,7 +9,8 @@ use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\Exceptions\Exception\Validation\InvalidArgumentMaatifyException;
 
 /**
- * Rejects an invalid authoritative audit command value, primitive query or age of old events.
+ * Rejects an invalid authoritative audit command value, primitive query, age of old events or number of attempts of the
+ * outbox worker.
  */
 final class AuthoritativeAuditInvalidArgumentException extends InvalidArgumentMaatifyException implements EventLoggingExceptionInterface
 {

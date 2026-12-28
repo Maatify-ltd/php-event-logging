@@ -10,8 +10,10 @@ use Maatify\EventLogging\Common\DateTimeFormat;
 final readonly class AuthoritativeAuditViewDTO implements \JsonSerializable
 {
     /**
-     * @param array<mixed>|null $changes Null when nothing was stored or the stored value is not a JSON object or
-     *     list.
+     * @param string|null $ipAddress Null for events that the outbox worker copied, because the outbox does not have it.
+     * @param string|null $userAgent Null for events that the outbox worker copied, because the outbox does not have it.
+     * @param array<mixed>|null $changes The recorded payload. Null when nothing was stored or the stored value is not a JSON
+     *     object or list.
      */
     public function __construct(
         public int $id,

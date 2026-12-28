@@ -992,6 +992,7 @@ final class DeliveryOperationsRetriesTest extends TestCase
     }
 }
 
+/** A clock that stands still until a test moves it. */
 final class MovingClock implements ClockInterface
 {
     private DateTimeImmutable $now;

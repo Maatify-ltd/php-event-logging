@@ -19,7 +19,8 @@ interface AuthoritativeAuditOutboxQueueInterface
      * Returns the failed attempts of each event that is due, by pending ID, up to the limit.
      *
      * @return array<int, int>
-     * @throws AuthoritativeAuditStorageException When the database fails or a transaction is already open.
+     * @throws AuthoritativeAuditStorageException When the database fails, or a connection has an open transaction or no
+     *     autocommit.
      */
     public function due(DateTimeImmutable $now, int $limit): array;
 
@@ -47,7 +48,8 @@ interface AuthoritativeAuditOutboxQueueInterface
     /**
      * Returns every event that was set aside to the queue, with new attempts, and tells how many there were.
      *
-     * @throws AuthoritativeAuditStorageException When the database fails or a transaction is already open.
+     * @throws AuthoritativeAuditStorageException When the database fails, or a connection has an open transaction or no
+     *     autocommit.
      */
     public function retrySetAside(): int;
 }
