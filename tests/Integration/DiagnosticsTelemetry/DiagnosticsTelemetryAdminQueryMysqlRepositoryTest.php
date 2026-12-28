@@ -10,11 +10,9 @@ use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStor
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryAdminQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversClass(DiagnosticsTelemetryAdminQueryMysqlRepository::class)]
 final class DiagnosticsTelemetryAdminQueryMysqlRepositoryTest extends TestCase
 {
     private PDO $pdo;

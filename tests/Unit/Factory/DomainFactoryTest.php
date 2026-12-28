@@ -25,21 +25,12 @@ use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\EventLogging\Tests\Support\ThrowingPdo;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use ReflectionClass;
 use ReflectionMethod;
 
-#[CoversClass(AuditTrailFactory::class)]
-#[CoversClass(AuthoritativeAuditFactory::class)]
-#[CoversClass(BehaviorTraceFactory::class)]
-#[CoversClass(DeliveryOperationsFactory::class)]
-#[CoversClass(DiagnosticsTelemetryFactory::class)]
-#[CoversClass(SecuritySignalsFactory::class)]
-#[CoversClass(EventLoggingProviderFactory::class)]
-#[CoversClass(EventLoggingProvider::class)]
 final class DomainFactoryTest extends TestCase
 {
     /** @param Closure(PDO, ?LoggerInterface): void $record */

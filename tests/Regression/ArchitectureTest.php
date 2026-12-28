@@ -19,6 +19,7 @@ use RecursiveRegexIterator;
 use ReflectionClass;
 use ReflectionMethod;
 use RegexIterator;
+use SplFileInfo;
 
 class ArchitectureTest extends TestCase
 {
@@ -530,6 +531,20 @@ class ArchitectureTest extends TestCase
             $this->assertStringNotContainsString('DatabaseConnectionMaatifyException', $content);
             $this->assertTrue($ref->hasMethod('defaultErrorCode'));
         }
+    }
+
+    /** They hide lines that a test really runs, and mutation testing then leaves the test out (EL-DEC-022). */
+    public function testNoTestClassUsesACoverageAttribute(): void
+    {
+        $found = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/..', RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+            $this->assertInstanceOf(SplFileInfo::class, $file);
+            if (preg_match('/PHPUnit\\\\Framework\\\\Attributes\\\\(?:Covers|Uses)/', (string) file_get_contents($file->getPathname())) === 1) {
+                $found[] = $file->getPathname();
+            }
+        }
+
+        $this->assertSame([], $found);
     }
 
     public function testDomainIsolation(): void

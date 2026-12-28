@@ -26,13 +26,11 @@ use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsQueryMy
 use PDO;
 use PDOException;
 use PDOStatement;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Throwable;
 
 /** A fetch that only returns false or an empty list must not look like the end of the result. */
-#[CoversNothing]
 final class FetchFailureContractTest extends TestCase
 {
     /**

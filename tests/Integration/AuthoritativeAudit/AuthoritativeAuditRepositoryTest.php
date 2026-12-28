@@ -14,12 +14,9 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditQ
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversClass(AuthoritativeAuditOutboxWriterMysqlRepository::class)]
-#[CoversClass(AuthoritativeAuditQueryMysqlRepository::class)]
 final class AuthoritativeAuditRepositoryTest extends TestCase
 {
     private PDO $pdo;

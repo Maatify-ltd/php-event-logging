@@ -7,21 +7,12 @@ namespace Maatify\EventLogging\Tests\Integration\DeliveryOperations;
 use LogicException;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsStorageException;
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
-use Maatify\EventLogging\DeliveryOperations\Repository\Mysql\DeliveryOperationsArchiveMysqlRepository;
-use Maatify\EventLogging\DeliveryOperations\Service\DeliveryOperationsArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
-use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
-use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /** Moves and deletes old delivery operations on a real server. */
-#[CoversClass(DeliveryOperationsArchiver::class)]
-#[CoversClass(DeliveryOperationsArchiveMysqlRepository::class)]
-#[CoversClass(EventArchive::class)]
-#[CoversClass(OwnTransaction::class)]
 final class DeliveryOperationsArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string

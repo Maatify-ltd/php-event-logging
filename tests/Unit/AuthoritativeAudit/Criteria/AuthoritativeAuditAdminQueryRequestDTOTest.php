@@ -8,11 +8,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditAdminQueryInvalidArgumentException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditAdminQueryRequestDTO::class)]
 final class AuthoritativeAuditAdminQueryRequestDTOTest extends TestCase
 {
     public function testItConstructsWithAllDefaultsAndSerializesCorrectly(): void

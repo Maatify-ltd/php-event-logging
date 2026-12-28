@@ -30,14 +30,12 @@ use Maatify\EventLogging\Tests\Support\FakePdo;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\SharedCommon\Contracts\ClockInterface;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
 /** Failures that happen before the event reaches the writer. */
-#[CoversNothing]
 final class RecorderFailureBoundaryTest extends TestCase
 {
     /** @param Closure(FakePdo, ClockInterface, ?LoggerInterface, string): void $record */

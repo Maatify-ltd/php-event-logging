@@ -13,15 +13,12 @@ use Maatify\EventLogging\AuditTrail\Exception\AuditTrailStorageException;
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
 use Maatify\EventLogging\AuditTrail\Service\AuditTrailReader;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
-use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** A reader that includes the archive must answer as if no event had been moved. */
-#[CoversClass(EventTables::class)]
 final class AuditTrailArchiveReadTest extends TestCase
 {
     private const string EVENTS = 'maa_event_logging_audit_trail';

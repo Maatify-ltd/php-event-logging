@@ -13,10 +13,8 @@ use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceStorageException;
 use Maatify\EventLogging\BehaviorTrace\Factory\BehaviorTraceFactory;
 use Maatify\EventLogging\BehaviorTrace\Service\BehaviorTraceReader;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
-use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -25,7 +23,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @phpstan-type Filters array{actorType?: string, actorId?: string, action?: string, entityType?: string, entityId?: string, requestId?: string, correlationId?: string}
  */
-#[CoversClass(EventTables::class)]
 final class BehaviorTraceArchiveReadTest extends TestCase
 {
     private const string EVENTS = 'maa_event_logging_behavior_trace';

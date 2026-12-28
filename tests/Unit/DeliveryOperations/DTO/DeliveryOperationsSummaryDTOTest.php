@@ -8,12 +8,8 @@ use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsChannelStatusC
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsProviderStatusCountDTO;
 use Maatify\EventLogging\DeliveryOperations\DTO\DeliveryOperationsSummaryDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DeliveryOperationsSummaryDTO::class)]
-#[CoversClass(DeliveryOperationsChannelStatusCountDTO::class)]
-#[CoversClass(DeliveryOperationsProviderStatusCountDTO::class)]
 final class DeliveryOperationsSummaryDTOTest extends TestCase
 {
     public function testItIsSerializedUnderTheNamesOfItsProperties(): void

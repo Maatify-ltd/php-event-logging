@@ -7,10 +7,8 @@ namespace Maatify\EventLogging\Tests\Unit\AuthoritativeAudit\DTO;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditSummaryDTO;
 use Maatify\EventLogging\Common\DTO\ActorCountDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditSummaryDTO::class)]
 final class AuthoritativeAuditSummaryDTOTest extends TestCase
 {
     public function testItIsSerializedUnderTheNamesOfItsProperties(): void

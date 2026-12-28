@@ -7,10 +7,8 @@ namespace Maatify\EventLogging\Tests\Unit\BehaviorTrace\DTO;
 use Maatify\EventLogging\BehaviorTrace\DTO\BehaviorTraceSummaryDTO;
 use Maatify\EventLogging\Common\DTO\ActorCountDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(BehaviorTraceSummaryDTO::class)]
 final class BehaviorTraceSummaryDTOTest extends TestCase
 {
     public function testItIsSerializedUnderTheNamesOfItsProperties(): void

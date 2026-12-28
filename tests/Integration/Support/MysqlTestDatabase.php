@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\Tests\Integration\Support;
 
 use PDO;
 use Pdo\Mysql;
+use PDOException;
 use RuntimeException;
 
 /** Connects to the disposable server started by tests/Infrastructure/with-mysql.sh. */
@@ -31,18 +32,35 @@ final class MysqlTestDatabase
     /** @param array<int, mixed> $options */
     public static function connect(array $options = []): PDO
     {
-        return new PDO(
-            self::environment('EVENT_LOGGING_TEST_MYSQL_DSN'),
-            self::environment('EVENT_LOGGING_TEST_MYSQL_USER'),
-            self::environment('EVENT_LOGGING_TEST_MYSQL_PASSWORD'),
-            $options + [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-                // A failed test can leave a transaction open. Dropping the tables must then fail and not wait for a year.
-                Mysql::ATTR_INIT_COMMAND => 'SET SESSION lock_wait_timeout = 5',
-            ],
-        );
+        try {
+            return new PDO(
+                self::environment('EVENT_LOGGING_TEST_MYSQL_DSN'),
+                self::environment('EVENT_LOGGING_TEST_MYSQL_USER'),
+                self::environment('EVENT_LOGGING_TEST_MYSQL_PASSWORD'),
+                $options + [
+                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                    PDO::ATTR_EMULATE_PREPARES => false,
+                    // A failed test can leave a transaction open. Dropping the tables must then fail and not wait for a year.
+                    Mysql::ATTR_INIT_COMMAND => 'SET SESSION lock_wait_timeout = 5',
+                ],
+            );
+        } catch (PDOException $exception) {
+            self::reportSetupFailure($exception);
+            throw $exception;
+        }
+    }
+
+    /**
+     * Mutation testing takes every failed test for a change that the tests noticed, also when only the database was
+     * missing. mutation.sh therefore gives a file for these failures, and rejects the score when the file is not empty.
+     */
+    public static function reportSetupFailure(PDOException $exception): void
+    {
+        $file = getenv('EVENT_LOGGING_TEST_SETUP_FAILURES');
+        if (is_string($file) && $file !== '') {
+            file_put_contents($file, $exception->getMessage() . PHP_EOL, FILE_APPEND | LOCK_EX);
+        }
     }
 
     /** Drops every package table. An open transaction is rolled back first. */

@@ -42,12 +42,10 @@ use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\EventLogging\Tests\Support\ThrowingLogger;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversNothing]
 final class RecorderInputHandlingTest extends TestCase
 {
     public function testAFailingFallbackLoggerDoesNotDropTheEvent(): void

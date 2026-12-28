@@ -7,11 +7,9 @@ namespace Maatify\EventLogging\Tests\Unit\DiagnosticsTelemetry\Builder;
 use DateTimeImmutable;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Builder\DiagnosticsTelemetryAdminQueryDescriptorBuilder;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
-#[CoversClass(DiagnosticsTelemetryAdminQueryDescriptorBuilder::class)]
 final class DiagnosticsTelemetryAdminQueryDescriptorBuilderTest extends TestCase
 {
     private DiagnosticsTelemetryAdminQueryDescriptorBuilder $builder;

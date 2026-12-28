@@ -10,11 +10,8 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditArchive
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class AuthoritativeAuditArchiverTest extends TestCase
 {
     public function testADayHas24HoursInEveryTimeZone(): void

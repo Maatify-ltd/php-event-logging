@@ -63,6 +63,7 @@ jobs:
                       ".php-cs-fixer.dist.php",
                       "EVENT_LOGGING_PACKAGE_REFERENCE.md",
                       "composer.json",
+                      "infection.json5",
                       "phpstan.neon",
                       "phpunit.xml.dist",
                   }
@@ -349,6 +350,116 @@ jobs:
           set -euo pipefail
           composer test:integration
 
+  coverage:
+    name: Coverage (PHP 8.4)
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup PHP
+        # shivammathur/setup-php 2.41.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+          extensions: pdo_mysql
+          tools: composer:2.11.3
+
+      - name: Verify PHP interpreter
+        run: php tests/Infrastructure/check-php.php 8.4
+
+      - name: Locate the Composer download cache
+        id: composer-cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          files_dir="$(composer config cache-files-dir)"
+          echo "dir=${files_dir}" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        # actions/cache v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.4-latest-${{ hashFiles('composer.json') }}-${{ steps.composer-cache.outputs.week }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.4-latest-${{ hashFiles('composer.json') }}-
+            composer-${{ runner.os }}-php8.4-latest-
+
+      - name: Install latest compatible dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer config --unset platform
+          composer update --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+
+      - name: Run every suite and check the covered lines
+        run: composer test:coverage
+
+  mutation-testing:
+    name: Mutation Testing (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.heavy == 'true'
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [AuditTrail, AuthoritativeAudit, BehaviorTrace, DeliveryOperations, DiagnosticsTelemetry, SecuritySignals, Shared]
+    steps:
+      - name: Checkout repository
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Setup PHP
+        # shivammathur/setup-php 2.41.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.4'
+          coverage: xdebug
+          extensions: pdo_mysql
+          tools: composer:2.11.3
+
+      - name: Verify PHP interpreter
+        run: php tests/Infrastructure/check-php.php 8.4
+
+      - name: Locate the Composer download cache
+        id: composer-cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          files_dir="$(composer config cache-files-dir)"
+          echo "dir=${files_dir}" >> "$GITHUB_OUTPUT"
+          echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer downloads
+        # actions/cache v6.1.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.4-latest-${{ hashFiles('composer.json') }}-${{ steps.composer-cache.outputs.week }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.4-latest-${{ hashFiles('composer.json') }}-
+            composer-${{ runner.os }}-php8.4-latest-
+
+      - name: Install latest compatible dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer config --unset platform
+          composer update --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+
+      - name: Run mutation testing
+        run: composer test:mutation -- ${{ matrix.part }}
+
   consumer-verification-harness:
     name: Consumer Verification Harness (PHP 8.4)
     runs-on: ubuntu-latest
@@ -439,6 +550,8 @@ jobs:
       - quality
       - latest-dependency-tests
       - integration-tests
+      - coverage
+      - mutation-testing
       - consumer-verification-harness
       - lowest-dependencies
     if: always()
@@ -463,7 +576,7 @@ jobs:
               if needs[job]["result"] != "success":
                   failures.append(f"{job} result was {needs[job]['result']}, expected success")
 
-          heavy_jobs = ("quality", "latest-dependency-tests", "integration-tests", "consumer-verification-harness", "lowest-dependencies")
+          heavy_jobs = ("quality", "latest-dependency-tests", "integration-tests", "coverage", "mutation-testing", "consumer-verification-harness", "lowest-dependencies")
           for job in heavy_jobs:
               result = needs[job]["result"]
               expected = "success" if heavy else "skipped"

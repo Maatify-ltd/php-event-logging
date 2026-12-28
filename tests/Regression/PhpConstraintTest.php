@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Regression;
 
 use Composer\Semver\Semver;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /** Checks the declared PHP range with Composer's own constraint rules, without running those versions. */
-#[CoversNothing]
 final class PhpConstraintTest extends TestCase
 {
     #[TestWith(['8.3.99', false])]

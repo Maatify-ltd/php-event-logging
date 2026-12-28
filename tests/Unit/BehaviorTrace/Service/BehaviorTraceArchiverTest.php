@@ -10,12 +10,9 @@ use Maatify\EventLogging\BehaviorTrace\Repository\BehaviorTraceArchiveInterface;
 use Maatify\EventLogging\BehaviorTrace\Service\BehaviorTraceArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(BehaviorTraceArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class BehaviorTraceArchiverTest extends TestCase
 {
     #[DataProvider('operations')]

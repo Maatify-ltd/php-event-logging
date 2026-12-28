@@ -1,0 +1,10 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    "source": {"directories": ["src"]},
+    "mutators": {"@default": true},
+    // Infection gives the tests of each change 5 seconds and five times their normal time, but never more seconds than
+    // this. It must stay above the normal time, or a change whose tests run out of time is skipped and the gate fails.
+    "timeout": 300,
+    // The minimum for each part of src/. It is never lowered without a decision of the Owner (EL-DEC-022).
+    "minCoveredMsi": 91
+}

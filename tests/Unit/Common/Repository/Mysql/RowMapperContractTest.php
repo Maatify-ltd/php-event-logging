@@ -9,17 +9,13 @@ use DateTimeImmutable;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
-use Maatify\EventLogging\Common\Repository\Mysql\RowReader;
 use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\EventLogging\Exception\RowHydrationException;
 use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(RowReader::class)]
-#[CoversClass(RowHydrationException::class)]
 final class RowMapperContractTest extends TestCase
 {
     /**

@@ -7,11 +7,8 @@ namespace Maatify\EventLogging\Tests\Unit\DiagnosticsTelemetry\DTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\DTO\DiagnosticsTelemetryEventKeyCountDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\DTO\DiagnosticsTelemetrySummaryDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(DiagnosticsTelemetrySummaryDTO::class)]
-#[CoversClass(DiagnosticsTelemetryEventKeyCountDTO::class)]
 final class DiagnosticsTelemetrySummaryDTOTest extends TestCase
 {
     public function testItIsSerializedUnderTheNamesOfItsProperties(): void

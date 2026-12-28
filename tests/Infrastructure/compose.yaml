@@ -10,6 +10,8 @@ services:
       MYSQL_PASSWORD: ${EVENT_LOGGING_TEST_MYSQL_PASSWORD:?Run this file through with-mysql.sh}
     ports:
       - "127.0.0.1::3306"
+    volumes:
+      - ./mysql-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     tmpfs:
       - /var/lib/mysql
     healthcheck:

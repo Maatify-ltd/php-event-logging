@@ -7,21 +7,12 @@ namespace Maatify\EventLogging\Tests\Integration\BehaviorTrace;
 use LogicException;
 use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceStorageException;
 use Maatify\EventLogging\BehaviorTrace\Factory\BehaviorTraceFactory;
-use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceArchiveMysqlRepository;
-use Maatify\EventLogging\BehaviorTrace\Service\BehaviorTraceArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
-use Maatify\EventLogging\Common\Repository\Mysql\EventArchive;
-use Maatify\EventLogging\Common\Repository\Mysql\OwnTransaction;
 use Maatify\EventLogging\Tests\Integration\Support\DeletingArchiverTestCase;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /** Moves and deletes old behavior trace events on a real server. */
-#[CoversClass(BehaviorTraceArchiver::class)]
-#[CoversClass(BehaviorTraceArchiveMysqlRepository::class)]
-#[CoversClass(EventArchive::class)]
-#[CoversClass(OwnTransaction::class)]
 final class BehaviorTraceArchiverTest extends DeletingArchiverTestCase
 {
     protected static function table(): string

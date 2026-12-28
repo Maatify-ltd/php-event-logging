@@ -19,13 +19,10 @@ use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use PDO;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversClass(DeliveryOperationsRetries::class)]
-#[CoversClass(DeliveryOperationsRetryMysqlRepository::class)]
 final class DeliveryOperationsRetriesTest extends TestCase
 {
     private const string TABLE = 'maa_event_logging_delivery_operations';

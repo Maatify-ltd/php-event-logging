@@ -11,8 +11,9 @@ resolution therefore uses `composer update`; the generated lock file is temporar
 
 - PHP 8.4, 8.5 or 8.6 with `ext-json`, `ext-mbstring` and `pdo_mysql`.
 - Composer 2.10 or later. CI pins 2.11.3.
-- Docker with Docker Compose, for the Integration and Consumer Verification Harness gates only. The PHP test
-  runner itself never runs in Docker.
+- Docker with Docker Compose, for the gates that use MySQL: Integration, Coverage, Mutation testing and the Consumer
+  Verification Harness. The PHP test runner itself never runs in Docker.
+- Xdebug, for the Coverage and Mutation testing gates only, and `ext-pcntl` for Mutation testing.
 - `actionlint` for the workflow gate.
 
 ## Gates
@@ -32,6 +33,8 @@ Run the commands from the repository root, after
 | Unit | `composer test:unit` | Latest, Lowest |
 | Regression, including the schema and PHP range checks | `composer test:regression` | Latest, Lowest |
 | Integration on real MySQL | `composer test:integration` | Integration, Lowest |
+| [Coverage](#coverage-and-mutation-testing) of all suites | `composer test:coverage` | Coverage |
+| [Mutation testing](#coverage-and-mutation-testing), for each part of `src/` | `composer test:mutation -- <part>` | Mutation Testing |
 | Consumer Verification Harness and examples | `composer test:consumer` | Consumer Verification Harness |
 | Workflow lint | `actionlint .github/workflows/ci.yml` | Workflow Lint |
 | Whitespace | `git diff --check <base-sha> <head-sha>` | Whitespace |
@@ -76,6 +79,37 @@ These rules apply to every change. A new domain, filter, exception or extension 
 
 Test classes end with `Test`. Test methods start with `test` or use the `#[Test]` attribute.
 
+## Coverage and mutation testing
+
+[EL-DEC-022](docs/decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md) sets both minimums. Neither gate replaces the
+table above: a line that runs, or a changed line that a test notices, does not prove that the behavior is right.
+
+**Coverage.** `composer test:coverage` runs Unit, Regression and Integration together, and fails when they run less than
+95% of the lines in `src/`. Test classes use no `#[CoversClass]` or `#[CoversNothing]`, because these attributes hide
+lines that a test really runs, and mutation testing then leaves this test out.
+
+**Mutation testing.** [Infection](https://infection.github.io/) makes one small change at a time to a covered line, such
+as `<` instead of `<=`, and runs the tests that cover the line. When no test fails, the change *escaped*, and a check is
+probably missing. The gate fails when the tests notice less than 91% of the changes in one part.
+[`infection.json5`](infection.json5) holds this minimum.
+
+A change can make a loop endless, so it also counts as noticed when one test then runs longer than a minute, or when its
+tests together run far longer than they normally do. The gate also fails when the result cannot be trusted: when a test
+process cannot connect to its database, or when a change could not be judged because its tests normally need longer than the `timeout`
+in `infection.json5`.
+
+A part is the directory of one domain, or `Shared` for all other directories of `src/`:
+
+```bash
+composer test:mutation -- AuditTrail
+```
+
+The output shows every change that escaped. Options for Infection can follow the part, for example `--threads=2`
+to use less of the computer.
+
+In a pull request, every escaped change on a line that the pull request adds or changes is reviewed, even when the gate
+passes. It gets a test, unless it does not change what the code does.
+
 ## Before the first release
 
 This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and every example. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
@@ -84,17 +118,21 @@ The evidence stays in Git and pull requests. It does not become a document in th
 
 ## Real MySQL
 
-`composer test:integration` and `composer test:consumer` start their own MySQL server and need no setup.
-Both use [`tests/Infrastructure/with-mysql.sh`](tests/Infrastructure/with-mysql.sh) and
-[`compose.yaml`](tests/Infrastructure/compose.yaml), which:
+`composer test:integration`, `composer test:coverage`, `composer test:mutation` and `composer test:consumer` start
+their own MySQL server and need no setup. All use
+[`tests/Infrastructure/with-mysql.sh`](tests/Infrastructure/with-mysql.sh) and [`compose.yaml`](tests/Infrastructure/compose.yaml), which:
 
 1. check the prerequisites;
 2. start MySQL 8.0.46 under a unique Compose project, on a free loopback port, with a random password and
    in-memory storage;
 3. wait until the test user can run a query;
 4. print the version of the server and run the command;
-5. fail if the command left a table behind;
+5. fail if the command left a table behind, or if the server refused a connection because too many were open;
 6. remove the server, whether the command passed or failed.
+
+Mutation testing runs several test processes at the same time. [`tests/bootstrap.php`](tests/bootstrap.php) gives each of
+them its own new database on the same server. Step 5 does not look for tables in these databases, because a change that
+is tried can stop a test before it removes them.
 
 Set `EVENT_LOGGING_TEST_MYSQL_VERSION` to run against another MySQL image tag. The Integration job of CI runs on 8.0.46 and
 8.4.13, and the other jobs run on 8.0.46.
@@ -156,8 +194,8 @@ CI tests PHP 8.4, 8.5 and 8.6. Each job first runs
 [`check-php.php`](tests/Infrastructure/check-php.php), which prints the installed PHP version and fails if it is not
 a Stable release of the expected minor version.
 
-The Latest, Integration and Quality jobs resolve dependencies for the PHP version they run on. `composer.json`
-sets `config.platform.php` to the minimum version, so these jobs remove that setting first. To do the same, work in
+The Latest, Integration, Coverage, Mutation Testing and Quality jobs resolve dependencies for the PHP version they run
+on. `composer.json` sets `config.platform.php` to the minimum version, so these jobs remove that setting first. To do the same, work in
 a disposable copy of the repository:
 
 ```bash

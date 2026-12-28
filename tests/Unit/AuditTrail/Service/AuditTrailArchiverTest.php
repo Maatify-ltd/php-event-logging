@@ -10,12 +10,9 @@ use Maatify\EventLogging\AuditTrail\Repository\AuditTrailArchiveInterface;
 use Maatify\EventLogging\AuditTrail\Service\AuditTrailArchiver;
 use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 use Maatify\EventLogging\Tests\Support\FixedClock;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuditTrailArchiver::class)]
-#[CoversClass(RetentionRunResultDTO::class)]
 final class AuditTrailArchiverTest extends TestCase
 {
     #[DataProvider('operations')]

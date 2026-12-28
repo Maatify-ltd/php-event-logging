@@ -14,10 +14,8 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditReader;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
-use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -26,7 +24,6 @@ use PHPUnit\Framework\TestCase;
  *
  * @phpstan-type Filters array{actorType?: string, actorId?: string, action?: string, targetType?: string, targetId?: string, correlationId?: string}
  */
-#[CoversClass(EventTables::class)]
 final class AuthoritativeAuditArchiveReadTest extends TestCase
 {
     private const string EVENTS = 'maa_event_logging_authoritative_audit_log';

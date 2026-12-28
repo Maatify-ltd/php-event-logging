@@ -7,10 +7,8 @@ namespace Maatify\EventLogging\Tests\Unit\SecuritySignals\DTO;
 use Maatify\EventLogging\SecuritySignals\DTO\SecuritySignalsSummaryDTO;
 use Maatify\EventLogging\Common\DTO\ActorCountDTO;
 use Maatify\EventLogging\Common\DTO\ValueCountDTO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(SecuritySignalsSummaryDTO::class)]
 final class SecuritySignalsSummaryDTOTest extends TestCase
 {
     public function testItIsSerializedUnderTheNamesOfItsProperties(): void

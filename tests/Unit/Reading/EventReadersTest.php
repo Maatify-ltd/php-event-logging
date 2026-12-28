@@ -15,7 +15,6 @@ use Maatify\EventLogging\Tests\Support\FakePdo;
 use PDO;
 use PDOException;
 use PDOStatement;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -23,8 +22,6 @@ use ReflectionMethod;
 use RuntimeException;
 
 /** Checks the readers of all six domains and every way to build them. */
-#[CoversClass(EventReadingProvider::class)]
-#[CoversClass(EventLoggingProviderFactory::class)]
 final class EventReadersTest extends TestCase
 {
     /** Table that each domain reads. */

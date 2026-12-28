@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Tests\Unit\Common\Repository\Mysql;
 
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Checks the SQL. The integration tests of the domains check the results. */
-#[CoversClass(EventTables::class)]
 final class EventTablesTest extends TestCase
 {
     private const array PARAMS = [':a' => 1, 'b' => 'x'];

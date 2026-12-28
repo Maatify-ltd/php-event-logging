@@ -6,7 +6,6 @@ namespace Maatify\EventLogging\Tests\Unit\AuthoritativeAudit\Service;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxRunResultDTO;
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxStatusDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
@@ -14,13 +13,9 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxQ
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-#[CoversClass(AuthoritativeAuditOutboxWorker::class)]
-#[CoversClass(AuthoritativeAuditOutboxRunResultDTO::class)]
-#[CoversClass(AuthoritativeAuditOutboxStatusDTO::class)]
 final class AuthoritativeAuditOutboxWorkerTest extends TestCase
 {
     public function testARunReportsWhatItCopiedAndWhatIsLeft(): void

@@ -6,14 +6,12 @@ namespace Maatify\EventLogging\Tests\Unit\Common;
 
 use Maatify\EventLogging\Common\HostId;
 use Maatify\EventLogging\Tests\Support\RecordedEvents;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use Throwable;
 
 /** @phpstan-import-type Event from RecordedEvents */
-#[CoversClass(HostId::class)]
 final class HostIdTest extends TestCase
 {
     /** @param Event $event */

@@ -50,14 +50,12 @@ use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use PDO;
 use PDOException;
-use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\DataProviderExternal;
 use stdClass;
 
 /**
  * Records through every Recorder with a host clock that is not UTC, then reads the row back from MySQL.
  */
-#[CoversNothing]
 final class RecorderToMysqlTest extends MysqlIntegrationTestCase
 {
     private const string LOCAL_TIME = '2024-06-01T02:30:00.123456+03:00';

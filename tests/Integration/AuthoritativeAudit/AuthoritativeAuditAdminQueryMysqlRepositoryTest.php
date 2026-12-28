@@ -11,11 +11,9 @@ use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageE
 use Maatify\EventLogging\AuthoritativeAudit\Repository\Mysql\AuthoritativeAuditAdminQueryMysqlRepository;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
 use PDO;
-use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
-#[CoversClass(AuthoritativeAuditAdminQueryMysqlRepository::class)]
 final class AuthoritativeAuditAdminQueryMysqlRepositoryTest extends TestCase
 {
     private PDO $pdo;
