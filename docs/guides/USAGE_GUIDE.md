@@ -389,7 +389,9 @@ Do not use cursor reads where every event must be processed exactly once.
 
 ## Show events in your application
 
-The package has no screens, routes or permissions. This section shows what your application adds around `paginate()`, `summarize()` and `trend()`. [Example 20](../../examples/20-admin-endpoint.php) is an endpoint for pages and reports that works without a framework.
+The package has no screens, routes or permissions. This section shows what your application adds around `paginate()`, `summarize()` and `trend()`. [Example 20](../../examples/20-admin-endpoint.php) is an endpoint for pages and reports without a framework, and its first lines say how to copy it.
+
+The reader decides which events a screen can show. To include archived events, [create it with `includeArchive`](#archive-and-delete-old-events). AuthoritativeAudit events appear only after the [outbox worker](#make-authoritative-audit-events-readable) has copied them.
 
 ### Check who may read
 
@@ -418,7 +420,8 @@ Pass the values of the query string to the request object, which checks them:
 - **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on, as `example_text()` in example 20 does.
 - **Text and IDs of your application:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
 - **Integers and arrays:** In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
-- **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on days when the clock changes.
+- **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on the days on which summer time starts or ends. Only when a zone changes its time for good, which is very rare, can that day begin or end up to a few hours too early or too late.
+- **Unknown names:** Reject them. A misspelled filter would otherwise be ignored, and the page would show more events than the user expects.
 - **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.
 - **Order:** Pass `ASC` or `DESC` as `sortDirection`. Events are always ordered by their time, so offer no other column.
 
@@ -432,7 +435,7 @@ In DeliveryOperations, some filters have no index, such as `errorMessageLike` an
 | `{Domain}AdminQueryInvalidArgumentException`, or your own check of a value fails | 422 or 400. The filters are not valid |
 | Any other `EventLoggingExceptionInterface` | 500 with a general text |
 
-**Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe.
+**Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe. The message of the first exception names only the wrong field and never its value, so you can log it to find the mistake.
 
 ### Show the result
 
@@ -448,12 +451,14 @@ A [report](#count-events-for-reports) needs `after` and `before`, and reads ever
 
 ### Export events
 
-Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values:
+Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values. Here, `$provider` has the [recorders](#create-the-recorders), `$file` is an open file such as `fopen('php://output', 'w')`, and `$customerId` comes from the request:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
+
+// ... check that $adminId may export the events of this customer ...
 
 $request = new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: $customerId);
 if ($request->entityId === null) {
