@@ -109,6 +109,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - A DeliveryOperations event whose metadata and error message are together larger than `sort_buffer_size` no longer makes filtered reads fail for other events. The default policy accepts such an event.
 - Storage failures are detected under every PDO error mode, not only `ERRMODE_EXCEPTION`. This includes a fetch that fails part-way, which used to look like the end of the result.
 - `AuditTrail` `paginate()` reports an invalid stored row as `AuditTrailStorageException` instead of an internal exception.
+- `DeliveryOperations` cuts an error message to 16,383 characters, which always fit its column. `maatify/event-logging` 1.0.0 stored up to 65,535 bytes.
 - In the five non-authoritative domains, text longer than its column or with invalid UTF-8 no longer loses the event. This includes a `DiagnosticsTelemetry` severity under the default policy.
 - `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by the database in strict SQL mode.
 - Metadata with more than 31 nested levels, metadata that contains itself, and metadata with an object that throws while it is encoded no longer lose the event. They are replaced with an error marker and reported. Metadata is encoded only once, so what was checked is what is stored.

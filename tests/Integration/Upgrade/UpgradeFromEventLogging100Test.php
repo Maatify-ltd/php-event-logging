@@ -112,18 +112,34 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $this->assertSame('192.0.2.1', $ipAddresses['in-both']);
     }
 
-    /** The guide leaves the log out when it has event IDs of its own. */
-    public function testTheWorkerFillsALogThatWasNotCopied(): void
+    public function testTheCheckCountsTheEventsThatOnlyTheLogHas(): void
     {
         $statement = $this->pdo->query(UpgradeGuide::sql('only_in_log'));
         $this->assertNotFalse($statement);
-        $this->assertSame('1', (string) $statement->fetchColumn());
 
-        $this->upgrade(leaveOut: 'INSERT INTO ' . self::AUDIT . 'log');
+        $this->assertSame('1', (string) $statement->fetchColumn());
+    }
+
+    /** The guide does this when the log has event IDs of its own or is in another database, where the last statement cannot join it. */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function testTheWorkerFillsALogThatWasNotCopied(bool $anotherDatabase): void
+    {
+        $changes = $anotherDatabase ? [
+            'LEFT JOIN ' . self::AUDIT . "log l ON l.event_id = o.event_id\n" => '',
+            'WHERE l.event_id IS NULL' => 'WHERE TRUE',
+        ] : [];
+        $this->upgrade(leaveOut: 'INSERT INTO ' . self::AUDIT . 'log', changes: $changes);
         $this->assertSame([], $this->riskLevels());
+
+        $this->runStatements(str_replace('2026-01-01', '2026-07-01', UpgradeGuide::sql("'UNKNOWN', changes")));
+        $this->assertSame(['only-log' => 'UNKNOWN'], $this->riskLevels());
         UpgradeGuide::runPhp('$worker', ['worker' => AuthoritativeAuditFactory::createOutboxWorker($this->pdo, $this->clock())]);
 
-        $this->assertSame(['in-both' => 'HIGH', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
+        $this->assertSame(['in-both' => 'HIGH', 'only-log' => 'UNKNOWN', 'only-outbox' => 'LOW', 'only-outbox-2' => 'CRITICAL'], $this->riskLevels());
+        $copied = $this->rows(self::AUDIT . 'log')[0];
+        unset($copied['risk_level']);
+        $this->assertSame($this->rows('old_' . self::AUDIT . 'log')[0], $copied);
     }
 
     public function testTheTimeZoneCheckHasTheAnswersOfTheGuide(): void
@@ -216,7 +232,8 @@ final class UpgradeFromEventLogging100Test extends TestCase
         $this->assertSame($before, array_map($this->rows(...), array_keys(self::TABLES)));
     }
 
-    private function upgrade(string $timeZone = '+00:00', string $logTimeZone = '+00:00', ?string $leaveOut = null): void
+    /** @param array<string, string> $changes Text of the copy that the host changes. */
+    private function upgrade(string $timeZone = '+00:00', string $logTimeZone = '+00:00', ?string $leaveOut = null, array $changes = []): void
     {
         $this->runStatements(UpgradeGuide::sql('TO old_maa_event_logging_audit_trail'));
         $files = glob(__DIR__ . '/../../../schema/*.sql');
@@ -224,7 +241,12 @@ final class UpgradeFromEventLogging100Test extends TestCase
         foreach ($files as $file) {
             $this->runStatements((string) file_get_contents($file));
         }
-        $this->runStatements($this->copy($timeZone, $logTimeZone), $leaveOut);
+        $copy = $this->copy($timeZone, $logTimeZone);
+        foreach ($changes as $old => $new) {
+            $this->assertSame(1, substr_count($copy, $old), $old);
+            $copy = str_replace($old, $new, $copy);
+        }
+        $this->runStatements($copy, $leaveOut);
     }
 
     private function copy(string $timeZone, string $logTimeZone): string
@@ -282,7 +304,8 @@ final class UpgradeFromEventLogging100Test extends TestCase
         foreach (['only-log' => null, 'in-both' => $large] as $action => $changes) {
             $this->insert('authoritative_audit_log', $audit + [
                 'id' => $action === 'only-log' ? 5 : 8, 'event_id' => $action, 'action' => $action, 'changes' => $changes,
-                'ip_address' => '192.0.2.1', 'user_agent' => 'agent', 'occurred_at' => '2026-07-10 10:00:00.5',
+                'ip_address' => '192.0.2.1', 'user_agent' => 'agent',
+                'occurred_at' => $action === 'only-log' ? '2026-06-10 10:00:00.5' : '2026-07-10 10:00:00.5',
             ]);
         }
     }

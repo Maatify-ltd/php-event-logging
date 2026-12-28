@@ -80,6 +80,7 @@ These changes give no error in your code, or only when an event is recorded. The
   - the payload has more than 31 nested levels.
 - **Metadata of the other five domains is now redacted.** `v1.0.0` stored it as you passed it. Now a value becomes `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session secret. This also affects harmless names: `keyword` contains `key`. Rename such a key if you need its value. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) has the exact rules. The referrer path of AuditTrail follows [similar rules](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#url-and-metadata-sanitizers).
 - **Invalid arguments** throw `{Domain}InvalidArgumentException` and no longer PHP's own `InvalidArgumentException`. Change every `catch` for it, also around AuthoritativeAudit.
+- **An error message** of DeliveryOperations is cut to 16,383 characters. `v1.0.0` stored longer ones, up to 65,535 bytes.
 - **The reports to your logger** no longer contain the messages of exceptions, and their keys have other names.
 - **Dates in JSON** have microseconds.
 
@@ -112,7 +113,9 @@ For Cairo, the right answers are `09:00:00` in summer and `10:00:00` in winter. 
 
 ### The AuthoritativeAudit log
 
-Skip this part if your application never wrote to the table `maa_event_logging_authoritative_audit_log`. Otherwise count the events of the log that the outbox does not know:
+Skip this part if your application never wrote to the table `maa_event_logging_authoritative_audit_log`.
+
+If the log is in the same database as the outbox, count the events of the log that the outbox does not know:
 
 ```sql
 SELECT COUNT(*) AS only_in_log
@@ -121,13 +124,36 @@ LEFT JOIN maa_event_logging_authoritative_audit_outbox o ON o.event_id = l.event
 WHERE o.event_id IS NULL;
 ```
 
-- **`0`:** Copy the log as the next section shows.
-- **More, because you deleted old outbox rows:** Copy the log as well. These events get the risk level `UNKNOWN`, because `v1.0.0` stored it only in the outbox.
-- **More, because your code gave the log its own event IDs:** Leave out the statement for the log in the next section. Otherwise each of these events would appear twice. The worker then fills the new log from the outbox. The outbox has no IP address and no user agent, so these stay only in the old table.
+- **`0`, or only events whose outbox rows you deleted:** Copy the log as section 5 shows. An event without its outbox row gets the risk level `UNKNOWN`, because `v1.0.0` stored it only in the outbox.
+- **Your code gave the log its own event IDs:** Do not copy the log, or each of these events appears twice. Follow [the next part](#let-the-worker-fill-the-log).
+
+If the log is in another database, on the same server or on another one, follow the next part as well.
 
 If you deleted old rows of the log but kept them in the outbox, the worker brings them back. To prevent this, add a date to the last statement of the copy, such as `AND o.created_at >= '2026-01-01'`.
 
-If the log is in another database on the same server, write the name of that database before the log tables in every statement. If it is on another server, create the new log table there, leave out the statement for the log, and remove the lines `LEFT JOIN` and `WHERE` from the last statement. Give the [worker and the reader](USAGE_GUIDE.md#make-authoritative-audit-events-readable) the connection to that server.
+### Let the worker fill the log
+
+In the two cases above, the worker fills the new log from the outbox, and these steps change section 5:
+
+1. In the copy, leave out the statement for the log. In step 5, leave out the last row.
+2. If the log is in another database:
+   - Leave the log out of the `RENAME`. In its own database, rename the old log and create the new table from the same schema file.
+   - In the database of the outbox, drop the empty log table that step 3 creates.
+   - In the last statement of the copy, replace the line `WHERE l.event_id IS NULL` with `WHERE TRUE`, and remove the line `LEFT JOIN`.
+   - Give the worker the connection to the log as `logPdo:`, and create the reader with the same connection, as the [Usage Guide](USAGE_GUIDE.md#make-authoritative-audit-events-readable) shows.
+3. If you deleted old outbox rows, their events are only in the old log, and the worker cannot copy them. Copy them in the database of the log before the worker runs for the first time. Replace `2026-01-01` with the time of the oldest event in the outbox, as your log stores it, and the first `+00:00` with the time zone of your log:
+
+```sql
+INSERT INTO maa_event_logging_authoritative_audit_log
+      (id, event_id, actor_type, actor_id, action, target_type, target_id, risk_level, changes, ip_address,
+       user_agent, correlation_id, occurred_at)
+SELECT id, event_id, actor_type, actor_id, action, target_type, target_id, 'UNKNOWN', changes, ip_address,
+       user_agent, correlation_id, CONVERT_TZ(occurred_at, '+00:00', '+00:00')
+FROM old_maa_event_logging_authoritative_audit_log
+WHERE occurred_at < '2026-01-01';
+```
+
+Keep the old log for good if you need the IP addresses and user agents. The outbox does not have them, so the new log has them only for the events that you copied.
 
 ## 5. Move the data
 
@@ -153,7 +179,8 @@ RENAME TABLE
 - **Columns and indexes:** Add them to the new tables now, and the columns also to the statements of the copy.
 - **Triggers:** They moved with the old tables. Remove them there, and create them on the new tables only after step 5, or they run for every copied event.
 - **Foreign keys on an ID column,** such as `actor_id`: They are no longer possible, because these columns are now text.
-- **Foreign keys of other tables to an event table:** They now lead to the `old_` table. Create them again for the new table after step 5.
+- **Foreign keys on a column that you added:** Create them on the new table now, under another constraint name, because the old table keeps the old one.
+- **Foreign keys of other tables to an event table:** They now lead to the `old_` table. After step 5, remove them and create them again for the new table.
 
 **4.** Copy the events. Save this block as a file, set the two time zones in it, `+00:00` for UTC or the one that you found in section 4, and run the file in one session with a tool that stops at the first error, such as `mysql your_database < copy.sql`. Do not paste it into an interactive client: that continues after an error and stores an incomplete copy.
 
@@ -260,7 +287,7 @@ UNION ALL
 SELECT 'maa_event_logging_authoritative_audit_log', (SELECT COUNT(*) FROM old_maa_event_logging_authoritative_audit_log), (SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_log);
 ```
 
-If the copy failed or a number differs, start again: drop the new tables, which are those without `old_` in their names, correct the cause and repeat steps 3 to 5. The old tables are unchanged. If you left out the statement for the log, its numbers differ until the worker has run.
+If the copy failed or a number differs, start again: drop the new tables, which are those without `old_` in their names, correct the cause and repeat steps 3 to 5. The old tables are unchanged.
 
 **6.** Start the application with the new code, and [run the worker](#6-run-the-outbox-worker).
 
@@ -285,9 +312,9 @@ A failed event is tried again later. From now on, run the worker regularly, and 
 
 ## 7. Finish, or go back
 
-When everything works, delete the `old_` tables.
+When everything works, delete the `old_` tables. If the worker filled your log, read [what only the old log has](#let-the-worker-fill-the-log) first.
 
-To go back, stop the application, drop the new tables, which are those without `old_` in their names, give the old ones their names back, and deploy the old code with the old package. Triggers that you removed must be created again. Events that were recorded after the upgrade are only in the new tables, so save them first.
+To go back, stop the application, drop the new tables, which are those without `old_` in their names, give the old ones their names back, and deploy the old code with the old package. If you moved triggers or foreign keys of other tables to the new tables, remove those foreign keys before you drop the tables, and create both again for the old tables at the end. Events that were recorded after the upgrade are only in the new tables, so save them first.
 
 ```sql
 RENAME TABLE
