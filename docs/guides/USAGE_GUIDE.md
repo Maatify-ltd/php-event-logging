@@ -50,6 +50,8 @@ You need:
 | Get the readers | [Get the readers](#get-the-readers) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php) |
 | Show or search events on a screen | [Read pages](#read-pages) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php), [10-admin-read-authoritative-audit.php](../../examples/10-admin-read-authoritative-audit.php) |
 | Show counts and charts on a dashboard | [Count events for reports](#count-events-for-reports) | [17-audit-trail-report.php](../../examples/17-audit-trail-report.php) |
+| Build an endpoint with permissions, filters and errors | [Show events in your application](#show-events-in-your-application) | [20-admin-endpoint.php](../../examples/20-admin-endpoint.php) |
+| Write an export to a CSV file | [Export events](#export-events) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Export or migrate large amounts of events | [Read by cursor](#read-by-cursor) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Archive or delete old events | [Archive and delete old events](#archive-and-delete-old-events) | [18-archive.php](../../examples/18-archive.php) |
 | Change the rules of a domain | [Use your own policy](#use-your-own-policy) | [12-custom-policy.php](../../examples/12-custom-policy.php) |
@@ -300,7 +302,7 @@ $page = $events->auditTrail()->paginate($request);
 
 **Result:** `$page->items` holds the events, newest first. `$page->filtered`, `$page->totalPages`, `$page->hasNext` and `$page->hasPrevious` describe the pages. The result can be passed to `json_encode()`.
 
-**Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users.
+**Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
 
 The other domains follow the same pattern with their own [filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query).
 
@@ -384,6 +386,109 @@ A cursor marks a time, and events do not always become visible in time order. A 
 - **Save the cursor after the work is done.** If the job stops in between, it processes some events again, so repeating the work must be harmless.
 
 Do not use cursor reads where every event must be processed exactly once.
+
+## Show events in your application
+
+The package has no screens, routes or permissions. This section shows what your application adds around `paginate()`, `summarize()` and `trend()`. [Example 20](../../examples/20-admin-endpoint.php) is an endpoint for pages and reports that works without a framework.
+
+### Check who may read
+
+Check the permission before you call a reader, because the package does not know your users. When someone may see only some of the events, set that filter yourself, and do not take it from the request:
+
+```php
+if (trim($user->allowedEntityType ?? '') === '') { // Your own user object
+    throw new LogicException('The user has no entity type.');
+}
+
+$request = new AuditTrailAdminQueryRequestDTO(
+    entityType: $user->allowedEntityType,
+    entityId: $entityId, // From the request
+);
+$page = $events->auditTrail()->paginate($request);
+```
+
+**Result:** The user can narrow the events further, but never see others.
+
+**Boundary:** A filter that is null or blank does not restrict anything, so make sure that your value is neither. Do not show `$page->total` to such a user, because it counts the events that they may not see. `$page->filtered` counts only the matching ones. Use the same filter for reports.
+
+### Read the query string
+
+Pass the values of the query string to the request object, which checks them:
+
+- **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on.
+- **Text and IDs:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
+- **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight.
+- **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.
+- **Order:** Pass `ASC` or `DESC` as `sortDirection`. Events are always ordered by their time, so offer no other column.
+
+In DeliveryOperations, some filters have no index, such as `errorMessageLike` and `metadataFilters`. On a large table, offer them only to users who need them.
+
+### Answer with a status code
+
+| What happens | Answer |
+|---|---|
+| The user has no permission | 403, before any query |
+| `{Domain}AdminQueryInvalidArgumentException` | 422 or 400. The filters are not valid |
+| Any other `EventLoggingExceptionInterface` | 500 with a general text |
+
+**Boundary:** The message of the other exceptions can contain database details. Do not show it, and do not copy it into a log that must not contain event data. The name of the class is safe.
+
+### Show the result
+
+`json_encode($page)` gives the events and the numbers of the pages in [this order](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#result). The times are in ISO 8601 with their offset, so your screen can show them in the time zone of the user.
+
+- **Escape every value in HTML.** Many of them come from the visitors of your application, such as the user agent.
+- **Send only what the screen needs.** Depending on the domain, an event also has the IP address, the user agent and metadata or a payload, which can be personal data.
+- **Find the names yourself.** An event has only `actorType` and `actorId`. Collect the IDs of the whole page and load the names with one query. An actor may have been deleted since, so be ready to show the ID.
+
+### Offer reports
+
+A [report](#count-events-for-reports) needs `after` and `before`, and reads every matching event between them. Set the longest range that your database answers quickly, and reject a longer one. `trend()` throws the invalid argument exception for more than 1000 periods. Pass the time zone of the user or of the business, because it decides where a day starts.
+
+### Export events
+
+Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values:
+
+```php
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
+
+$request = new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: $customerId);
+$auditTrail = EventLoggingProviderFactory::createReader($pdo)->auditTrail();
+// A spreadsheet can run a cell that starts with one of these characters as a formula.
+$cell = static fn(?string $text): string => preg_match('/\A[=+\-@\t\r\n]/', (string) $text) === 1 ? "'$text" : (string) $text;
+
+$provider->auditTrail()->record('customer_events.export', 'admin', $adminId, 'customer', $customerId);
+
+$pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+$pdo->beginTransaction();
+
+try {
+    $last = null;
+    do {
+        $batch = $auditTrail->find(new AuditTrailQueryDTO(
+            entityType: $request->entityType,
+            entityId: $request->entityId,
+            cursorOccurredAt: $last?->occurredAt,
+            cursorId: $last?->id,
+            limit: 500,
+        ));
+        foreach ($batch as $event) {
+            fputcsv($file, array_map($cell, [
+                $event->occurredAt->format(DATE_ATOM), $event->eventKey, $event->actorType, $event->actorId,
+            ]), escape: '');
+            $last = $event;
+        }
+    } while (count($batch) === 500);
+} finally {
+    $pdo->rollBack(); // Nothing was changed
+}
+```
+
+**Result:** The file has the events that were visible at the first read, newest first. The AuditTrail has an event that says who exported them, and the file contains this event as well.
+
+**Boundary:** AuditTrail recording never throws, so the export continues when its own event is not stored. Do not start the export inside another transaction, because MySQL then rejects the isolation level. `find()` has [fewer filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) than a page in some domains, such as DeliveryOperations. Reject an export that uses one of the others, or it contains more events than the screen.
 
 ## Retry failed deliveries
 
