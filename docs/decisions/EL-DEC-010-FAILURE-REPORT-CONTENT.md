@@ -9,7 +9,7 @@
 
 ## Context
 
-[EL-DEC-009](EL-DEC-009-FIRST-RELEASE-SCOPE.md) requires safe failure reports before the first release. It names the class and code of the exception and the SQLSTATE, and excludes the message. The independent review of [issue #24](https://github.com/Maatify/php-event-logging/issues/24) found that the other fields of a report, and the text of exceptions that reach the host, had no recorded decision.
+[EL-DEC-009](EL-DEC-009-FIRST-RELEASE-SCOPE.md) requires safe failure reports before the first release. It names the class and code of the exception and the SQLSTATE, and excludes the message. The independent review of [issue #24](https://github.com/Maatify-ltd/php-event-logging/issues/24) found that the other fields of a report, and the text of exceptions that reach the host, had no recorded decision.
 
 ## Decision
 

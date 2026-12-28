@@ -16,7 +16,7 @@
     "php",
     "maatify"
   ],
-  "homepage": "https://github.com/Maatify/php-event-logging",
+  "homepage": "https://github.com/Maatify-ltd/php-event-logging",
   "type": "library",
   "license": "proprietary",
   "authors": [
@@ -27,9 +27,9 @@
     }
   ],
   "support": {
-    "issues": "https://github.com/Maatify/php-event-logging/issues",
-    "source": "https://github.com/Maatify/php-event-logging",
-    "security": "https://github.com/Maatify/php-event-logging/security/policy"
+    "issues": "https://github.com/Maatify-ltd/php-event-logging/issues",
+    "source": "https://github.com/Maatify-ltd/php-event-logging",
+    "security": "https://github.com/Maatify-ltd/php-event-logging/security/policy"
   },
   "autoload": {
     "psr-4": {
