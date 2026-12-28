@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Tests\ReleaseArtifact;
 
-use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
-use SplFileInfo;
 
 /**
  * Performs the mechanical part of Release Artifact Verification for one commit and one exact version.
@@ -18,14 +14,14 @@ use SplFileInfo;
  */
 final class ReleaseArtifactVerifier
 {
-    private const string PACKAGE = 'maatify/php-event-logging';
+    public const string PACKAGE = 'maatify/php-event-logging';
 
     /** Files that stay in Git and must not reach a consumer. Everything else must be in both archives. */
     private const string REPOSITORY_ONLY = '~^(?:\.agents/|\.claude/|\.github/|docs/php-engineering-standards/|(?:\.gitattributes|\.gitignore|\.php-cs-fixer\.dist\.php|AGENTS\.md)$)~D';
 
     private const string PROHIBITED = '~(?:^|/)(?:\.env[^/]*|\.git|\.idea|\.vscode|\.DS_Store|\.phpunit[^/]*|\.phpstan[^/]*|vendor|node_modules|composer\.lock|auth\.json|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|patch|tmp|log))(?:/|$)~iD';
 
-    private const array REQUIRED_FILES = [
+    public const array REQUIRED_FILES = [
         'CHANGELOG.md',
         'CODE_OF_CONDUCT.md',
         'CONTRIBUTING.md',
@@ -58,20 +54,67 @@ final class ReleaseArtifactVerifier
     {
         $this->failures = [];
         $this->hashes = [];
-        $work = sys_get_temp_dir() . '/release-artifact-' . bin2hex(random_bytes(8));
-        if (!mkdir($work, 0700)) {
-            throw new RuntimeException('Cannot create a temporary directory.');
-        }
+        $work = new Workspace();
 
         try {
             if ($this->isCandidate($target, $sha, $work)) {
                 $this->verifyCandidate($target, $sha, $work);
             }
         } finally {
-            $this->run(['rm', '-rf', '--', $work], $this->repository, $work);
+            $work->remove();
         }
 
         return ['failures' => $this->failures, 'hashes' => $this->hashes];
+    }
+
+    /** Tells whether the text is an exact SemVer version without build metadata. */
+    public static function isExactVersion(string $target): bool
+    {
+        $number = '(?:0|[1-9]\d*)';
+        $identifier = "(?:{$number}|\\d*[a-zA-Z-][0-9a-zA-Z-]*)";
+
+        return preg_match("/^{$number}\\.{$number}\\.{$number}(?:-{$identifier}(?:\\.{$identifier})*)?$/D", $target) === 1;
+    }
+
+    /**
+     * @template T
+     * @param array<string, T> $tree
+     * @return array<string, T> what reaches a consumer
+     */
+    public static function shipped(array $tree): array
+    {
+        return array_filter($tree, static fn(string $path): bool => preg_match(self::REPOSITORY_ONLY, $path) !== 1, ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The text that is kept as evidence. {@see PublishedArtifactVerifier} reads it after the publication.
+     *
+     * @param array{failures: list<array{string, string}>, hashes: array<string, string>} $result
+     */
+    public static function report(string $target, string $sha, array $result): string
+    {
+        $text = 'Release artifact of ' . self::PACKAGE . " {$target} at {$sha}\n\nSHA-256:\n";
+        foreach ($result['hashes'] as $name => $hash) {
+            $text .= "  {$hash}  {$name}\n";
+        }
+
+        $failed = [];
+        foreach ($result['failures'] as [$obligation, $problem]) {
+            $failed[$obligation][] = $problem;
+        }
+
+        $text .= "\nMechanical checks:\n";
+        foreach (['TARGET', 'RP-MANIFEST', 'RP-FILES', 'RP-DIST', 'RP-CL-STRUCT', 'RP-ID-TARGET', 'RP-INSTALL', 'RP-SEC-LIFECYCLE'] as $obligation) {
+            $state = isset($failed[$obligation]) ? 'FAIL' : ($obligation !== 'TARGET' && isset($failed['TARGET']) ? 'NOT RUN' : 'PASS');
+            $text .= "  {$state}  {$obligation}\n";
+            foreach ($failed[$obligation] ?? [] as $problem) {
+                $text .= "        {$problem}\n";
+            }
+        }
+
+        return $text . "\nThe Lead must still judge the meaning of the release files for:\n"
+            . "  RP-ID-TARGET, RP-INSTALL, RP-SEC-LIFECYCLE, RP-NO-FALSE-PUB, RP-TIME-SCOPE, RP-CL-SEMANTIC\n"
+            . "\nMechanical result: " . ($failed === [] ? 'PASS. This alone does not qualify the release.' : 'FAIL') . "\n";
     }
 
     /** Returns what is wrong with the section of the version, or null. */
@@ -93,37 +136,31 @@ final class ReleaseArtifactVerifier
         return null;
     }
 
-    private function isCandidate(string $target, string $sha, string $work): bool
+    private function isCandidate(string $target, string $sha, Workspace $work): bool
     {
-        $number = '(?:0|[1-9]\d*)';
-        $identifier = "(?:{$number}|\\d*[a-zA-Z-][0-9a-zA-Z-]*)";
-        if (preg_match("/^{$number}\\.{$number}\\.{$number}(?:-{$identifier}(?:\\.{$identifier})*)?$/D", $target) !== 1) {
+        if (!self::isExactVersion($target)) {
             $this->fail('TARGET', "'{$target}' is not an exact SemVer version such as 1.0.0-rc.1.");
         }
         if (preg_match('/^[0-9a-f]{40}$/D', $sha) !== 1) {
             $this->fail('TARGET', "'{$sha}' is not a full commit SHA.");
-        } elseif (trim($this->run(['git', 'rev-parse', '--verify', 'HEAD^{commit}'], $this->repository, $work)) !== $sha) {
+        } elseif (trim($work->run(['git', 'rev-parse', '--verify', 'HEAD^{commit}'], $this->repository)) !== $sha) {
             $this->fail('TARGET', "The checkout is not at {$sha}.");
         }
-        if ($this->run(['git', 'status', '--porcelain', '--untracked-files=all'], $this->repository, $work) !== '') {
+        if ($work->run(['git', 'status', '--porcelain', '--untracked-files=all'], $this->repository) !== '') {
             $this->fail('TARGET', 'The checkout has uncommitted changes, so the verifier itself may differ from the commit.');
         }
 
         return $this->failures === [];
     }
 
-    private function verifyCandidate(string $target, string $sha, string $work): void
+    private function verifyCandidate(string $target, string $sha, Workspace $work): void
     {
-        // A fresh clone has only committed files and no local Git attributes.
-        $clone = $work . '/clone';
-        $this->run(['git', 'clone', '--quiet', '--no-checkout', '--', $this->repository, $clone], $work, $work);
-        $this->run(['git', 'checkout', '--quiet', '--detach', $sha], $clone, $work);
-
+        $clone = $work->clone($this->repository, $sha);
         $tree = $this->tree($clone, $sha, $work);
         $this->verifyTree($tree);
 
-        $this->run(['git', 'archive', '--format=tar', '--output=' . $work . '/git.tar', $sha], $clone, $work);
-        $this->run(['composer', 'archive', '--quiet', '--no-interaction', '--no-plugins', '--format=tar', '--dir=' . $work, '--file=composer'], $clone, $work);
+        $work->run(['git', 'archive', '--format=tar', '--output=' . $work->path . '/git.tar', $sha], $clone);
+        $work->run(['composer', 'archive', '--quiet', '--no-interaction', '--no-plugins', '--format=tar', '--dir=' . $work->path, '--file=composer'], $clone);
 
         foreach (['git', 'composer'] as $name) {
             $this->verifyArchive($name, $tree, $work);
@@ -134,24 +171,16 @@ final class ReleaseArtifactVerifier
     }
 
     /** @return array<string, string> the blob ID of every shipped path */
-    private function tree(string $clone, string $sha, string $work): array
+    private function tree(string $clone, string $sha, Workspace $work): array
     {
-        $tree = [];
-        foreach (explode("\0", rtrim($this->run(['git', 'ls-tree', '-r', '-z', $sha], $clone, $work), "\0")) as $entry) {
-            if (preg_match('/^(\d+) \w+ ([0-9a-f]+)\t(.+)$/Ds', $entry, $match) !== 1) {
-                throw new RuntimeException('Cannot read the tree of the commit.');
-            }
-            [, $mode, $blob, $path] = $match;
-            if (preg_match(self::REPOSITORY_ONLY, $path) === 1) {
-                continue;
-            }
+        $tree = self::shipped($work->tree($clone, $sha));
+        foreach ($tree as $path => [$mode]) {
             if (!in_array($mode, ['100644', '100755'], true)) {
                 $this->fail('RP-DIST', "{$path} is not a regular file.");
             }
-            $tree[$path] = $blob;
         }
 
-        return $tree;
+        return array_map(static fn(array $entry): string => $entry[1], $tree);
     }
 
     /** @param array<string, string> $tree */
@@ -170,15 +199,15 @@ final class ReleaseArtifactVerifier
     }
 
     /** @param array<string, string> $tree */
-    private function verifyArchive(string $name, array $tree, string $work): void
+    private function verifyArchive(string $name, array $tree, Workspace $work): void
     {
-        $archive = "{$work}/{$name}.tar";
-        $root = "{$work}/{$name}";
+        $archive = "{$work->path}/{$name}.tar";
+        $root = "{$work->path}/{$name}";
         mkdir($root);
-        $this->run(['tar', '-xf', $archive, '-C', $root], $work, $work);
+        $work->run(['tar', '-xf', $archive, '-C', $root], $work->path);
         $this->hashes["{$name} archive"] = (string) hash_file('sha256', $archive);
 
-        $files = $this->files($root);
+        $files = Workspace::files($root);
         foreach (array_diff(array_keys($tree), $files) as $path) {
             $this->fail('RP-FILES', "The {$name} archive lacks {$path}.");
         }
@@ -192,11 +221,11 @@ final class ReleaseArtifactVerifier
             if (is_link("{$root}/{$path}")) {
                 continue;
             }
-            $content = $this->read("{$root}/{$path}");
+            $content = Workspace::read("{$root}/{$path}");
             if (preg_match('/-----BEGIN [A-Z ]*PRIVATE KEY-----/', $content) === 1) {
                 $this->fail('RP-FILES', "The {$name} archive contains a private key in {$path}.");
             }
-            if (isset($tree[$path]) && sha1('blob ' . strlen($content) . "\0" . $content) !== $tree[$path]) {
+            if (isset($tree[$path]) && Workspace::blob($content) !== $tree[$path]) {
                 $this->fail('RP-DIST', "{$path} in the {$name} archive differs from the commit.");
             }
             if (in_array($path, self::REQUIRED_FILES, true)) {
@@ -210,9 +239,9 @@ final class ReleaseArtifactVerifier
         }
     }
 
-    private function verifyManifest(string $clone, string $target, string $work): void
+    private function verifyManifest(string $clone, string $target, Workspace $work): void
     {
-        $manifest = json_decode($this->read($clone . '/composer.json'), true);
+        $manifest = json_decode(Workspace::read($clone . '/composer.json'), true);
         if (!is_array($manifest) || ($manifest['name'] ?? null) !== self::PACKAGE) {
             $this->fail('RP-MANIFEST', 'composer.json does not name ' . self::PACKAGE . '.');
         } elseif (($manifest['version'] ?? $target) !== $target) {
@@ -220,7 +249,7 @@ final class ReleaseArtifactVerifier
         }
 
         try {
-            $this->run(['composer', 'validate', '--strict', '--no-interaction', '--no-plugins'], $clone, $work);
+            $work->run(['composer', 'validate', '--strict', '--no-interaction', '--no-plugins'], $clone);
         } catch (RuntimeException $exception) {
             $this->fail('RP-MANIFEST', $exception->getMessage());
         }
@@ -236,13 +265,13 @@ final class ReleaseArtifactVerifier
             ['RP-SEC-LIFECYCLE', 'SECURITY.md', "/(?<![0-9A-Za-z.+-])v?{$version}/", "does not name {$target}"],
         ];
         foreach ($checks as [$obligation, $file, $pattern, $problem]) {
-            if (is_file("{$clone}/{$file}") && preg_match($pattern, $this->read("{$clone}/{$file}")) !== 1) {
+            if (is_file("{$clone}/{$file}") && preg_match($pattern, Workspace::read("{$clone}/{$file}")) !== 1) {
                 $this->fail($obligation, "{$file} {$problem}.");
             }
         }
 
         if (is_file($clone . '/CHANGELOG.md')) {
-            $problem = self::changelogProblem($this->read($clone . '/CHANGELOG.md'), $target);
+            $problem = self::changelogProblem(Workspace::read($clone . '/CHANGELOG.md'), $target);
             if ($problem !== null) {
                 $this->fail('RP-CL-STRUCT', $problem);
             }
@@ -299,63 +328,8 @@ final class ReleaseArtifactVerifier
         return (string) preg_replace('/^ {0,3}(`{3,}|~{3,}).*?(?:^ {0,3}\1[`~]*\s*$|\z)/ms', '', $markdown);
     }
 
-    /** @return list<string> */
-    private function files(string $root): array
-    {
-        $files = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file instanceof SplFileInfo) {
-                $files[] = substr($file->getPathname(), strlen($root) + 1);
-            }
-        }
-        sort($files);
-
-        return $files;
-    }
-
-    private function read(string $file): string
-    {
-        $content = file_get_contents($file);
-        if ($content === false) {
-            throw new RuntimeException("Cannot read {$file}.");
-        }
-
-        return $content;
-    }
-
     private function fail(string $obligation, string $problem): void
     {
         $this->failures[] = [$obligation, $problem];
-    }
-
-    /** @param non-empty-list<string> $command */
-    private function run(array $command, string $directory, string $work): string
-    {
-        // Settings of the user or of a surrounding Git command must not change the result.
-        $environment = array_filter(getenv(), static fn(string $name): bool => !str_starts_with($name, 'GIT_') && !str_starts_with($name, 'COMPOSER'), ARRAY_FILTER_USE_KEY);
-        $environment = [
-            ...$environment,
-            'COMPOSER_DISABLE_NETWORK' => '1',
-            'COMPOSER_HOME' => $work . '/composer-home',
-            'GIT_ATTR_NOSYSTEM' => '1',
-            'GIT_CONFIG_GLOBAL' => '/dev/null',
-            'GIT_CONFIG_NOSYSTEM' => '1',
-        ];
-
-        $output = tmpfile();
-        $errors = tmpfile();
-        if ($output === false || $errors === false) {
-            throw new RuntimeException('Cannot create a temporary file.');
-        }
-        $process = proc_open($command, [['file', '/dev/null', 'r'], $output, $errors], $pipes, $directory, $environment);
-        $status = is_resource($process) ? proc_close($process) : -1;
-        rewind($output);
-        rewind($errors);
-        if ($status !== 0) {
-            throw new RuntimeException(sprintf('"%s" failed: %s', implode(' ', array_slice($command, 0, 2)), trim(stream_get_contents($errors) . stream_get_contents($output))));
-        }
-
-        return (string) stream_get_contents($output);
     }
 }

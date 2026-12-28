@@ -39,6 +39,7 @@ Run the commands from the repository root, after
 | Workflow lint | `actionlint`, which checks every workflow file | Workflow Lint |
 | Whitespace | `git diff --check <base-sha> <head-sha>` | Whitespace |
 | Release artifact, only for a release | `composer verify:release -- <version> <full-commit-sha>` | [Release Artifact Verification](#release-artifact-verification), started by hand |
+| Published artifact, only after a release | `composer verify:published -- <version> <full-commit-sha> <qualification-file> <acceptance-file>` | None, run by hand as [Published Artifact Verification](#published-artifact-verification) |
 
 `composer format` applies the style with PHP CS Fixer and the non-risky ruleset in
 [`.php-cs-fixer.dist.php`](https://github.com/Maatify-ltd/php-event-logging/blob/main/.php-cs-fixer.dist.php).
@@ -200,6 +201,42 @@ release files, and checks the obligations that the pinned Library Presentation S
 A pass is only the mechanical part. For `RP-ID-TARGET`, `RP-INSTALL`, `RP-SEC-LIFECYCLE`, `RP-NO-FALSE-PUB`,
 `RP-TIME-SCOPE` and `RP-CL-SEMANTIC`, the Lead reads the release files and records the acceptance for the same commit and
 version. Until a release is prepared, the command fails, because the documents name no version yet.
+
+Keep the output of the command and the acceptance. The next check needs both.
+
+## Published Artifact Verification
+
+After a version is published, this command checks that Packagist delivers exactly the qualified commit:
+
+```bash
+composer verify:published -- 1.0.0-rc.1 <full-commit-sha> qualification.txt acceptance.txt
+```
+
+- `qualification.txt` is the output of `composer verify:release` for this version and commit.
+- `acceptance.txt` is the record in which the Lead accepted them. It must name the version and the full commit SHA. The
+  command cannot judge what else it says.
+
+The command needs Git, Composer, the network, a clone that has the commit, and a PHP version that the package supports. It
+uses no settings of the user, no cache and no proxy. It installs the version in a new project and checks that:
+
+- both files belong to this version and commit, and their hashes match the commit. Otherwise nothing is installed;
+- the release tag on GitHub is at the commit;
+- Composer installed this version from the `dist` archive, and the reference is the commit. No decision allows a release
+  that offers only the source, so the `dist` archive is required;
+- the installed package has every file that the commit ships, each one identical, and no other file.
+
+GitHub builds the `dist` archive from the tag, so the files are compared with the `git archive` of the qualification.
+
+The output shows the evidence and `PASS` or `NOT PASS`. Keep it with the release. Each problem has a cause:
+
+| Cause | Meaning | What to do |
+|---|---|---|
+| `INPUT` | A file is missing something or belongs to another version or commit | Run the command with the correct files |
+| `CHANNEL` | The tag is correct, but the channel delivers something else | Correct the channel and run the command again. No new version is needed |
+| `CONTENT` | The tag is at another commit | Publish a new version. Never move a tag |
+| `UNDETERMINED` | Something failed, such as the network | Find the cause and run the command again |
+
+A pass says nothing about whether the package works in an application. The Consumer Verification Harness checks that.
 
 ## Dependency and PHP versions
 

@@ -144,7 +144,7 @@ Required checks include all applicable package gates at that future exact head, 
 
 All evidence must correspond to the exact release-candidate state. Historical green CI does not substitute for this gate.
 
-Completion of Phase F means **release-ready**, not released. Tagging, RC publication, Stable publication, Packagist release handling, or GitHub Release creation still require explicit Owner authorization.
+Completion of Phase F means **release-ready**, not released. Tagging, RC publication, Stable publication, Packagist release handling, or GitHub Release creation still require explicit Owner authorization. After a version is published, [Published Artifact Verification](../../TESTING_STRATEGY.md#published-artifact-verification) must pass.
 
 ---
 
