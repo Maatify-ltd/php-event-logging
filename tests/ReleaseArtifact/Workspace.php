@@ -35,7 +35,7 @@ final readonly class Workspace
     /**
      * Returns a clone at the commit. It has only committed files and no local Git attributes.
      *
-     * @return string|null null when the repository does not have the commit, or is a shallow clone without a branch or tag that has it
+     * @return string|null null when the commit is not in the clone, because the repository does not have it or is shallow
      */
     public function clone(string $repository, string $sha): ?string
     {
