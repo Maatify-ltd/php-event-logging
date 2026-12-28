@@ -26,7 +26,7 @@ Run the commands from the repository root, after
 | Composer manifest | `composer validate --strict` | Quality |
 | Platform requirements | `composer check-platform-reqs` | Every PHP job; the Harness checks its own consumer project |
 | PSR-4 autoload | `composer dump-autoload --optimize --strict-psr` | Quality |
-| PHP syntax | `find src tests examples -type f -name '*.php' -print0 \| xargs -0 -n 1 php -l` | Quality |
+| PHP syntax | `find src tests examples .php-cs-fixer.dist.php -type f -name '*.php' -print0 \| xargs -0 -n 1 php -l` | Quality |
 | PHP style, without changing files | `composer format:check` | Quality |
 | PHPStan, level max, on `src`, `tests` and `examples` | `composer analyse` | Quality, Latest, Lowest |
 | Dependency audit | `composer audit --no-interaction --abandoned=fail` | Quality |
@@ -36,7 +36,7 @@ Run the commands from the repository root, after
 | [Coverage](#coverage-and-mutation-testing) of all suites | `composer test:coverage` | Coverage |
 | [Mutation testing](#coverage-and-mutation-testing), for each part of `src/` | `composer test:mutation -- <part>` | Mutation Testing |
 | Consumer Verification Harness and examples | `composer test:consumer` | Consumer Verification Harness |
-| Workflow lint | `actionlint .github/workflows/ci.yml` | Workflow Lint |
+| Workflow lint | `actionlint`, which checks every workflow file | Workflow Lint |
 | Whitespace | `git diff --check <base-sha> <head-sha>` | Whitespace |
 | Release artifact, only for a release | `composer verify:release -- <version> <full-commit-sha>` | [Release Artifact Verification](#release-artifact-verification), started by hand |
 
@@ -116,7 +116,7 @@ passes. It gets a test, unless it does not change what the code does.
 
 ## Before the first release
 
-This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and MariaDB and every example. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
+This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and MariaDB and every example. CI skips the jobs that test the package when a commit changes only documents that no test uses. If the commit to be released is such a commit, start the CI workflow by hand on `main`, which runs every job. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
 
 The evidence stays in Git and pull requests. It does not become a document in this repository.
 

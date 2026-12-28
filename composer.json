@@ -53,9 +53,6 @@
     "psr/log": "^3.0",
     "ramsey/uuid": "^4.9"
   },
-  "conflict": {
-    "maatify/event-logging": "*"
-  },
   "require-dev": {
     "composer/semver": "^3.4",
     "friendsofphp/php-cs-fixer": "^3.95",
@@ -63,6 +60,9 @@
     "monolog/monolog": "^3.9",
     "phpstan/phpstan": "^2.2",
     "phpunit/phpunit": "^10.0 || ^11.0"
+  },
+  "conflict": {
+    "maatify/event-logging": "*"
   },
   "suggest": {
     "php-di/php-di": "Optional container that can load the EventLoggingBindings::definitions() closures. Factories, the providers and manual wiring do not need it."

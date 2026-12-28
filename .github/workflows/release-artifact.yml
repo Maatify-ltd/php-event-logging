@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Every run is evidence for one commit and version, so no run replaces another.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
 jobs:
   verify:
     name: Release Artifact (PHP 8.4)
