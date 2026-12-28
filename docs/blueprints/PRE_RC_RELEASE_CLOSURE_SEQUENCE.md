@@ -94,7 +94,7 @@ A commitment that appears later needs a classification by the Owner.
 
 ### Phase E — Current-Release Scope Closure Audit
 
-**Complete.** The audit ran on 2026-12-28 at commit `218507da90681214c46fe1fbfea220ead655c056`, after the work that EL-DEC-017 added. It found no unfinished Runtime work and no open issue or pull request. The documents that did not match the finished work were corrected together with this result. Two questions about the repository are still open for the Owner, and Phase F lists them. The audit searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
+**Complete.** The audit ran on 2026-12-28 at commit `218507da90681214c46fe1fbfea220ead655c056`, after the work that EL-DEC-017 added. It found no unfinished Runtime work and no open issue or pull request. The documents that did not match the finished work were corrected together with this result. One question about the repository is still open for the Owner, the protection of `main`, and Phase F lists it. The audit searches the whole repository, with its issues and pull requests, for unfinished or postponed work, such as `TODO`, `Pending`, recommendations and open roadmap phases, and checks that the Package Reference covers every public class.
 
 Phase F repeats this check on the exact state that is to be released.
 
@@ -139,7 +139,7 @@ Required checks include all applicable package gates at that future exact head, 
 - release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are empty today;
 - the Owner's decision whether `main` gets branch protection with the [`CI Gate`](../../TESTING_STRATEGY.md) check. It has none today;
-- the Owner's decision about the old branches on GitHub, because Packagist offers branches as `dev-` versions;
+- the `dev-` versions on Packagist. It offers one for every branch on GitHub, so only `main` and the branches of open pull requests may exist. This is so since 2026-12-28, when the old branches were deleted. GitHub deletes a branch when its pull request is merged;
 - final current-release commitment inventory with zero unresolved items.
 
 All evidence must correspond to the exact release-candidate state. Historical green CI does not substitute for this gate.
