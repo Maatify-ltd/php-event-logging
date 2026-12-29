@@ -6,13 +6,14 @@ require_once __DIR__ . '/00-bootstrap.php';
 
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\EventLogging\SecuritySignals\Command\RecordSecuritySignalCommand;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalActorTypeEnum;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalSeverityEnum;
 
 /**
  * 05 - Security Signal Record
  *
- * Show how to record a security signal.
- * The Recorder applies structural metadata sanitization before the writer boundary.
- * Do not place arbitrary secrets in metadata; free-text secret detection is not provided.
+ * Record activity that was suspicious or denied. Never put a secret in the metadata: the package recognizes one only by the
+ * name of its key, not in a text.
  */
 
 $logger = example_logger();
@@ -20,11 +21,11 @@ $provider = EventLoggingProviderFactory::createDefault(example_pdo(), example_cl
 $securitySignals = $provider->securitySignals();
 
 $command = new RecordSecuritySignalCommand(
-    signalType: 'login_failed',
-    severity: 'WARNING',
-    actorType: 'user',
+    signalType: 'permission.denied',
+    severity: SecuritySignalSeverityEnum::WARNING,
+    actorType: SecuritySignalActorTypeEnum::USER,
     actorId: 42,
-    metadata: ['ip_blacklisted' => true],
+    metadata: ['permission' => 'customers.export'],
 );
 
 $securitySignals->recordCommand($command);

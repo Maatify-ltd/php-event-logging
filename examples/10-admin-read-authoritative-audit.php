@@ -10,7 +10,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 /**
  * 10 - Read a Page of the AuthoritativeAudit Log
  *
- * Show one page of authoritative audit events. The reader reads the log table and never the outbox, so it finds
+ * Read one page of authoritative audit events. The reader reads the log table and never the outbox, so it finds
  * an event only after the outbox worker of example 16 has copied it.
  */
 
@@ -26,18 +26,11 @@ $request = new AuthoritativeAuditAdminQueryRequestDTO(
     sortDirection: 'DESC',
 );
 
-echo "Attempting to query authoritative audit...\n";
 $page = $auditLog->paginate($request);
-echo sprintf(
-    "Found %d page items (page %d/%d, per-page %d; %d filtered of %d total; next page: %s).\n",
-    count($page->items),
-    $page->page,
-    $page->totalPages,
-    $page->perPage,
-    $page->filtered,
-    $page->total,
-    $page->hasNext ? 'yes' : 'no',
-);
-foreach ($page->items as $result) {
-    echo "- Action: " . $result->action . " at " . $result->occurredAt->format(\DateTimeInterface::ATOM) . "\n";
+echo 'Found ' . count($page->items) . " events (page {$page->page} of {$page->totalPages}, {$page->filtered} of {$page->total} events match).\n";
+if ($page->filtered === 0) {
+    echo "Run example 03 to record an event, and then example 16 to copy it to the log.\n";
+}
+foreach ($page->items as $event) {
+    echo "- {$event->action} at {$event->occurredAt->format(DATE_ATOM)}\n";
 }

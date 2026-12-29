@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
-use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\EventLogging\BehaviorTrace\Command\RecordBehaviorTraceCommand;
+use Maatify\EventLogging\BehaviorTrace\Enum\BehaviorTraceActorTypeEnum;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 /**
  * 06 - Behavior Trace Record
  *
- * Show how to record a behavior trace.
+ * Record who created, updated or deleted something in daily operations.
  */
 
 $logger = example_logger();
@@ -19,7 +20,7 @@ $behaviorTrace = $provider->behaviorTrace();
 
 $command = new RecordBehaviorTraceCommand(
     action: 'customer.update',
-    actorType: 'user',
+    actorType: BehaviorTraceActorTypeEnum::USER,
     actorId: 42,
     entityType: 'customer',
     entityId: '0195f3b2-7c1e-7a40-8f00-1234567890ab', // An ID can be an integer or text.

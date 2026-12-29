@@ -100,7 +100,7 @@ Name events with stable keys, not free text, because searches depend on them.
 |---|---|---|
 | AuthoritativeAudit | `action` | `role.assign` |
 | AuditTrail | `eventKey` | `customer.view` |
-| SecuritySignals | `signalType` | `login_failed` |
+| SecuritySignals | `signalType` | `login.failed` |
 | BehaviorTrace | `action` | `customer.update` |
 | DiagnosticsTelemetry | `eventKey` | `db.slow_query` |
 | DeliveryOperations | `channel`, `operationType`, `status` | The values of the package enums |

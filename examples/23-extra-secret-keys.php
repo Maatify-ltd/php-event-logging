@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
+use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
 use Maatify\EventLogging\BehaviorTrace\Criteria\BehaviorTraceAdminQueryRequestDTO;
+use Maatify\EventLogging\BehaviorTrace\Enum\BehaviorTraceActorTypeEnum;
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 /**
@@ -26,7 +28,7 @@ $provider = EventLoggingProviderFactory::createDefault(
 // Five domains store the event without the value. `customerIban` contains `iban`, so it counts too.
 $provider->behaviorTrace()->record(
     action: 'customer.update',
-    actorType: 'admin',
+    actorType: BehaviorTraceActorTypeEnum::ADMIN,
     actorId: 12,
     entityType: 'customer',
     entityId: 'example-23',
@@ -47,7 +49,7 @@ echo 'Stored: ' . json_encode($page->items[0]->metadata['bank'] ?? null) . "\n";
 try {
     $provider->authoritativeAudit()->record(
         action: 'customer.bank.change',
-        riskLevel: 'HIGH',
+        riskLevel: AuthoritativeAuditRiskLevelEnum::HIGH,
         actorType: 'admin',
         actorId: 12,
         targetType: 'customer',

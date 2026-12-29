@@ -4,42 +4,43 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
-use Maatify\EventLogging\AuditTrail\Service\AuditTrailPolicyInterface;
-use Maatify\EventLogging\AuditTrail\Enum\AuditTrailActorTypeEnum;
-use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailWriterMysqlRepository;
-use Maatify\EventLogging\AuditTrail\Service\AuditTrailRecorder;
+use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalActorTypeEnum;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalSeverityEnum;
+use Maatify\EventLogging\SecuritySignals\Factory\SecuritySignalsFactory;
+use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsDefaultPolicy;
 
 /**
  * 12 - Custom Policy
  *
- * Show how to create and inject a custom policy.
+ * Change one rule of a domain, and keep its other default rules.
  */
 
-/** Policy of a host that stores actor types in upper case and accepts at most 1 KB of metadata. */
-class MyCustomAuditTrailPolicy implements AuditTrailPolicyInterface
+/** Policy of an application that calls its users customers. */
+final class ExampleSecuritySignalsPolicy extends SecuritySignalsDefaultPolicy
 {
-    public function normalizeActorType(string|AuditTrailActorTypeEnum $actorType): string
+    /** Stores `customer` as `USER`, so that reports count both as one type. */
+    public function normalizeActorType(string|SecuritySignalActorTypeEnum $actorType): string
     {
-        // Custom logic: always return uppercase string
-        $val = $actorType instanceof AuditTrailActorTypeEnum ? $actorType->value : $actorType;
-        return strtoupper(trim($val));
-    }
+        $default = parent::normalizeActorType($actorType);
 
-    public function validateMetadataSize(string $json): bool
-    {
-        // Custom logic: very strict 1KB limit
-        return strlen($json) <= 1024;
+        return $default === 'CUSTOMER' ? SecuritySignalActorTypeEnum::USER->value : $default;
     }
 }
 
-$repository = new AuditTrailWriterMysqlRepository(example_pdo());
-$customPolicy = new MyCustomAuditTrailPolicy();
+$pdo = example_pdo();
+$logger = example_logger();
+$signals = SecuritySignalsFactory::create($pdo, example_clock(), $logger, new ExampleSecuritySignalsPolicy());
 
-$recorder = new AuditTrailRecorder(
-    writer: $repository,
-    clock: example_clock(),
-    fallbackLogger: null,
-    policy: $customPolicy,
+$signals->record(
+    signalType: 'session.invalid',
+    severity: SecuritySignalSeverityEnum::WARNING,
+    actorType: 'customer',
+    actorId: 700,
 );
+example_require_no_reports($logger);
 
-echo "Instantiated AuditTrailRecorder with custom policy.\n";
+$page = SecuritySignalsFactory::createReader($pdo)->paginate(new SecuritySignalsAdminQueryRequestDTO(signalType: 'session.invalid'));
+foreach ($page->items as $event) {
+    echo "The signal of a customer was stored for the actor type {$event->actorType}.\n";
+}

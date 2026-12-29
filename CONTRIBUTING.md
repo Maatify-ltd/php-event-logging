@@ -22,7 +22,7 @@ When navigating the project, you will encounter the following directories:
 * `src/` — Contains all the production source code.
 * `tests/` — Contains Unit, Integration, and Regression tests.
 * `docs/` — Contains the Usage Guide and architecture documents.
-* `examples/` — Contains standalone example scripts that CI runs. [Examples](#examples) lists their rules.
+* `examples/` — Contains standalone example scripts that CI runs. [Examples](#examples) lists their rules, and [`examples/README.md`](examples/README.md) says how to run them.
 * `schema/` — Contains one SQL schema file per domain, one per optional archive table, `basic-tables.sql` with a copy of the domain files, and an index of them.
 
 ## Local Verification Before a Pull Request

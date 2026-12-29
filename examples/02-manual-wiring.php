@@ -4,21 +4,31 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
+use Maatify\EventLogging\BehaviorTrace\Enum\BehaviorTraceActorTypeEnum;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceWriterMysqlRepository;
 use Maatify\EventLogging\BehaviorTrace\Service\BehaviorTraceRecorder;
 
 /**
  * 02 - Manual Wiring
  *
- * Demonstrates how to wire a single domain manually without using the factory.
+ * Create the recorder of one domain without a factory. Most applications do not need this. The factory of the domain,
+ * such as BehaviorTraceFactory::create(), does the same in one call.
  */
 
-$writer = new BehaviorTraceWriterMysqlRepository(example_pdo());
+$logger = example_logger();
 $recorder = new BehaviorTraceRecorder(
-    writer: $writer,
+    writer: new BehaviorTraceWriterMysqlRepository(example_pdo()),
     clock: example_clock(),
-    fallbackLogger: example_logger(),
-    policy: null, // The recorder will instantiate the default policy internally if null is provided
+    fallbackLogger: $logger,
 );
 
-echo "Manually wired BehaviorTraceRecorder successfully.\n";
+$recorder->record(
+    action: 'customer.delete',
+    actorType: BehaviorTraceActorTypeEnum::ADMIN,
+    actorId: 12,
+    entityType: 'customer',
+    entityId: 124,
+);
+
+example_require_no_reports($logger);
+echo "Recorded one event without a factory.\n";

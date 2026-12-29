@@ -108,7 +108,7 @@ You need:
 | I want to | Walkthrough | Example |
 |---|---|---|
 | Record and show a first event | [Quick start](#quick-start) | |
-| Install the package and create the tables | [Install](#install) | [00-bootstrap.php](../../examples/00-bootstrap.php) |
+| Install the package and create the tables | [Install](#install) | [How to run the examples](../../examples/README.md#run-them) |
 | Get the recorders | [Create the recorders](#create-the-recorders) | [01-factory-provider.php](../../examples/01-factory-provider.php) |
 | Wire one domain myself | [Create the recorders](#create-the-recorders) | [02-manual-wiring.php](../../examples/02-manual-wiring.php) |
 | Use a dependency injection container | [Use a container](#use-a-container) | [14-di-bindings.php](../../examples/14-di-bindings.php) |
@@ -128,7 +128,7 @@ You need:
 | Show or search events on a screen | [Read pages](#read-pages) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php), [10-admin-read-authoritative-audit.php](../../examples/10-admin-read-authoritative-audit.php) |
 | Show counts and charts on a dashboard | [Count events for reports](#count-events-for-reports) | [17-audit-trail-report.php](../../examples/17-audit-trail-report.php) |
 | Build an endpoint with permissions, filters and errors | [Show events in your application](#show-events-in-your-application) | [20-admin-endpoint.php](../../examples/20-admin-endpoint.php) |
-| Write an export to a CSV file | [Export events](#export-events) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
+| Write an export to a CSV file | [Export events](#export-events) | [24-csv-export.php](../../examples/24-csv-export.php) |
 | Export or migrate large amounts of events | [Read by cursor](#read-by-cursor) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Archive or delete old events | [Archive and delete old events](#archive-and-delete-old-events) | [18-archive.php](../../examples/18-archive.php) |
 | See several domains together in one small application | [Choose the domain](#choose-the-domain) | [22-small-application.php](../../examples/22-small-application.php) |
@@ -150,7 +150,7 @@ Then create the tables with your own migration tool. [`basic-tables.sql`](../../
 
 If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](UPGRADE_FROM_EVENT_LOGGING_1.0.md) instead.
 
-To run the examples, create an empty MySQL or MariaDB database, apply `schema/basic-tables.sql` and `schema/schema.maa_event_logging_audit_trail_archive.sql` to it, and set `DB_DSN`, `DB_USER` and `DB_PASSWORD`.
+The [examples](../../examples/README.md) need their own empty database, and say how to run them.
 
 **Result:** The database has the tables of your domains, and the recorders and readers can use them.
 
@@ -685,6 +685,8 @@ foreach ($retries->claimDue() as $delivery) {
         $delivery->attemptNo,
         targetType: $delivery->targetType,
         targetId: $delivery->targetId,
+        metadata: $delivery->metadata,
+        correlationId: $delivery->correlationId,
         deliveryId: $delivery->deliveryId,
         scheduledAt: $next?->scheduledAt,
         errorCode: $error,
@@ -694,7 +696,7 @@ foreach ($retries->claimDue() as $delivery) {
 
 If you send the first attempt yourself, record its failure with `afterFailure(1)` in the same way, and the job takes over from there.
 
-The next attempt gets the details of the last event that you recorded. If it needs the actor, the metadata or the correlation ID, record them again as well, such as `metadata: $delivery->metadata`.
+The next attempt gets the details of the last event that you recorded. So record all those that it needs again, as here the metadata and the correlation ID. Do the same for others that you use, such as the actor.
 
 **Result:** A delivery gets up to five attempts, with waits of 1, 5, 15 and 60 minutes between them. `createRetries($pdo, $clock, [30, 120])` allows three. Several jobs can run at the same time, and only one of them gets a delivery while its claim lasts. `$retries->failedPermanently()` returns the deliveries that you should look at. To send one of them again, queue it under a new delivery ID. If you record a success under the old ID, it leaves the list.
 
@@ -784,7 +786,7 @@ The package starts nothing by itself. Which jobs you need depends on what you us
 
 ## Use your own policy
 
-A policy decides which actor types and severities a domain records and how large metadata may be, within the [fixed limits](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets). Implement the domain's policy interface and pass it to the domain factory:
+A policy decides which actor types and severities a domain records and how large metadata may be, within the [fixed limits](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets). To change one rule, extend the default policy of the domain, as [example 12](../../examples/12-custom-policy.php) does. To replace all of them, implement its policy interface. Pass your policy to the domain factory:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;

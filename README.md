@@ -109,7 +109,7 @@ $page = $events->auditTrail()->paginate(new AuditTrailAdminQueryRequestDTO(
 ));
 ```
 
-The [Usage Guide](docs/guides/USAGE_GUIDE.md) continues with authoritative audit events and their worker, request data shared by several events, reading, reports, endpoints for administrators, delivery retries, archiving, containers and custom policies. The [examples](examples/) are runnable scripts.
+The [Usage Guide](docs/guides/USAGE_GUIDE.md) continues with authoritative audit events and their worker, request data shared by several events, reading, reports, endpoints for administrators, delivery retries, archiving, containers and custom policies. The [examples](examples/) are scripts that you can run, and [their introduction](examples/README.md) says how.
 
 ---
 
