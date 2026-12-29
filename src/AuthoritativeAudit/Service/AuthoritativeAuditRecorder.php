@@ -80,7 +80,10 @@ class AuthoritativeAuditRecorder
     public function recordCommand(RecordAuthoritativeAuditCommand $command): void
     {
         if (!$this->policy->validatePayload($command->payload)) {
-            throw new AuthoritativeAuditInvalidArgumentException('AuthoritativeAudit payload validation failed: Secrets detected or invalid content.');
+            // Another policy, also one that extends the default, can have its own reason, which is not known here.
+            $problem = $this->policy::class === AuthoritativeAuditDefaultPolicy::class ? PayloadRules::problem($command->payload) : null;
+
+            throw new AuthoritativeAuditInvalidArgumentException('The policy rejected the authoritative audit payload' . ($problem === null ? '.' : ": {$problem}"));
         }
 
         $riskLevelStr = $this->riskLevel($command->riskLevel);

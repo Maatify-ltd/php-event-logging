@@ -89,6 +89,16 @@ $expected = [
     ]), []],
     // Example 16 copied the only audit event. Without an argument, the script must not delete anything.
     '21-cron.php' => ['Copied 0 audit events, 0 failed, 0 still wait.', []],
+    '22-small-application.php' => [implode("\n", [
+        'Security: login.failed from 203.0.113.10 (WARNING)',
+        'Access: ADMIN 12 did customer.view on customer 700',
+        'Change: ADMIN 12 did role.assign on user 34 (HIGH)',
+    ]), [
+        'maa_event_logging_audit_trail' => 1,
+        'maa_event_logging_authoritative_audit_log' => 1,
+        'maa_event_logging_authoritative_audit_outbox' => 1,
+        'maa_event_logging_security_signals' => 1,
+    ]],
 ];
 
 /** The script of the quick start in the Usage Guide, as a reader copies it, with the connection of this run. */
@@ -232,7 +242,7 @@ try {
 
     // With a working connection but no tables, every example that stores or reads must fail and must not claim success.
     harnessDropSchema($pdo);
-    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php', '21-cron.php'] as $file) {
+    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php', '21-cron.php', '22-small-application.php'] as $file) {
         [$status, $output] = harnessRunExample($file);
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
@@ -274,7 +284,7 @@ try {
     harnessExpect(false, $status === 0, 'success status of the quick start without tables');
     harnessExpect(true, preg_match('/^error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");
 
-    echo 'All ' . count($expected) . " examples ran successfully, and 16 of them failed as expected without tables.\n";
+    echo 'All ' . count($expected) . " examples ran successfully, and 17 of them failed as expected without tables.\n";
 } finally {
     harnessDropSchema($pdo);
 }

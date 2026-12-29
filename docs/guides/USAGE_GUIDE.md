@@ -73,7 +73,9 @@ php start.php
 
 **Boundary:** AuditTrail never stops your application. If the event was not stored, a line that starts with `error:` says why.
 
-Next, [choose the domain](#choose-the-domain) of your own events, [give the request data once](#give-the-request-data-once), [show the events](#show-events-in-your-application) in your application, and set up the [regular jobs](#run-the-regular-jobs).
+If the script does something else, see [when something does not work](#when-something-does-not-work).
+
+Next, [add the package to your own application](#install), [choose the domain](#choose-the-domain) of your own events, [give the request data once](#give-the-request-data-once), [show the events](#show-events-in-your-application) in your application, and set up the [regular jobs](#run-the-regular-jobs).
 
 ## Is this package a good fit?
 
@@ -128,12 +130,20 @@ You need:
 | Write an export to a CSV file | [Export events](#export-events) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Export or migrate large amounts of events | [Read by cursor](#read-by-cursor) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Archive or delete old events | [Archive and delete old events](#archive-and-delete-old-events) | [18-archive.php](../../examples/18-archive.php) |
+| See several domains together in one small application | [Choose the domain](#choose-the-domain) | [22-small-application.php](../../examples/22-small-application.php) |
+| Find out why something does not work | [When something does not work](#when-something-does-not-work) | |
 | Run the regular jobs from cron | [Run the regular jobs](#run-the-regular-jobs) | [21-cron.php](../../examples/21-cron.php) |
 | Change the rules of a domain | [Use your own policy](#use-your-own-policy) | [12-custom-policy.php](../../examples/12-custom-policy.php) |
 
 ## Install
 
-No version has been released yet, so `composer require maatify/php-event-logging` finds only development branches. The [quick start](#quick-start) shows how to use the repository.
+Run this in the directory of your own application:
+
+```bash
+composer require maatify/php-event-logging:dev-main
+```
+
+No version has been released yet, so the command needs `:dev-main`, the development branch. Without it, Composer says that it finds no version that matches your minimum stability. The branch can change at any time, so use it to try the package, and wait for a release before you store production data.
 
 Then create the tables with your own migration tool. [`basic-tables.sql`](../../schema/basic-tables.sql) creates those of all six domains. If you use only some domains, apply [their own files](../../schema/README.md) instead. In an installed copy, the files are in `vendor/maatify/php-event-logging/schema/`.
 
@@ -208,7 +218,7 @@ This example needs `php-di/php-di`, which the package only suggests. Install it 
 | That something technical happened, such as an error or a slow query | DiagnosticsTelemetry |
 | Which state a notification, job or webhook reached | DeliveryOperations |
 
-Record each event in one domain. The [domain rules](../architecture/LOGGING_DOMAIN_RULES.md) help with difficult cases.
+Record each event in one domain. [Example 22](../../examples/22-small-application.php) follows a failed login, a view of a customer and a change of a role through one small application. The [domain rules](../architecture/LOGGING_DOMAIN_RULES.md) help with difficult cases.
 
 Never pass passwords, tokens, one-time codes, session IDs or other secrets. The package recognizes them only by the name of an array key, so a secret in a text value is stored as it is.
 
@@ -294,6 +304,40 @@ Each domain has its own arguments, which examples 04 to 08 show. They follow [on
 **Boundary:** These recorders never throw. If the event cannot be stored, your request continues without it. The one exception is PHP's own `TypeError`, for an argument of the wrong type, such as an array for an ID.
 
 If you log a URL yourself, such as in metadata, log only its path, and pass it through `UrlSanitizer::sanitizePath()` first. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#url-and-metadata-sanitizers) describes what it can recognize.
+
+### Use the listed values
+
+Some arguments have a list of common values. Pass the enum instead of text, so that your editor and PHP find a misspelled name:
+
+```php
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalActorTypeEnum;
+use Maatify\EventLogging\SecuritySignals\Enum\SecuritySignalSeverityEnum;
+
+$provider->securitySignals()->record(
+    signalType: 'login.failed',
+    severity: SecuritySignalSeverityEnum::WARNING,
+    actorType: SecuritySignalActorTypeEnum::ANONYMOUS,
+);
+```
+
+| Argument | Domain | Enum | Values |
+|---|---|---|---|
+| `riskLevel` | AuthoritativeAudit | `AuthoritativeAuditRiskLevelEnum` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `severity` | SecuritySignals | `SecuritySignalSeverityEnum` | `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `severity` | DiagnosticsTelemetry | `DiagnosticsTelemetrySeverityEnum` | `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `channel` | DeliveryOperations | `DeliveryChannelEnum` | `EMAIL`, `SMS`, `PUSH`, `WEBHOOK`, `QUEUE` |
+| `operationType` | DeliveryOperations | `DeliveryOperationTypeEnum` | `NOTIFICATION`, `JOB`, `EXPORT`, `WEBHOOK_DISPATCH`, `IMPORT` |
+| `status` | DeliveryOperations | `DeliveryStatusEnum` | `QUEUED`, `SENDING`, `SENT`, `DELIVERED`, `FAILED`, `RETRYING`, `FAILED_PERMANENT` |
+| `actorType` | AuditTrail | `AuditTrailActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `actorType` | SecuritySignals | `SecuritySignalActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `actorType` | BehaviorTrace | `BehaviorTraceActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `actorType` | DiagnosticsTelemetry | `DiagnosticsTelemetryActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+
+Each enum is in the namespace `Maatify\EventLogging\{Domain}\Enum`. The actor type of AuthoritativeAudit and DeliveryOperations has no enum, so pass text such as `admin`.
+
+**Result:** Your events have the same values everywhere, and filters and reports find all of them.
+
+**Boundary:** Only the risk level is checked. Every other argument in the table also accepts your own text, such as the actor type `vendor`. A misspelled text such as `HIHG` is therefore stored without a report, and a filter for the right value does not find the event.
 
 ### Give the request data once
 
@@ -729,3 +773,22 @@ An AuthoritativeAudit policy also decides whether a payload is safe. If you repl
 **Result:** This recorder follows your rules. The other domains keep their default policies.
 
 **Boundary:** A policy applies only to recording, and events are returned as they were stored. In BehaviorTrace and DiagnosticsTelemetry, make sure that the policy returns values that fit the columns, because the recorder does not shorten them.
+
+## When something does not work
+
+First pass a [PSR-3 logger](#notice-lost-events). Without it, the five domains other than AuthoritativeAudit lose an event without a trace.
+
+| What you see | Cause | What to do |
+|---|---|---|
+| Nothing is stored, and there is no error | The recorder never throws, and you passed no logger | Pass a logger, and read what it receives |
+| `sqlstate` is `42S02`, or a message says that a table does not exist | The database of this connection has no tables of the package | Apply [`basic-tables.sql`](../../schema/basic-tables.sql) to it |
+| `basic-tables.sql` says that a table already exists | At least one table is there already, and the command stopped at it | If the tables of a domain are still missing, apply [its own file](../../schema/README.md) |
+| PHP says that there are too few arguments, or that `$entityType` was not passed | AuditTrail needs `entityType` and `entityId`, also for a search or a list | Pass the type, and `entityId: null` when there is no single entity |
+| An audit event was recorded, but the reader does not return it | The outbox worker has not copied it yet | [Run the worker](#make-authoritative-audit-events-readable), and set up its [cron job](#run-the-regular-jobs) |
+| An audit event is rejected, because a key looks like the name of a secret | A key contains `password`, `secret` or `token`, even when its value is only a flag, as in `password_changed`, or a key names a one-time code or a session | Leave the secret out. For other data, choose another key, such as `credentials_changed` |
+| A value of the metadata is `[redacted]` | Its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session, so `keyword` counts too | Choose another key, such as `search_text`, if the value is no secret |
+| A filter does not find an event that is there | The event has another spelling, such as a misspelled severity | Look at the event without the filter, and [use the listed values](#use-the-listed-values) |
+| A request says that it has an ID without its type | AuditTrail and BehaviorTrace need both | Pass `entityType` with `entityId`, and `actorType` with `actorId` |
+| The times differ from your clock | Events are returned in UTC | Convert the time for your screen, such as `$event->occurredAt->setTimezone(new DateTimeZone('Africa/Cairo'))` |
+
+The Package Reference has the exact rules for [names of secrets](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) and [every exception](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#11-exceptions).

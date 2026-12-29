@@ -5,14 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\AuthoritativeAudit\Service;
 
 use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface;
-use Maatify\EventLogging\Common\SecretKeyName;
 
 /** Default rules for authoritative audit events. */
 class AuthoritativeAuditDefaultPolicy implements AuthoritativeAuditPolicyInterface
 {
-    /** Nested levels that the JSON columns of all supported databases accept. MariaDB 11.4 has the lowest limit. */
-    private const int MAX_DEPTH = 31;
-
     /**
      * Uppercases the value. Hosts may use actor types beyond the package's own.
      */
@@ -39,31 +35,6 @@ class AuthoritativeAuditDefaultPolicy implements AuthoritativeAuditPolicyInterfa
      */
     public function validatePayload(array $payload): bool
     {
-        return $this->isAcceptable($payload, 1);
-    }
-
-    /** @param array<mixed> $data */
-    private function isAcceptable(array $data, int $depth): bool
-    {
-        if ($depth > self::MAX_DEPTH) {
-            return false;
-        }
-
-        foreach ($data as $key => $value) {
-            if (is_string($key)) {
-                $lowerKey = strtolower($key);
-                if (str_contains($lowerKey, 'password')
-                    || str_contains($lowerKey, 'secret')
-                    || str_contains($lowerKey, 'token')
-                    || SecretKeyName::holdsSecret($key, $value)) {
-                    return false;
-                }
-            }
-            if (is_array($value) && !$this->isAcceptable($value, $depth + 1)) {
-                return false;
-            }
-        }
-
-        return true;
+        return PayloadRules::problem($payload) === null;
     }
 }
