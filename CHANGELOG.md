@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+If you use the package for the first time, start with the [Usage Guide](docs/guides/USAGE_GUIDE.md). Most entries say what is different from `maatify/event-logging` 1.0.0. Some entries matter only if you used an earlier state of the development branch.
+
 If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). It moves the tables as a whole, so you do not need the single `ALTER TABLE` statements below.
 
 ### Added
@@ -40,7 +42,6 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - The license text is that of the other proprietary Maatify libraries. Maatify Ltd. is the holder, written authorization is required before use, and the license is issued at no charge.
 - The contact address is now `support@maatify.dev`.
 - Moved `maatify/php-event-logging` to Proprietary licensing for the pre-stable successor package line (the historical `maatify/event-logging v1.0.0` record remains historical and is not rewritten).
-- Replaced the abandoned `maatify/persistence` dependency with `maatify/php-persistence` `^1.1`. The `getPrevious()` type of wrapped pagination failures changes accordingly.
 - Reorganized `src/` into the Multi Capability topology. This move changed no class names, and old namespaces have no aliases:
   - `{Domain}\Contract\*` moved to `{Domain}\Repository\*`, and policy interfaces to `{Domain}\Service\*`.
   - `{Domain}\Recorder\*` moved to `{Domain}\Service\*`.
@@ -115,7 +116,6 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - One AuthoritativeAudit event with a payload above `sort_buffer_size` of the server, 256 KB by default, no longer makes `find()`, `read()` and `paginate()` fail for every event.
 - A DeliveryOperations event whose metadata and error message are together larger than `sort_buffer_size` no longer makes filtered reads fail for other events. The default policy accepts such an event.
 - Storage failures are detected under every PDO error mode, not only `ERRMODE_EXCEPTION`. This includes a fetch that fails part-way, which used to look like the end of the result.
-- `AuditTrail` `paginate()` reports an invalid stored row as `AuditTrailStorageException` instead of an internal exception.
 - `DeliveryOperations` cuts an error message to 16,383 characters, which always fit its column. `maatify/event-logging` 1.0.0 stored up to 65,535 bytes.
 - In the five non-authoritative domains, text longer than its column or with invalid UTF-8 no longer loses the event. This includes a `DiagnosticsTelemetry` severity under the default policy.
 - `AuthoritativeAudit` cuts long text by UTF-8 characters whatever the host's default encoding is. Invalid UTF-8 that remains after the cut is still rejected by the database in strict SQL mode.
@@ -126,9 +126,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - When an `AuditTrail` report contains the event key, the key is cut and repaired like the stored one.
 - `MetadataSanitizer::sanitize()` no longer changes variables of the host that the array refers to.
 - The default policies of `BehaviorTrace` and `DiagnosticsTelemetry` replace an unsupported multibyte character in an actor type with one `_` instead of one per byte.
-- `DeliveryOperations` rejects a metadata filter path that ends with a newline.
 - A failing fallback logger no longer drops an event whose metadata was rejected.
-- `DeliveryOperations` metadata filters accept keys that start with a digit.
 - In `AuditTrail` `find()` and in `read()` of `BehaviorTrace` and `DiagnosticsTelemetry`, a limit below 1 now becomes 1. A negative limit used to produce invalid SQL, and 0 used to return no events.
 - `UrlSanitizer::sanitize()` redacts nested keys, credentials, and URLs it cannot parse, and drops fragments. It finds a custom sensitive part that contains a dot, and no longer renames keys or loses repeated or numerous parameters. A key also matches with `_` in place of every dot, space and `[`, and the parameters are always joined with `&`.
 - `UrlSanitizer` and the AuditTrail referrer path keep letters outside ASCII on every system. On some systems, such as macOS, PHP replaced a part of them with `_`.
@@ -136,7 +134,6 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 
 ### Removed
 - Removed `createWriter()` and `createLogger()` from the six domain factories. To build a writer alone, call the constructor of its MySQL class, for example `new BehaviorTraceWriterMysqlRepository($pdo)`. `{Domain}Factory::create()` is unchanged.
-- Removed an earlier pagination wrapper that no version ever contained. Admin Query replaces it.
 
 ### Security
 - One-time codes and session secrets are recognized by the name of their key, such as `otp` or `session_id`. The five fail-open domains redact them, `UrlSanitizer` redacts them in queries and paths, and the default policy of `AuthoritativeAudit` rejects the payload.
