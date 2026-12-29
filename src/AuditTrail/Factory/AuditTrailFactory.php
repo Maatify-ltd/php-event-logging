@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\AuditTrail\Factory;
 
+use Maatify\EventLogging\AuditTrail\Exception\AuditTrailInvalidArgumentException;
 use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailAdminQueryMysqlRepository;
 use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailArchiveMysqlRepository;
 use Maatify\EventLogging\AuditTrail\Repository\Mysql\AuditTrailQueryMysqlRepository;
@@ -24,14 +25,18 @@ final class AuditTrailFactory
      * @param LoggerInterface|null $psrLogger Receives the problems that the recorder does not throw. Without it they
      *     are not reported.
      * @param AuditTrailPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted, and so is the referrer path segment after it.
+     * @throws AuditTrailInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
         ?AuditTrailPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): AuditTrailRecorder {
-        return new AuditTrailRecorder(new AuditTrailWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
+        return new AuditTrailRecorder(new AuditTrailWriterMysqlRepository($pdo), $clock, $psrLogger, $policy, $extraSecretKeys);
     }
 
     /**

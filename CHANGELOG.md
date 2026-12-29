@@ -31,6 +31,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - Added a quick start to the Usage Guide, and `examples/21-cron.php` with the regular jobs of all domains.
 - Added the installation in an application, the listed values of each argument and a table of common problems to the Usage Guide, and `examples/22-small-application.php` with several domains in one application.
 - The exception for a rejected AuthoritativeAudit payload says which rule of the default policy was broken, and names the key when it is a plain name.
+- Added `extraSecretKeys` to `EventLoggingProviderFactory::createDefault()`, the `create()` of every domain factory, the six recorder constructors and `EventLoggingBindings::definitions()`. The host gives the names of its own secrets once, such as `iban`. The five fail-open domains then redact them, and AuthoritativeAudit rejects a payload that contains one. See `examples/23-extra-secret-keys.php`.
 - Added `llms.txt`, an entry point for AI consumers of the package.
 - Added optional pure-PHP DI binding helper for host applications that want convenience container wiring without a mandatory DI dependency.
 

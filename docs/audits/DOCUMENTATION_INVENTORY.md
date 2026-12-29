@@ -49,6 +49,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-022-COVERAGE-AND-MUTATION-TESTING.md` | Current | Minimum coverage and mutation score of the tests |
 | `./docs/decisions/EL-DEC-023-MARIADB-SUPPORT.md` | Current | Supported databases and what stays equal between them |
 | `./docs/decisions/EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md` | Current | Transaction and pagination mechanics that stay in this package |
+| `./docs/decisions/EL-DEC-025-EXTRA-SECRET-KEYS.md` | Current | Names of secrets that a host adds |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
 | `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Future | The mandatory work before the first release |
 

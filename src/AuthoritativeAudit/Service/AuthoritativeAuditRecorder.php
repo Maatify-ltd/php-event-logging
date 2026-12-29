@@ -11,6 +11,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentException;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
 use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface;
+use Maatify\EventLogging\Common\ExtraSecretKeys;
 use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Ramsey\Uuid\Uuid;
@@ -26,14 +27,23 @@ class AuthoritativeAuditRecorder
     private const int MAX_ACTOR_TYPE_LENGTH = 32;
 
     private readonly AuthoritativeAuditPolicyInterface $policy;
+    private readonly ExtraSecretKeys $extraSecretKeys;
 
-    /** @param AuthoritativeAuditPolicyInterface|null $policy Null uses the default policy. */
+    /**
+     * @param AuthoritativeAuditPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. A payload
+     *     with a key that contains one of them is rejected, whatever the policy says.
+     * @throws AuthoritativeAuditInvalidArgumentException When a name is no text or has no letter or digit.
+     */
     public function __construct(
         private readonly AuthoritativeAuditOutboxWriterInterface $writer,
         private readonly ClockInterface $clock,
         ?AuthoritativeAuditPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ) {
         $this->policy = $policy ?? new AuthoritativeAuditDefaultPolicy();
+        $this->extraSecretKeys = ExtraSecretKeys::from($extraSecretKeys)
+            ?? throw new AuthoritativeAuditInvalidArgumentException(ExtraSecretKeys::RULE);
     }
 
     /**
@@ -74,8 +84,8 @@ class AuthoritativeAuditRecorder
      * unchanged. Long action, target type and correlation ID values are cut to their column size.
      *
      * @throws AuthoritativeAuditStorageException When the event cannot be stored.
-     * @throws AuthoritativeAuditInvalidArgumentException When the policy rejects the payload, the risk level is not
-     *     supported, or the actor type is blank or longer than 32 characters.
+     * @throws AuthoritativeAuditInvalidArgumentException When the policy rejects the payload, the payload has an extra
+     *     secret key, the risk level is not supported, or the actor type is blank or longer than 32 characters.
      */
     public function recordCommand(RecordAuthoritativeAuditCommand $command): void
     {
@@ -84,6 +94,11 @@ class AuthoritativeAuditRecorder
             $problem = $this->policy::class === AuthoritativeAuditDefaultPolicy::class ? PayloadRules::problem($command->payload) : null;
 
             throw new AuthoritativeAuditInvalidArgumentException('The policy rejected the authoritative audit payload' . ($problem === null ? '.' : ": {$problem}"));
+        }
+
+        $problem = $this->extraSecretKeys->isEmpty() ? null : PayloadRules::extraProblem($command->payload, $this->extraSecretKeys);
+        if ($problem !== null) {
+            throw new AuthoritativeAuditInvalidArgumentException("The authoritative audit payload was rejected: {$problem}");
         }
 
         $riskLevelStr = $this->riskLevel($command->riskLevel);

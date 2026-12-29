@@ -146,7 +146,7 @@ The [Package Reference](EVENT_LOGGING_PACKAGE_REFERENCE.md) has the complete inv
 * **Exceptions of your own policy, clock or writer are not wrapped.** They reach you unchanged from AuthoritativeAudit recording.
 * **Cursor reads are not exactly-once delivery.** An event that is stored late can lie behind the cursor and be missed. The [Usage Guide](docs/guides/USAGE_GUIDE.md#read-while-events-are-being-written) explains how to handle this.
 * **Authoritative audit events are readable only after the outbox worker has run.** The recorder writes to an outbox table, and the read methods use a log table. Run the [worker](docs/guides/USAGE_GUIDE.md#make-authoritative-audit-events-readable) regularly, such as from cron.
-* **Do not pass secrets.** The package recognizes them only by the name of an array key.
+* **Do not pass secrets.** The package recognizes them only by the name of an array key. You can [add your own names](docs/guides/USAGE_GUIDE.md#add-your-own-secret-keys).
 
 ---
 

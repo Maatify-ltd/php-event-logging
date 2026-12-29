@@ -124,6 +124,37 @@ final class RecorderToMysqlTest extends MysqlIntegrationTestCase
         $this->assertCount(1, iterator_to_array((new DiagnosticsTelemetryQueryMysqlRepository($pdo))->read(new DiagnosticsTelemetryCursorDTO($at, 0), -5)));
     }
 
+    public function testTheExtraSecretKeysOfTheHostAreNotStored(): void
+    {
+        $pdo = $this->connection();
+        $provider = EventLoggingProviderFactory::createDefault($pdo, new FixedClock(), new SpyLogger(), ['national_id']);
+        $metadata = ['person' => ['nationalId' => 'hidden-value'], 'national_id_verified' => true];
+
+        $provider->auditTrail()->record('event', 'admin', 1, 'customer', 2, metadata: $metadata, referrerPath: '/national-id/hidden-value');
+        $provider->securitySignals()->record('event', 'INFO', 'admin', metadata: $metadata);
+        $provider->behaviorTrace()->record('event', 'admin', metadata: $metadata);
+        $provider->diagnosticsTelemetry()->record('event', 'INFO', 'admin', metadata: $metadata);
+        $provider->deliveryOperations()->record('EMAIL', 'JOB', 'SENT', metadata: $metadata);
+        try {
+            $provider->authoritativeAudit()->record('event', 'HIGH', 'admin', 1, 'user', 2, $metadata, 'correlation');
+            $this->fail('The payload was accepted.');
+        } catch (EventLoggingExceptionInterface) {
+        }
+
+        $events = EventLoggingProviderFactory::createReader($pdo);
+        foreach ([$events->auditTrail(), $events->securitySignals(), $events->behaviorTrace(), $events->diagnosticsTelemetry(), $events->deliveryOperations()] as $reader) {
+            $stored = iterator_to_array($reader->read(), false);
+            $this->assertCount(1, $stored);
+            $this->assertEquals(['person' => ['nationalId' => '[redacted]'], 'national_id_verified' => true], $stored[0]->metadata);
+        }
+        $this->assertSame('/national-id/[redacted]', iterator_to_array($events->auditTrail()->read(), false)[0]->referrerPath);
+        foreach (['outbox', 'pending'] as $table) {
+            $statement = $pdo->query("SELECT COUNT(*) FROM maa_event_logging_authoritative_audit_{$table}");
+            $this->assertNotFalse($statement);
+            $this->assertSame(0, (int) $statement->fetchColumn());
+        }
+    }
+
     public function testEveryFieldIsStoredInItsOwnColumn(): void
     {
         $pdo = $this->connection();

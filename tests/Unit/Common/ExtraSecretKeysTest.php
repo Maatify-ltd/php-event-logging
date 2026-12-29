@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maatify\EventLogging\Tests\Unit\Common;
+
+use Maatify\EventLogging\Common\ExtraSecretKeys;
+use Maatify\EventLogging\Common\MetadataRedactor;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ExtraSecretKeysTest extends TestCase
+{
+    /** @param list<string> $names */
+    #[DataProvider('keyNames')]
+    public function testAKeyMatchesWhenItContainsAName(array $names, int|string $key, bool $matches): void
+    {
+        $keys = $this->keys($names);
+
+        $this->assertSame($matches, $keys->holdsSecret($key, 'value'));
+        $this->assertSame([$key => $matches ? '[redacted]' : 'value'], MetadataRedactor::redact([$key => 'value'], [], $keys));
+    }
+
+    /** @return iterable<string, array{list<string>, int|string, bool}> */
+    public static function keyNames(): iterable
+    {
+        foreach (['national_id', 'nationalId', 'NATIONAL-ID', 'national id', 'nationalid', 'customer.national.id', 'national_id_2', "national\x00id"] as $key) {
+            yield "national_id finds {$key}" => [['national_id'], $key, true];
+            yield "National Id finds {$key}" => [['National Id'], $key, true];
+        }
+        yield 'part of a longer name' => [['iban'], 'customerIban', true];
+        yield 'number at the end' => [['iban'], 'IBAN-2', true];
+        yield 'other words' => [['national_id'], 'nationality', false];
+        yield 'words in another order' => [['national_id'], 'id_national', false];
+        yield 'inside a word' => [['card'], 'discard_reason', true];
+        yield 'second name' => [['iban', 'cvv'], 'cvv', true];
+        yield 'integer key' => [['12'], 5123, true];
+        yield 'another integer key' => [['12'], 13, false];
+        yield 'Arabic' => [['الرقم_القومي'], 'الرقم القومي للعميل', true];
+        yield 'letter case outside ASCII' => [['ΚΩΔΙΚΟΣ'], 'νέος_κωδικος', true];
+        yield 'separator outside ASCII' => [['national—id'], 'national_id', true];
+        yield 'invalid UTF-8' => [['iban'], "\xFFib\xE2an\xC3", true];
+        yield 'empty key' => [['iban'], '', false];
+        yield 'no names' => [[], 'iban', false];
+    }
+
+    public function testAFlagOrNullIsNoSecret(): void
+    {
+        $values = ['iban_verified' => true, 'iban_missing' => false, 'iban' => null];
+
+        $this->assertSame($values, MetadataRedactor::redact($values, [], $this->keys(['iban'])));
+        $this->assertSame(
+            ['iban' => '[redacted]', 'iban_count' => '[redacted]', 'ibans' => '[redacted]'],
+            MetadataRedactor::redact(['iban' => '', 'iban_count' => 0, 'ibans' => ['a']], [], $this->keys(['iban'])),
+        );
+    }
+
+    public function testNestedKeysAreFound(): void
+    {
+        $this->assertSame(
+            ['bank' => [['iban' => '[redacted]', 'name' => 'B']], 'section' => 'billing'],
+            MetadataRedactor::redact(['bank' => [['iban' => 'X', 'name' => 'B']], 'section' => 'billing'], [], $this->keys(['iban'])),
+        );
+    }
+
+    public function testWhatIsUnderAnExtraNameDoesNotCountTowardTheLimits(): void
+    {
+        $deep = [];
+        for ($level = 0; $level < 40; $level++) {
+            $deep = [$deep];
+        }
+
+        $this->assertSame(['iban' => '[redacted]'], MetadataRedactor::redact(['iban' => $deep], null, $this->keys(['iban'])));
+    }
+
+    #[DataProvider('paths')]
+    public function testThePathSegmentAfterANameIsRedacted(string $path, string $expected): void
+    {
+        $this->assertSame($expected, $this->keys(['national_id', 'iban'])->redactPath($path));
+    }
+
+    /** @return iterable<array{string, string}> */
+    public static function paths(): iterable
+    {
+        yield ['/national-id/123/edit', '/national-id/[redacted]/edit'];
+        yield ['/national%2Did/123', '/national%2Did/[redacted]'];
+        yield ['/customers/7/iban', '/customers/7/iban'];
+        yield ['/iban/', '/iban/'];
+        yield ['/iban//x', '/iban//x'];
+        yield ['/iban/iban1/x', '/iban/[redacted]/[redacted]'];
+        yield ['iban/1', 'iban/[redacted]'];
+        yield ['', ''];
+    }
+
+    /** @param array<mixed> $names */
+    #[DataProvider('invalidNames')]
+    public function testAnInvalidListIsNotAccepted(array $names): void
+    {
+        $this->assertNull(ExtraSecretKeys::from($names));
+    }
+
+    /** @return iterable<string, array{array<mixed>}> */
+    public static function invalidNames(): iterable
+    {
+        yield 'empty name, which every key contains' => [['']];
+        yield 'only separators' => [['_- .']];
+        yield 'only separators outside ASCII' => [['—،']];
+        yield 'after a valid name' => [['iban', ' ']];
+        yield 'names as keys' => [['iban' => true]];
+        yield 'nested list' => [[['iban']]];
+        yield 'number' => [[12]];
+    }
+
+    /** @param list<string> $names */
+    private function keys(array $names): ExtraSecretKeys
+    {
+        $keys = ExtraSecretKeys::from($names);
+        $this->assertNotNull($keys);
+
+        return $keys;
+    }
+}

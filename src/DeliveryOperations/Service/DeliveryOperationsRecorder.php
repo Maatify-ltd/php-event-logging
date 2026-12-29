@@ -7,9 +7,10 @@ namespace Maatify\EventLogging\DeliveryOperations\Service;
 use BackedEnum;
 use DateTimeImmutable;
 use JsonException;
+use Maatify\EventLogging\Common\ExtraSecretKeys;
 use Maatify\EventLogging\Common\FailOpenReporter;
 use Maatify\EventLogging\Common\MetadataEncoder;
-use Maatify\EventLogging\Common\MetadataSanitizer;
+use Maatify\EventLogging\Common\MetadataRedactor;
 use Maatify\EventLogging\Common\RequestContext;
 use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\EventLogging\DeliveryOperations\Command\RecordDeliveryOperationCommand;
@@ -36,20 +37,27 @@ class DeliveryOperationsRecorder
     private const int MAX_ERROR_MESSAGE_LENGTH = 16383;
 
     private readonly DeliveryOperationsPolicyInterface $policy;
+    private readonly ExtraSecretKeys $extraSecretKeys;
     private FailOpenReporter $reporter;
     private RequestContext $requestContext;
 
     /**
      * @param LoggerInterface|null $fallbackLogger Receives failures and dropped data. Its own failures are ignored.
      * @param DeliveryOperationsPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws DeliveryOperationsInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public function __construct(
         private readonly DeliveryOperationsWriterInterface $writer,
         private readonly ClockInterface $clock,
         ?LoggerInterface $fallbackLogger = null,
         ?DeliveryOperationsPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ) {
         $this->policy = $policy ?? new DeliveryOperationsDefaultPolicy();
+        $this->extraSecretKeys = ExtraSecretKeys::from($extraSecretKeys)
+            ?? throw new DeliveryOperationsInvalidArgumentException(ExtraSecretKeys::RULE);
         $this->reporter = new FailOpenReporter($fallbackLogger);
         $this->requestContext = new RequestContext();
     }
@@ -169,7 +177,7 @@ class DeliveryOperationsRecorder
             $metadata = '{}';
             if ($command->metadata !== null && $command->metadata !== []) {
                 try {
-                    $metadata = MetadataEncoder::encode(MetadataSanitizer::sanitize($command->metadata));
+                    $metadata = MetadataEncoder::encode(MetadataRedactor::redact($command->metadata, extra: $this->extraSecretKeys));
                     if (!$this->policy->validateMetadataSize($metadata)) {
                         $reporter->warning('DeliveryOperations metadata too large', ['size' => strlen($metadata)]);
                         $metadata = '{"error":"Metadata dropped: too large"}';

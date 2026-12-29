@@ -9,14 +9,6 @@ use JsonException;
 /** Redacts metadata values by the name of their key. */
 final class MetadataSanitizer
 {
-    private const array DEFAULT_PARTS = ['password', 'token', 'secret', 'key', 'authorization', 'cookie'];
-
-    /** Nested levels that the JSON columns of all supported databases accept. MariaDB 11.4 has the lowest limit. */
-    private const int MAX_DEPTH = 31;
-
-    /** Limits the work when the same array occurs in many places. */
-    private const int MAX_VALUES = 100_000;
-
     /**
      * Replaces values with `[redacted]` when their array key is sensitive, including keys of nested arrays.
      *
@@ -37,51 +29,6 @@ final class MetadataSanitizer
      */
     public static function sanitize(array $metadata, ?array $sensitiveKeys = null): array
     {
-        $values = 0;
-
-        return self::redact($metadata, $sensitiveKeys, 1, $values);
-    }
-
-    /**
-     * @template TKey of array-key
-     * @param array<TKey, mixed> $metadata
-     * @param list<string>|null $sensitiveKeys
-     * @param int $values Values that were copied so far, across all arrays.
-     * @return array<TKey, mixed>
-     * @throws JsonException When a limit is exceeded.
-     */
-    private static function redact(array $metadata, ?array $sensitiveKeys, int $depth, int &$values): array
-    {
-        if ($depth > self::MAX_DEPTH) {
-            throw new JsonException('Metadata has more than 31 nested levels or contains itself');
-        }
-
-        $result = [];
-        foreach ($metadata as $key => $value) {
-            if (++$values > self::MAX_VALUES) {
-                throw new JsonException('Metadata has more than 100,000 values');
-            }
-            if (self::isSensitive((string) $key, $value, $sensitiveKeys)) {
-                $result[$key] = '[redacted]';
-            } elseif (is_array($value)) {
-                $result[$key] = self::redact($value, $sensitiveKeys, $depth + 1, $values);
-            } else {
-                $result[$key] = $value;
-            }
-        }
-
-        return $result;
-    }
-
-    /** @param list<string>|null $sensitiveKeys */
-    private static function isSensitive(string $key, mixed $value, ?array $sensitiveKeys): bool
-    {
-        foreach ($sensitiveKeys ?? self::DEFAULT_PARTS as $sensitiveKey) {
-            if (stripos($key, $sensitiveKey) !== false) {
-                return true;
-            }
-        }
-
-        return $sensitiveKeys === null && SecretKeyName::holdsSecret($key, $value);
+        return MetadataRedactor::redact($metadata, $sensitiveKeys);
     }
 }

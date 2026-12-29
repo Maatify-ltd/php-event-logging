@@ -122,6 +122,7 @@ You need:
 | Try a failed delivery again | [Retry failed deliveries](#retry-failed-deliveries) | [19-delivery-retries.php](../../examples/19-delivery-retries.php) |
 | Give the data of a request once | [Give the request data once](#give-the-request-data-once) | [15-request-context.php](../../examples/15-request-context.php) |
 | Remove secrets from a URL that I log | [Record in the other domains](#record-in-the-other-domains) | [04-audit-trail-record.php](../../examples/04-audit-trail-record.php) |
+| Keep the values of my own secret keys out of the events | [Add your own secret keys](#add-your-own-secret-keys) | [23-extra-secret-keys.php](../../examples/23-extra-secret-keys.php) |
 | Notice events that were not stored | [Notice lost events](#notice-lost-events) | [13-psr-fallback-logger.php](../../examples/13-psr-fallback-logger.php) |
 | Get the readers | [Get the readers](#get-the-readers) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php) |
 | Show or search events on a screen | [Read pages](#read-pages) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php), [10-admin-read-authoritative-audit.php](../../examples/10-admin-read-authoritative-audit.php) |
@@ -221,6 +222,29 @@ This example needs `php-di/php-di`, which the package only suggests. Install it 
 Record each event in one domain. [Example 22](../../examples/22-small-application.php) follows a failed login, a view of a customer and a change of a role through one small application. The [domain rules](../architecture/LOGGING_DOMAIN_RULES.md) help with difficult cases.
 
 Never pass passwords, tokens, one-time codes, session IDs or other secrets. The package recognizes them only by the name of an array key, so a secret in a text value is stored as it is.
+
+### Add your own secret keys
+
+The package already recognizes names such as `password`, `api_token` and `otp`. Add the names that only your application has once, when you create the provider:
+
+```php
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
+
+$provider = EventLoggingProviderFactory::createDefault(
+    $pdo,
+    $clock,
+    $psrLogger,
+    extraSecretKeys: ['national_id', 'iban'],
+);
+```
+
+With a container, write `...EventLoggingBindings::definitions(extraSecretKeys: ['national_id', 'iban'])`. The factory of each domain has the same argument.
+
+A key counts when it contains one of the names. Letter case and separators make no difference, so `iban` also finds `customerIban` and `IBAN-2`. Use specific names, because `card` also finds `discard_reason`. A value of `true`, `false` or `null` is kept, as in `iban_verified`.
+
+**Result:** AuthoritativeAudit rejects an event with such a key. The other domains store `[redacted]` in place of its value.
+
+**Boundary:** Look at your AuthoritativeAudit payloads before you add a name. An event that contains it is rejected from then on, and the change that it belongs to must be rolled back. Your names add to those of the package and cannot switch one off. Events that are already stored do not change, and a redacted value cannot be recovered. Values, free text and objects are still not inspected. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#extra-secret-keys) has the exact rules.
 
 ## Record an authoritative audit event
 
@@ -786,8 +810,9 @@ First pass a [PSR-3 logger](#notice-lost-events). Without it, the five domains o
 | `basic-tables.sql` says that a table already exists | At least one table is there already, and the command stopped at it | If the tables of a domain are still missing, apply [its own file](../../schema/README.md) |
 | PHP says that there are too few arguments, or that one was not passed | A required argument is missing. AuditTrail needs `eventKey`, `actorType`, `actorId`, `entityType` and `entityId`, also for a search or a list. AuthoritativeAudit needs all eight, and does not take `correlationId` from the request data | Pass all of them. Only `actorId`, `entityId` and `targetId` can be `null`. If you have no correlation ID, create one, such as `bin2hex(random_bytes(16))` |
 | An audit event was recorded, but the reader does not return it | The outbox worker has not copied it yet | [Run the worker](#make-authoritative-audit-events-readable), and set up its [cron job](#run-the-regular-jobs) |
-| An audit event is rejected, because a key looks like the name of a secret | A key contains `password`, `secret` or `token`, even when its value is only a flag, as in `password_changed`, or a key names a one-time code or a session | Leave the secret out. For other data, choose another key, such as `credentials_changed` |
-| A value of the metadata is `[redacted]` | Its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session, so `keyword` counts too | Choose another key, such as `search_text`, if the value is no secret |
+| An audit event is rejected, because a key looks like the name of a secret | A key contains `password`, `secret` or `token`, even when its value is only a flag, as in `password_changed`, or a key names a one-time code or a session, or contains one of your [own secret keys](#add-your-own-secret-keys) | Leave the secret out. For other data, choose another key, such as `credentials_changed` |
+| A value of the metadata is `[redacted]` | Its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session, so `keyword` counts too. Or it contains one of your [own secret keys](#add-your-own-secret-keys) | Choose another key, such as `search_text`, if the value is no secret |
+| Creating the recorders fails with `Every extra secret key must be text with at least one letter or digit.` | An entry of `extraSecretKeys` is blank or no text, as in `['iban' => true]` | Pass a list of names, such as `['iban']` |
 | A filter does not find an event that is there | The event has another spelling, such as a misspelled severity | Look at the event without the filter, and [record the listed values](#use-the-listed-values). The filter itself takes text and no enum |
 | A request says that it has an ID without its type | AuditTrail and BehaviorTrace need both | Pass `entityType` with `entityId`, `actorType` with `actorId` and, in AuditTrail, `subjectType` with `subjectId` |
 | The times differ from your clock | Events are returned in UTC | Convert the time for your screen, such as `$event->occurredAt->setTimezone(new DateTimeZone('Africa/Cairo'))` |

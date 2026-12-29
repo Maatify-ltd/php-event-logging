@@ -9,6 +9,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Factory\AuthoritativeAuditFactory;
 use Maatify\EventLogging\BehaviorTrace\Factory\BehaviorTraceFactory;
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 use Maatify\EventLogging\DiagnosticsTelemetry\Factory\DiagnosticsTelemetryFactory;
+use Maatify\EventLogging\Exception\EventLoggingExceptionInterface;
 use Maatify\EventLogging\Facade\EventLoggingProvider;
 use Maatify\EventLogging\Facade\EventReadingProvider;
 use Maatify\EventLogging\SecuritySignals\Factory\SecuritySignalsFactory;
@@ -27,19 +28,24 @@ final class EventLoggingProviderFactory
      * @param PDO $pdo Authoritative audit events join the transaction that is open on this connection.
      * @param LoggerInterface|null $psrLogger Receives the problems of the five fail-open domains. Without it they are
      *     not reported.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes, such as
+     *     `iban`, for all six domains. Metadata and referrer paths are redacted, and an authoritative audit payload is
+     *     rejected.
+     * @throws EventLoggingExceptionInterface When a name is no text or has no letter or digit.
      */
     public static function createDefault(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
+        array $extraSecretKeys = [],
     ): EventLoggingProvider {
         return new EventLoggingProvider(
-            AuthoritativeAuditFactory::create($pdo, $clock),
-            AuditTrailFactory::create($pdo, $clock, $psrLogger),
-            SecuritySignalsFactory::create($pdo, $clock, $psrLogger),
-            BehaviorTraceFactory::create($pdo, $clock, $psrLogger),
-            DiagnosticsTelemetryFactory::create($pdo, $clock, $psrLogger),
-            DeliveryOperationsFactory::create($pdo, $clock, $psrLogger),
+            AuthoritativeAuditFactory::create($pdo, $clock, extraSecretKeys: $extraSecretKeys),
+            AuditTrailFactory::create($pdo, $clock, $psrLogger, extraSecretKeys: $extraSecretKeys),
+            SecuritySignalsFactory::create($pdo, $clock, $psrLogger, extraSecretKeys: $extraSecretKeys),
+            BehaviorTraceFactory::create($pdo, $clock, $psrLogger, extraSecretKeys: $extraSecretKeys),
+            DiagnosticsTelemetryFactory::create($pdo, $clock, $psrLogger, extraSecretKeys: $extraSecretKeys),
+            DeliveryOperationsFactory::create($pdo, $clock, $psrLogger, extraSecretKeys: $extraSecretKeys),
         );
     }
 

@@ -27,14 +27,18 @@ final class DeliveryOperationsFactory
      * @param LoggerInterface|null $psrLogger Receives the problems that the recorder does not throw. Without it they
      *     are not reported.
      * @param DeliveryOperationsPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws DeliveryOperationsInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
         ?DeliveryOperationsPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): DeliveryOperationsRecorder {
-        return new DeliveryOperationsRecorder(new DeliveryOperationsWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
+        return new DeliveryOperationsRecorder(new DeliveryOperationsWriterMysqlRepository($pdo), $clock, $psrLogger, $policy, $extraSecretKeys);
     }
 
     /**

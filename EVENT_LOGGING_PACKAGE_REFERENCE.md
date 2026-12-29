@@ -185,16 +185,18 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 
 | Entry point | Result |
 |---|---|
-| `EventLoggingProviderFactory::createDefault(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null)` | A provider with MySQL storage and default policies |
-| `{Domain}Factory::create(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null, ?{Domain}PolicyInterface $policy = null)` | One recorder. `AuthoritativeAuditFactory::create()` has no logger parameter |
+| `EventLoggingProviderFactory::createDefault(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null, array $extraSecretKeys = [])` | A provider with MySQL storage and default policies |
+| `{Domain}Factory::create(PDO $pdo, ClockInterface $clock, ?LoggerInterface $psrLogger = null, ?{Domain}PolicyInterface $policy = null, array $extraSecretKeys = [])` | One recorder. `AuthoritativeAuditFactory::create()` has no logger parameter |
 | `EventLoggingProviderFactory::createReader(PDO $pdo)` | A provider of the six [readers](#readers) with MySQL storage |
 | `{Domain}Factory::createReader(PDO $pdo, bool $includeArchive = false)` | One reader. `$includeArchive` adds the [archived events](#archiving-and-retention) |
 | `{Domain}Factory::createArchiver(PDO $pdo, ClockInterface $clock)` | The [archiver](#archiving-and-retention) of the domain |
 | `AuthoritativeAuditFactory::createOutboxWorker(PDO $pdo, ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10)` | The [outbox worker](#outbox-worker) |
 | `DeliveryOperationsFactory::createRetries(PDO $pdo, ClockInterface $clock, array $waits = [60, 300, 900, 3600])` | The [delivery retries](#delivery-retries) |
-| `EventLoggingBindings::definitions()` | One closure per service, for a dependency injection container |
+| `EventLoggingBindings::definitions(array $extraSecretKeys = [])` | One closure per service, for a dependency injection container |
 | The constructor of the domain's MySQL writer in `Repository\Mysql`, with `PDO $pdo` as its only parameter | The writer alone, for a host that creates the recorder itself |
 | The recorder constructor | One recorder with a storage implementation chosen by the host |
+
+`$extraSecretKeys` adds [names of secrets](#extra-secret-keys) of the host. It is the last parameter of the recorder constructors too.
 
 The accessors of both providers are `authoritativeAudit()`, `auditTrail()`, `securitySignals()`, `behaviorTrace()`, `diagnosticsTelemetry()` and `deliveryOperations()`.
 
@@ -334,6 +336,18 @@ A key names such a secret when its last words are in this table. Words can be jo
 - A boolean or null in metadata or in a payload is not a secret, so `require_otp => true` is kept.
 - `code` alone, and any other name, is not recognized.
 - A public reference to a session needs a name that is not in the table, such as `session_ref`.
+
+#### Extra secret keys
+
+A host adds the names of its own secrets with `$extraSecretKeys`, such as `['national_id', 'iban']`. They only add to the names above and never replace them.
+
+- **The five fail-open domains** redact the value of a matching key, including keys of nested arrays.
+- **AuditTrail** also redacts the one segment of the referrer path after a matching segment, such as `/national-id/123`.
+- **AuthoritativeAudit** rejects the payload with `AuthoritativeAuditInvalidArgumentException`, which names the key as described above. This also applies to a policy of the host, after the policy has accepted the payload. With extra names, a payload of more than 31 nested levels is always rejected.
+- A key or segment matches when it contains the name. Only letters and digits count, in any letter case, so `national_id` matches `nationalId`, `NATIONAL-ID` and `customer_national_id_2`. A short name matches more than expected: `card` also matches `discard_reason`.
+- A boolean or null is not a secret, so `iban_verified => true` is kept. Every other value counts, also a number and an array.
+- `MetadataSanitizer` and `UrlSanitizer` do not know these names when the host calls them itself.
+- The list is checked when the recorder is created. An entry that is no text, or has no letter or digit, throws `{Domain}InvalidArgumentException`. With the provider factory, this is the exception of any domain, and all of them implement `EventLoggingExceptionInterface`. With the container definitions, it is thrown when the container creates the recorders.
 
 #### Limits
 
@@ -657,7 +671,7 @@ DTOs are immutable and implement `JsonSerializable`:
 
 | Exception | Raised when |
 |---|---|
-| `{Domain}InvalidArgumentException` | A command, a cursor query or the age given to an archiver is invalid. In AuthoritativeAudit also when the recorder rejects the payload, the risk level or the actor type, and when the outbox worker gets a maximum of attempts below 1. In DeliveryOperations also when the [retries](#delivery-retries) get invalid waits, an invalid attempt number or an invalid length of a claim |
+| `{Domain}InvalidArgumentException` | A command, a cursor query, the age given to an archiver or an [extra secret key](#extra-secret-keys) is invalid. In AuthoritativeAudit also when the recorder rejects the payload, the risk level or the actor type, and when the outbox worker gets a maximum of attempts below 1. In DeliveryOperations also when the [retries](#delivery-retries) get invalid waits, an invalid attempt number or an invalid length of a claim |
 | `{Domain}StorageException` | The database fails, including during pagination, a stored row is invalid, or the outbox writer cannot encode the payload. Also when the outbox worker, an archiver or `claimDue()` gets a connection with an open transaction or without autocommit, when the archive table is missing, and when `archive()` finds different columns in it |
 | `{Domain}AdminQueryInvalidArgumentException` | An Admin Query request is invalid, or a [report](#reports) gets an invalid argument or a request without its dates |
 | `{Domain}AdminQueryExecutionException` | `maatify/php-persistence` rejects the pagination configuration or the query definition, before the database is involved |
@@ -712,7 +726,7 @@ A recorder calls the policy of its domain before it stores an event. Reading nev
 | `validatePayload()` | AuthoritativeAudit | The payload as given, also when it is empty | `false` rejects the event with `AuthoritativeAuditInvalidArgumentException` |
 
 - [Text limits](#text-limits) says what happens to an actor type or severity that is too long for its column.
-- The recorder of AuthoritativeAudit makes no other check of the payload. A custom policy that must reject secrets or deep nesting, as the default does, has to check both itself.
+- The recorder of AuthoritativeAudit makes no other check of the payload, except for the [extra secret keys](#extra-secret-keys) of the host. A custom policy that must reject secrets or deep nesting, as the default does, has to check both itself.
 - An exception from a policy reaches the caller in AuthoritativeAudit. In the other five domains, the event is not stored and the fallback logger receives an error. Only a `JsonException` from `validateMetadataSize()` has another effect: the metadata is replaced as if it could not be encoded, the event is recorded, and the logger receives a warning.
 
 A custom writer must throw when it cannot store the event, in every domain. In a fail-open domain, a writer that hides its failure also hides it from the fallback logger. An AuthoritativeAudit writer must also write inside the caller's transaction. The outbox worker copies only events that are in the outbox and in the pending table. The [delivery retries](#delivery-retries) read and store events only in the package's own table, without the recorder, its policy or a custom writer.
