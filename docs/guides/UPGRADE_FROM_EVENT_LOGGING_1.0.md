@@ -33,7 +33,7 @@ composer remove maatify/event-logging
 composer require maatify/php-event-logging:1.0.0-rc.1
 ```
 
-`1.0.0-rc.1` is a release candidate of the new package. The command works after that version is published on [Packagist](https://packagist.org/packages/maatify/php-event-logging). Use it to prepare and test the upgrade. A release candidate can still change before `1.0.0`, so test it before you move your production data.
+`1.0.0-rc.1` is a release candidate of the new package. Use it to prepare and test the upgrade. A release candidate can still change before `1.0.0`, so test it before you move your production data.
 
 ## 3. Change the code
 

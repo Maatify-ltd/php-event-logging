@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0-rc.1]
+## [1.0.0-rc.1] - 2026-12-29
 
 If you use the package for the first time, start with the [Usage Guide](docs/guides/USAGE_GUIDE.md). Most entries say what is different from `maatify/event-logging` 1.0.0. Some entries matter only if you used an earlier state of the development branch.
 
@@ -175,4 +175,6 @@ Initial stable release of `maatify/event-logging` under the strictly isolated `M
 - Operates entirely free of framework-specific bindings and isolated from host application namespaces.
 - Contains absolutely zero UI components, admin controllers, route handling, permissions logic, or generic analytics inside the package boundary.
 
+[Unreleased]: https://github.com/Maatify-ltd/php-event-logging/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/Maatify-ltd/php-event-logging/releases/tag/v1.0.0-rc.1
 [earlier package]: https://github.com/Maatify/event-logging/releases/tag/v1.0.0

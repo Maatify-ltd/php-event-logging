@@ -54,7 +54,7 @@ For work on Admin Query, read the [architecture](docs/architecture/ADMIN_QUERY_A
 
 ## 3. Contract changes
 
-`maatify/php-event-logging` has no versioned release yet. Until its first Stable release, [EL-DEC-008](docs/decisions/EL-DEC-008-PRE-STABLE-CONTRACT-FREEDOM.md) allows its contracts to change, those of an RC included, and `maatify/event-logging` `v1.0.0` is not a compatibility target.
+The first versioned release of `maatify/php-event-logging` is `1.0.0-rc.1`, and it has no Stable release yet. Until its first Stable release, [EL-DEC-008](docs/decisions/EL-DEC-008-PRE-STABLE-CONTRACT-FREEDOM.md) allows its contracts to change, those of an RC included, and `maatify/event-logging` `v1.0.0` is not a compatibility target.
 
 From the first Stable release on, the Public Contract Evolution Standard protects the released contract in full. In this package, the contract covers these points in particular:
 

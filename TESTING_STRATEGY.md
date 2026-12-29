@@ -115,9 +115,9 @@ to use less of the computer.
 In a pull request, every escaped change on a line that the pull request adds or changes is reviewed, even when the gate
 passes. It gets a test, unless it does not change what the code does.
 
-## Before the first release
+## Before a release
 
-This gate applies to the first versioned release of any kind, including an RC. All gates above must pass on the exact commit to be released, including Integration on real MySQL and MariaDB and every example. CI skips the jobs that test the package when a commit changes no file that they use. If these jobs were skipped for the commit to be released, start the CI workflow by hand on `main`, which runs every job. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](https://github.com/Maatify-ltd/php-event-logging/blob/main/docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
+This gate applies to every release, an RC included, as [EL-DEC-027](docs/decisions/EL-DEC-027-GATE-BEFORE-EVERY-RELEASE.md) decides. All gates above must pass on the exact commit to be released, including Integration on real MySQL and MariaDB and every example. CI skips the jobs that test the package when a commit changes no file that they use. If these jobs were skipped for the commit to be released, start the CI workflow by hand on `main`, which runs every job. The documentation must match the code, and the public contract must have no unintended change. The [release closure sequence](https://github.com/Maatify-ltd/php-event-logging/blob/main/docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) owns the full list. Passing the gates does not authorize a release.
 
 The evidence stays in Git and pull requests. It does not become a document in this repository.
 
