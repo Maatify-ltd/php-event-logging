@@ -205,7 +205,7 @@ release files, and checks the obligations that the pinned Library Presentation S
 
 A pass is only the mechanical part. For `RP-ID-TARGET`, `RP-INSTALL`, `RP-SEC-LIFECYCLE`, `RP-NO-FALSE-PUB`,
 `RP-TIME-SCOPE` and `RP-CL-SEMANTIC`, the Lead reads the release files and records the acceptance for the same commit and
-version. Until a release is prepared, the command fails, because the documents name no version yet.
+version. The command fails for a version that the release files do not name.
 
 Keep the output of the command and the acceptance. The next check needs both.
 

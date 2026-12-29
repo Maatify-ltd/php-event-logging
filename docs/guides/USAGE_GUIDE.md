@@ -8,7 +8,7 @@ The package is proprietary. The [license](../../LICENSE) is free, but you need w
 
 You need PHP 8.4 or later with `pdo_mysql`, `mbstring`, `dom` and `xmlwriter`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later. Only the development tools that come with the repository need `dom` and `xmlwriter`, which some systems have in a package such as `php-xml`. If another extension is missing, `composer install` names it.
 
-**1. Get the package.** No version has been released yet, so use its repository:
+**1. Get the package.** The quick start needs no application. It uses the repository of the package:
 
 ```bash
 git clone https://github.com/Maatify-ltd/php-event-logging.git
@@ -143,10 +143,10 @@ You need:
 Make sure that you have the [license](../../LICENSE), which the [quick start](#quick-start) explains. Then run this in the directory of your own application:
 
 ```bash
-composer require maatify/php-event-logging:dev-main
+composer require maatify/php-event-logging:1.0.0-rc.1
 ```
 
-No version has been released yet, so the command needs `:dev-main`, the development branch. Without it, Composer says that it finds no version that matches your minimum stability. The branch can change at any time, so use it to try the package, and wait for a release before you store production data.
+`1.0.0-rc.1` is a release candidate, so name its version. Without it, Composer does not choose a release candidate by default. The command works after that version is published on [Packagist](https://packagist.org/packages/maatify/php-event-logging). A release candidate can still change before `1.0.0`, so test it before you store production data.
 
 Then create the tables with your own migration tool. [`basic-tables.sql`](../../schema/basic-tables.sql) creates those of all six domains. If you use only some domains, apply [their own files](../../schema/README.md) instead. In an installed copy, the files are in `vendor/maatify/php-event-logging/schema/`.
 

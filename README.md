@@ -8,7 +8,7 @@
   <img alt="Maatify.dev" src="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
 </picture>
 
-[![Status](https://img.shields.io/badge/Status-Development-blue)](README.md)
+[![Release](https://img.shields.io/badge/Release-1.0.0--rc.1-blue)](CHANGELOG.md)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Level%20Max-4E8CAE)](phpstan.neon)
@@ -22,7 +22,7 @@
 [![Security Policy](https://img.shields.io/badge/Security-Policy-blue)](SECURITY.md)
 [![Contributing Guide](https://img.shields.io/badge/Contributing-Guide-blue)](CONTRIBUTING.md)
 
-**Status:** Development / Pre-Stable. The name is registered on [Packagist](https://packagist.org/packages/maatify/php-event-logging), but no version has been published yet.
+**Release:** `1.0.0-rc.1`, a release candidate of the first version. **Publication state at qualification:** not published. [Packagist](https://packagist.org/packages/maatify/php-event-logging) shows the published versions.
 
 `maatify/php-event-logging` is a framework-agnostic PHP library. It records events in six separate logging domains, stores them in MySQL or MariaDB and reads them back for administrators, exports and investigations.
 
@@ -59,11 +59,13 @@ Composer also installs these libraries, with the versions in [`composer.json`](c
 
 ## 📦 Installation
 
-No version has been released yet. To try the package in your application, install its development branch:
+To install this version in your application:
 
 ```bash
-composer require maatify/php-event-logging:dev-main
+composer require maatify/php-event-logging:1.0.0-rc.1
 ```
+
+The command works after `1.0.0-rc.1` is published on [Packagist](https://packagist.org/packages/maatify/php-event-logging). A release candidate can still change before `1.0.0`, so test it before you store production data.
 
 The package is proprietary. The [license](#-license) is free, but you need written authorization before you use the package.
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc.1]
+
 If you use the package for the first time, start with the [Usage Guide](docs/guides/USAGE_GUIDE.md). Most entries say what is different from `maatify/event-logging` 1.0.0. Some entries matter only if you used an earlier state of the development branch.
 
 If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). It moves the tables as a whole, so you do not need the single `ALTER TABLE` statements below.

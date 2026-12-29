@@ -45,7 +45,7 @@ composer test:consumer
 
 ## Package Distribution Status
 
-This package is in **Development / Pre-Stable**. `maatify/php-event-logging` is registered on [Packagist](https://packagist.org/packages/maatify/php-event-logging), but no Stable or RC release, or other published exact SemVer version, is claimed under this package identity. Stable consumer installation remains tied to a future Owner-approved release.
+These files belong to `1.0.0-rc.1`, a release candidate. It is not a Stable release, and each release needs the Owner's approval. [Packagist](https://packagist.org/packages/maatify/php-event-logging) shows the published versions of `maatify/php-event-logging`.
 
 ## Architectural Rules
 
