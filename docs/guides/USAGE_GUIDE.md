@@ -333,11 +333,11 @@ $provider->securitySignals()->record(
 | `actorType` | BehaviorTrace | `BehaviorTraceActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
 | `actorType` | DiagnosticsTelemetry | `DiagnosticsTelemetryActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
 
-Each enum is in the namespace `Maatify\EventLogging\{Domain}\Enum`. The actor type of AuthoritativeAudit and DeliveryOperations has no enum, so pass text such as `admin`.
+Each enum is in the namespace `Maatify\EventLogging\{Domain}\Enum`. The actor type of AuthoritativeAudit and DeliveryOperations has no enum, so pass text such as `admin`. A filter of a reader takes text and no enum, so pass `SecuritySignalSeverityEnum::WARNING->value` or `'WARNING'` there.
 
 **Result:** Your events have the same values everywhere, and filters and reports find all of them.
 
-**Boundary:** Only the risk level is checked. Every other argument in the table also accepts your own text, such as the actor type `vendor`. A misspelled text such as `HIHG` is therefore stored without a report, and a filter for the right value does not find the event.
+**Boundary:** Only the risk level is checked. Every other argument in the table also accepts your own text, such as the actor type `vendor`. A misspelled severity such as `WARNNG` is therefore stored without a report, and a filter for `WARNING` does not find the event.
 
 ### Give the request data once
 
@@ -781,14 +781,15 @@ First pass a [PSR-3 logger](#notice-lost-events). Without it, the five domains o
 | What you see | Cause | What to do |
 |---|---|---|
 | Nothing is stored, and there is no error | The recorder never throws, and you passed no logger | Pass a logger, and read what it receives |
+| Nothing is stored, and the logger receives nothing | Your application rolled back the transaction in which it recorded the event | Record the event after the rollback, or outside the transaction. An AuthoritativeAudit event must disappear together with its change |
 | `sqlstate` is `42S02`, or a message says that a table does not exist | The database of this connection has no tables of the package | Apply [`basic-tables.sql`](../../schema/basic-tables.sql) to it |
 | `basic-tables.sql` says that a table already exists | At least one table is there already, and the command stopped at it | If the tables of a domain are still missing, apply [its own file](../../schema/README.md) |
-| PHP says that there are too few arguments, or that `$entityType` was not passed | AuditTrail needs `entityType` and `entityId`, also for a search or a list | Pass the type, and `entityId: null` when there is no single entity |
+| PHP says that there are too few arguments, or that one was not passed | A required argument is missing. AuditTrail needs `eventKey`, `actorType`, `actorId`, `entityType` and `entityId`, also for a search or a list. AuthoritativeAudit needs all eight, and does not take `correlationId` from the request data | Pass all of them, and `null` for an ID that does not exist |
 | An audit event was recorded, but the reader does not return it | The outbox worker has not copied it yet | [Run the worker](#make-authoritative-audit-events-readable), and set up its [cron job](#run-the-regular-jobs) |
 | An audit event is rejected, because a key looks like the name of a secret | A key contains `password`, `secret` or `token`, even when its value is only a flag, as in `password_changed`, or a key names a one-time code or a session | Leave the secret out. For other data, choose another key, such as `credentials_changed` |
 | A value of the metadata is `[redacted]` | Its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, or names a one-time code or a session, so `keyword` counts too | Choose another key, such as `search_text`, if the value is no secret |
-| A filter does not find an event that is there | The event has another spelling, such as a misspelled severity | Look at the event without the filter, and [use the listed values](#use-the-listed-values) |
-| A request says that it has an ID without its type | AuditTrail and BehaviorTrace need both | Pass `entityType` with `entityId`, and `actorType` with `actorId` |
+| A filter does not find an event that is there | The event has another spelling, such as a misspelled severity | Look at the event without the filter, and [record the listed values](#use-the-listed-values). The filter itself takes text and no enum |
+| A request says that it has an ID without its type | AuditTrail and BehaviorTrace need both | Pass `entityType` with `entityId`, `actorType` with `actorId` and, in AuditTrail, `subjectType` with `subjectId` |
 | The times differ from your clock | Events are returned in UTC | Convert the time for your screen, such as `$event->occurredAt->setTimezone(new DateTimeZone('Africa/Cairo'))` |
 
 The Package Reference has the exact rules for [names of secrets](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets) and [every exception](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#11-exceptions).

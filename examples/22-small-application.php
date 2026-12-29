@@ -104,7 +104,11 @@ AuthoritativeAuditFactory::createOutboxWorker($pdo, $clock)->run();
 // The screens of your administrators. Check who may read before you call a reader.
 $events = EventLoggingProviderFactory::createReader($pdo);
 
-$signals = $events->securitySignals()->paginate(new SecuritySignalsAdminQueryRequestDTO(signalType: 'login.failed'));
+// A filter takes text, so pass the value of an enum.
+$signals = $events->securitySignals()->paginate(new SecuritySignalsAdminQueryRequestDTO(
+    signalType: 'login.failed',
+    severity: SecuritySignalSeverityEnum::WARNING->value,
+));
 foreach ($signals->items as $event) {
     echo "Security: {$event->signalType} from {$event->ipAddress} ({$event->severity})\n";
 }
