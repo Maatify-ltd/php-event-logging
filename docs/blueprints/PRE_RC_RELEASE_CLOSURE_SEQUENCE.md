@@ -121,6 +121,7 @@ Only after Phases A–E are complete, perform the final exact-state release-read
 Required checks include all applicable package gates at that future exact head, including:
 
 - every gate of the [gate table](../../TESTING_STRATEGY.md#gates) that applies before a release, with Integration on real MySQL 8.0 and 8.4 with the supported PHP versions, and on real MariaDB 11.4, 11.8 and 12.3;
+- lowest-dependency verification, as [Dependency and PHP versions](../../TESTING_STRATEGY.md#dependency-and-php-versions) describes it;
 - [Release Artifact Verification](../../TESTING_STRATEGY.md#release-artifact-verification), including the review by the Lead, as the pinned CI Workflow Standard §2.5 requires;
 - the Mandatory Pre-Release Strict Lead Acceptance of the pinned AI Collaboration Workflow §13.1.2;
 - for the first Stable release, its gate in the pinned Library Presentation Standard §14.1;
