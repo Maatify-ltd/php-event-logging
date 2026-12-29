@@ -1,11 +1,11 @@
 # Pre-RC Release Closure Sequence
 
-- **Status:** Active Release-Closure Program Definition
+- **Status:** Completed Release-Closure Program. It also owns the gate list of a release
 - **Package:** `maatify/php-event-logging`
-- **Current lifecycle:** Development / Pre-Stable, preparing `1.0.0-rc.1`
-- **Current active phase:** Phase F — Final Release Readiness Certification
+- **Current lifecycle:** Pre-Stable. `1.0.0-rc.1` was published on 2026-12-29
+- **Current active phase:** None. Phases A to F are complete
 
-> This document defines the mandatory work before the first release. It exists so a future Lead session can continue the release-closure program without reconstructing the intended order from chat history.
+> This document defined the mandatory work before the first release, which is finished. Phase F stays the list of the gates that a release passes.
 
 ---
 
@@ -116,6 +116,8 @@ Explicit future-release scope may remain only when it is intentionally classifie
 
 ### Phase F — Final Release Readiness Certification
 
+**Complete for `1.0.0-rc.1`.** The release was qualified and published on 2026-12-29 from commit `21bfa5a30844206aaa3453f6e04a834017334b59`, and [PR #109](https://github.com/Maatify-ltd/php-event-logging/pull/109) holds the evidence. A later release repeats the checks of this phase on its own exact state.
+
 Only after Phases A–E are complete, perform the final exact-state release-readiness review.
 
 Required checks include all applicable package gates at that future exact head, including:
@@ -154,8 +156,8 @@ Recommended sequence from the live repository state at execution time:
 3. Fresh Standards Review/Remediation (Phase C) — complete;
 4. Roadmap/Deferred Commitment Closure (Phase D) — complete;
 5. Current-Release Scope Closure Audit (Phase E) — complete;
-6. run Final Release Readiness Certification;
-7. request Owner release authorization separately.
+6. Final Release Readiness Certification — complete for `1.0.0-rc.1`;
+7. Owner release authorization — given for `1.0.0-rc.1`, and requested separately for each later release.
 
 The merge of PR #23, or of any later Work Unit, into `main` does **not** satisfy Phase F and does not authorize an RC/Stable release. The later release-closure phases start from whatever exact live `main` state exists at that time.
 

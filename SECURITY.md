@@ -5,7 +5,7 @@
 
 ## Supported Versions
 
-This policy belongs to `1.0.0-rc.1`, a release candidate of `maatify/php-event-logging`. A release candidate does not establish a supported Stable release line. At the qualification of this version, no Stable release had been published.
+This policy belongs to `1.0.0-rc.1`, a release candidate of `maatify/php-event-logging`. It was published on 2026-12-29. A release candidate does not establish a supported Stable release line, and no Stable release has been published.
 
 ---
 

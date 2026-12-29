@@ -3,7 +3,7 @@
 This document lists every Markdown file that the package owns and what each one is for. Update it in the same pull request that adds, removes or changes the role of a document.
 
 - **Current:** needed to understand, use, operate, test, secure or maintain the package.
-- **Future:** holds approved work that is not implemented and has no other home.
+- **Future:** holds approved work that is not implemented and has no other home. No document has this role now.
 
 | Path | Role | What it owns |
 |---|---|---|
@@ -53,7 +53,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-025-EXTRA-SECRET-KEYS.md` | Current | Names of secrets that a host adds |
 | `./docs/decisions/EL-DEC-026-SQUASH-EVERY-MERGE.md` | Current | Every merge into `main` is a squash merge |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
-| `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Future | The mandatory work before the first release |
+| `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Current | The finished work before the first release, and the gate list of a release |
 
 ## Before a document is deleted
 
@@ -66,9 +66,9 @@ Git keeps the deleted files, so this inventory does not list them.
 
 ### Release closure sequence
 
-It stays, and publishing a release does not retire it. When the release closure is finished, its retirement is assessed. It can be deleted only after its lasting rules, decisions and remaining commitments have another owner. These documents depend on it today:
+The release closure is finished, and the sequence stays. It can be deleted only after its lasting rules, decisions and remaining commitments have another owner. These documents depend on it today:
 
-- the [testing strategy](../../TESTING_STRATEGY.md#before-the-first-release) leaves the full list of the release gate to it;
+- the [testing strategy](../../TESTING_STRATEGY.md#before-a-release) leaves the full list of the release gate to it;
 - [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) and [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) leave the progress of the required work to it;
 - EL-DEC-003 and EL-DEC-004 name it as mandatory;
 - [`AGENTS.md`](https://github.com/Maatify-ltd/php-event-logging/blob/main/AGENTS.md) §2 names the blueprints as the source of the order and state of the remaining work, and the [Decision Index](../decisions/DECISIONS_INDEX.md) names this sequence as the owner of the progress of EL-DEC-009 and EL-DEC-017.

@@ -9,12 +9,16 @@
 </picture>
 
 [![Status](https://img.shields.io/badge/Status-Release%20Candidate-blue)](CHANGELOG.md)
-[![Version](https://img.shields.io/badge/Version-1.0.0--rc.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.0.0--rc.1-blue)](https://packagist.org/packages/maatify/php-event-logging#1.0.0-rc.1)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Level%20Max-4E8CAE)](phpstan.neon)
 
+[![Packagist](https://img.shields.io/badge/Packagist-maatify%2Fphp--event--logging-F28D1A)](https://packagist.org/packages/maatify/php-event-logging)
+[![Monthly Downloads](https://img.shields.io/packagist/dm/maatify/php-event-logging?label=Monthly%20Downloads)](https://packagist.org/packages/maatify/php-event-logging/stats)
+[![Total Downloads](https://img.shields.io/packagist/dt/maatify/php-event-logging?label=Total%20Downloads)](https://packagist.org/packages/maatify/php-event-logging/stats)
 [![Maatify Ecosystem](https://img.shields.io/badge/Maatify-Ecosystem-blueviolet)](https://github.com/Maatify-ltd)
+[![Install](https://img.shields.io/badge/composer%20require-maatify%2Fphp--event--logging%3A1.0.0--rc.1-informational)](#-installation)
 
 [![Usage Guide](https://img.shields.io/badge/Usage-Guide-blue)](docs/guides/USAGE_GUIDE.md)
 [![Examples](https://img.shields.io/badge/Examples-View-blue)](examples/)
@@ -23,7 +27,7 @@
 [![Security Policy](https://img.shields.io/badge/Security-Policy-blue)](SECURITY.md)
 [![Contributing Guide](https://img.shields.io/badge/Contributing-Guide-blue)](CONTRIBUTING.md)
 
-**Release:** `1.0.0-rc.1`, a release candidate of the first version. **Publication state at qualification:** not published. [Packagist](https://packagist.org/packages/maatify/php-event-logging) shows the published versions.
+**Release:** `1.0.0-rc.1`, a release candidate of the first version, published on [Packagist](https://packagist.org/packages/maatify/php-event-logging) on 2026-12-29. It is not a Stable release.
 
 `maatify/php-event-logging` is a framework-agnostic PHP library. It records events in six separate logging domains, stores them in MySQL or MariaDB and reads them back for administrators, exports and investigations.
 
@@ -66,7 +70,7 @@ To install this version in your application:
 composer require maatify/php-event-logging:1.0.0-rc.1
 ```
 
-The command works after `1.0.0-rc.1` is published on [Packagist](https://packagist.org/packages/maatify/php-event-logging). A release candidate can still change before `1.0.0`, so test it before you store production data.
+A release candidate can still change before `1.0.0`, so test it before you store production data.
 
 The package is proprietary. The [license](#-license) is free, but you need written authorization before you use the package.
 
