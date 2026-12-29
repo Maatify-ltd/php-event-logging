@@ -246,7 +246,9 @@ class UrlSanitizerTest extends TestCase
             UrlSanitizer::sanitize('https://h/?to=' . urlencode('https://u:p@h/?a=b@c') . '&mail=a@b'),
         );
         $this->assertSame('https://h/?' . urlencode('https://[redacted]@h') . '=', UrlSanitizer::sanitize('https://h/?https://u:p@h'));
-        $this->assertSame('https://h/?to=' . urlencode('https://h?mail=a@b'), UrlSanitizer::sanitize('https://h/?to=https://h%3Fmail=a@b'));
+        foreach (['https://h?mail=a@b', 'https://h#a@b', 'https://h/a@b'] as $withoutCredentials) {
+            $this->assertSame('https://h/?to=' . urlencode($withoutCredentials), UrlSanitizer::sanitize('https://h/?to=' . urlencode($withoutCredentials)));
+        }
     }
 
     public function testAUrlThatIsTooLongForTheLimitsOfTheHostIsDropped(): void
