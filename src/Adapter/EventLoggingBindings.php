@@ -92,15 +92,18 @@ final class EventLoggingBindings
      *
      * A closure throws `LogicException` when it receives anything without a `get()` method.
      *
+     * @param list<string> $extraSecretKeys Passed to {@see EventLoggingProviderFactory::createDefault()}, which rejects an
+     *     invalid name when the container builds the recorders.
      * @return array<class-string, callable(mixed): object>
      */
-    public static function definitions(): array
+    public static function definitions(array $extraSecretKeys = []): array
     {
         return [
             EventLoggingProvider::class => static fn($container): EventLoggingProvider => EventLoggingProviderFactory::createDefault(
                 self::pdo($container),
                 self::clock($container),
                 self::optionalLogger($container),
+                $extraSecretKeys,
             ),
             AuthoritativeAuditRecorder::class => static fn($container): AuthoritativeAuditRecorder => self::provider($container)->authoritativeAudit(),
             AuditTrailRecorder::class => static fn($container): AuditTrailRecorder => self::provider($container)->auditTrail(),

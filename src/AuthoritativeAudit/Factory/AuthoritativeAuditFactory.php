@@ -25,16 +25,21 @@ final class AuthoritativeAuditFactory
     /**
      * @param PDO $pdo Connection to write on. Use the one that holds the transaction of the audited change.
      * @param AuthoritativeAuditPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. A payload
+     *     with a key that contains one of them is rejected, whatever the policy says.
+     * @throws AuthoritativeAuditInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?AuthoritativeAuditPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): AuthoritativeAuditRecorder {
         return new AuthoritativeAuditRecorder(
             new AuthoritativeAuditOutboxWriterMysqlRepository($pdo),
             $clock,
             $policy,
+            $extraSecretKeys,
         );
     }
 

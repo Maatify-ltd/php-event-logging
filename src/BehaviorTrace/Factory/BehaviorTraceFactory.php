@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\BehaviorTrace\Factory;
 
+use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceInvalidArgumentException;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceAdminQueryMysqlRepository;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceArchiveMysqlRepository;
 use Maatify\EventLogging\BehaviorTrace\Repository\Mysql\BehaviorTraceQueryMysqlRepository;
@@ -24,14 +25,18 @@ final class BehaviorTraceFactory
      * @param LoggerInterface|null $psrLogger Receives the problems that the recorder does not throw. Without it they
      *     are not reported.
      * @param BehaviorTracePolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws BehaviorTraceInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
         ?BehaviorTracePolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): BehaviorTraceRecorder {
-        return new BehaviorTraceRecorder(new BehaviorTraceWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
+        return new BehaviorTraceRecorder(new BehaviorTraceWriterMysqlRepository($pdo), $clock, $psrLogger, $policy, $extraSecretKeys);
     }
 
     /**

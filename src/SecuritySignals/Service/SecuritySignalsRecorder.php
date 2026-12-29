@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\SecuritySignals\Service;
 
 use JsonException;
+use Maatify\EventLogging\Common\ExtraSecretKeys;
 use Maatify\EventLogging\Common\FailOpenReporter;
 use Maatify\EventLogging\Common\MetadataEncoder;
-use Maatify\EventLogging\Common\MetadataSanitizer;
+use Maatify\EventLogging\Common\MetadataRedactor;
 use Maatify\EventLogging\Common\RequestContext;
 use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\EventLogging\SecuritySignals\Command\RecordSecuritySignalCommand;
@@ -29,20 +30,27 @@ use Throwable;
 class SecuritySignalsRecorder
 {
     private readonly SecuritySignalsPolicyInterface $policy;
+    private readonly ExtraSecretKeys $extraSecretKeys;
     private FailOpenReporter $reporter;
     private RequestContext $requestContext;
 
     /**
      * @param LoggerInterface|null $fallbackLogger Receives failures and dropped data. Its own failures are ignored.
      * @param SecuritySignalsPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws SecuritySignalsInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public function __construct(
         private readonly SecuritySignalsWriterInterface $writer,
         private readonly ClockInterface $clock,
         ?LoggerInterface $fallbackLogger = null,
         ?SecuritySignalsPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ) {
         $this->policy = $policy ?? new SecuritySignalsDefaultPolicy();
+        $this->extraSecretKeys = ExtraSecretKeys::from($extraSecretKeys)
+            ?? throw new SecuritySignalsInvalidArgumentException(ExtraSecretKeys::RULE);
         $this->reporter = new FailOpenReporter($fallbackLogger);
         $this->requestContext = new RequestContext();
     }
@@ -143,7 +151,7 @@ class SecuritySignalsRecorder
             $metadata = '[]';
             if ($command->metadata !== null && $command->metadata !== []) {
                 try {
-                    $metadata = MetadataEncoder::encode(MetadataSanitizer::sanitize($command->metadata));
+                    $metadata = MetadataEncoder::encode(MetadataRedactor::redact($command->metadata, extra: $this->extraSecretKeys));
                     if (!$this->policy->validateMetadataSize($metadata)) {
                         $reporter->warning('SecuritySignals metadata exceeded limit. Dropping metadata.', [
                             'signal_type' => $safeSignalType,

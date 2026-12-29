@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\SecuritySignals\Factory;
 
+use Maatify\EventLogging\SecuritySignals\Exception\SecuritySignalsInvalidArgumentException;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsAdminQueryMysqlRepository;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsArchiveMysqlRepository;
 use Maatify\EventLogging\SecuritySignals\Repository\Mysql\SecuritySignalsQueryMysqlRepository;
@@ -24,14 +25,18 @@ final class SecuritySignalsFactory
      * @param LoggerInterface|null $psrLogger Receives the problems that the recorder does not throw. Without it they
      *     are not reported.
      * @param SecuritySignalsPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws SecuritySignalsInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
         ?SecuritySignalsPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): SecuritySignalsRecorder {
-        return new SecuritySignalsRecorder(new SecuritySignalsWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
+        return new SecuritySignalsRecorder(new SecuritySignalsWriterMysqlRepository($pdo), $clock, $psrLogger, $policy, $extraSecretKeys);
     }
 
     /**

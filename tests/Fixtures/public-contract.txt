@@ -1,5 +1,5 @@
 final class Adapter\EventLoggingBindings
-    static definitions(): array
+    static definitions(array $extraSecretKeys = []): array
 
 final readonly class AuditTrail\Command\RecordAuditTrailCommand
     public ?string $actorId
@@ -84,7 +84,7 @@ final class AuditTrail\Exception\AuditTrailInvalidArgumentException extends Maat
 final class AuditTrail\Exception\AuditTrailStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class AuditTrail\Factory\AuditTrailFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?AuditTrail\Service\AuditTrailPolicyInterface $policy = null): AuditTrail\Service\AuditTrailRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?AuditTrail\Service\AuditTrailPolicyInterface $policy = null, array $extraSecretKeys = []): AuditTrail\Service\AuditTrailRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): AuditTrail\Service\AuditTrailReader
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): AuditTrail\Service\AuditTrailArchiver
 
@@ -143,7 +143,7 @@ final readonly class AuditTrail\Service\AuditTrailReader : AuditTrail\Repository
     trend(AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class AuditTrail\Service\AuditTrailRecorder
-    __construct(AuditTrail\Repository\AuditTrailWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?AuditTrail\Service\AuditTrailPolicyInterface $policy = null)
+    __construct(AuditTrail\Repository\AuditTrailWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?AuditTrail\Service\AuditTrailPolicyInterface $policy = null, array $extraSecretKeys = [])
     withRequestContext(Common\RequestContext $context): static
     record(string $eventKey, AuditTrail\Enum\AuditTrailActorTypeEnum|string $actorType, string|int|float|bool|null $actorId, string $entityType, string|int|float|bool|null $entityId, ?string $subjectType = null, string|int|float|bool|null $subjectId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?string $referrerRouteName = null, ?string $referrerPath = null, ?string $referrerHost = null): void
     recordCommand(AuditTrail\Command\RecordAuditTrailCommand $command): void
@@ -236,7 +236,7 @@ final class AuthoritativeAudit\Exception\AuthoritativeAuditInvalidArgumentExcept
 final class AuthoritativeAudit\Exception\AuthoritativeAuditStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class AuthoritativeAudit\Factory\AuthoritativeAuditFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null): AuthoritativeAudit\Service\AuthoritativeAuditRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null, array $extraSecretKeys = []): AuthoritativeAudit\Service\AuthoritativeAuditRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): AuthoritativeAudit\Service\AuthoritativeAuditReader
     static createOutboxWorker(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?PDO $logPdo = null, int $maxAttempts = 10): AuthoritativeAudit\Service\AuthoritativeAuditOutboxWorker
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): AuthoritativeAudit\Service\AuthoritativeAuditArchiver
@@ -300,7 +300,7 @@ final readonly class AuthoritativeAudit\Service\AuthoritativeAuditReader : Autho
     trend(AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class AuthoritativeAudit\Service\AuthoritativeAuditRecorder
-    __construct(AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null)
+    __construct(AuthoritativeAudit\Repository\AuthoritativeAuditOutboxWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface $policy = null, array $extraSecretKeys = [])
     record(string $action, AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum|string $riskLevel, AuthoritativeAudit\Enum\AuthoritativeAuditActorTypeInterface|string $actorType, string|int|float|bool|null $actorId, string $targetType, string|int|float|bool|null $targetId, array $payload, string $correlationId): void
     recordCommand(AuthoritativeAudit\Command\RecordAuthoritativeAuditCommand $command): void
 
@@ -387,7 +387,7 @@ final class BehaviorTrace\Exception\BehaviorTraceInvalidArgumentException extend
 final class BehaviorTrace\Exception\BehaviorTraceStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class BehaviorTrace\Factory\BehaviorTraceFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?BehaviorTrace\Service\BehaviorTracePolicyInterface $policy = null): BehaviorTrace\Service\BehaviorTraceRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?BehaviorTrace\Service\BehaviorTracePolicyInterface $policy = null, array $extraSecretKeys = []): BehaviorTrace\Service\BehaviorTraceRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): BehaviorTrace\Service\BehaviorTraceReader
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): BehaviorTrace\Service\BehaviorTraceArchiver
 
@@ -446,7 +446,7 @@ final readonly class BehaviorTrace\Service\BehaviorTraceReader : BehaviorTrace\R
     trend(BehaviorTrace\Criteria\BehaviorTraceAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class BehaviorTrace\Service\BehaviorTraceRecorder
-    __construct(BehaviorTrace\Repository\BehaviorTraceWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?BehaviorTrace\Service\BehaviorTracePolicyInterface $policy = null)
+    __construct(BehaviorTrace\Repository\BehaviorTraceWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?BehaviorTrace\Service\BehaviorTracePolicyInterface $policy = null, array $extraSecretKeys = [])
     withRequestContext(Common\RequestContext $context): static
     record(string $action, BehaviorTrace\Enum\BehaviorTraceActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, ?string $entityType = null, string|int|float|bool|null $entityId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
     recordCommand(BehaviorTrace\Command\RecordBehaviorTraceCommand $command): void
@@ -620,7 +620,7 @@ final class DeliveryOperations\Exception\DeliveryOperationsInvalidArgumentExcept
 final class DeliveryOperations\Exception\DeliveryOperationsStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class DeliveryOperations\Factory\DeliveryOperationsFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null): DeliveryOperations\Service\DeliveryOperationsRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null, array $extraSecretKeys = []): DeliveryOperations\Service\DeliveryOperationsRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): DeliveryOperations\Service\DeliveryOperationsReader
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): DeliveryOperations\Service\DeliveryOperationsArchiver
     static createRetries(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, array $waits = [60,300,900,3600]): DeliveryOperations\Service\DeliveryOperationsRetries
@@ -680,7 +680,7 @@ final readonly class DeliveryOperations\Service\DeliveryOperationsReader : Deliv
     trend(DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class DeliveryOperations\Service\DeliveryOperationsRecorder
-    __construct(DeliveryOperations\Repository\DeliveryOperationsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null)
+    __construct(DeliveryOperations\Repository\DeliveryOperationsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DeliveryOperations\Service\DeliveryOperationsPolicyInterface $policy = null, array $extraSecretKeys = [])
     withRequestContext(Common\RequestContext $context): static
     record(DeliveryOperations\Enum\DeliveryChannelEnum|string $channel, DeliveryOperations\Enum\DeliveryOperationTypeEnum|string $operationType, DeliveryOperations\Enum\DeliveryStatusEnum|string $status, int $attemptNo = 0, DeliveryOperations\Enum\DeliveryActorTypeInterface|string|null $actorType = null, string|int|float|bool|null $actorId = null, ?string $targetType = null, string|int|float|bool|null $targetId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, string|int|float|bool|null $deliveryId = null, ?DateTimeImmutable $scheduledAt = null, ?DateTimeImmutable $completedAt = null, ?string $provider = null, ?string $providerMessageId = null, ?string $errorCode = null, ?string $errorMessage = null): void
     recordCommand(DeliveryOperations\Command\RecordDeliveryOperationCommand $command): void
@@ -786,7 +786,7 @@ final class DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentEx
 final class DiagnosticsTelemetry\Exception\DiagnosticsTelemetryStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class DiagnosticsTelemetry\Factory\DiagnosticsTelemetryFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null): DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null, array $extraSecretKeys = []): DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): DiagnosticsTelemetry\Service\DiagnosticsTelemetryArchiver
 
@@ -847,7 +847,7 @@ final readonly class DiagnosticsTelemetry\Service\DiagnosticsTelemetryReader : D
     trend(DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class DiagnosticsTelemetry\Service\DiagnosticsTelemetryRecorder
-    __construct(DiagnosticsTelemetry\Repository\DiagnosticsTelemetryWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null)
+    __construct(DiagnosticsTelemetry\Repository\DiagnosticsTelemetryWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?DiagnosticsTelemetry\Service\DiagnosticsTelemetryPolicyInterface $policy = null, array $extraSecretKeys = [])
     withRequestContext(Common\RequestContext $context): static
     record(string $eventKey, DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityInterface|string $severity, DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeInterface|string $actorType, string|int|float|bool|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null, ?int $durationMs = null): void
     recordCommand(DiagnosticsTelemetry\Command\RecordDiagnosticsTelemetryCommand $command): void
@@ -874,7 +874,7 @@ final readonly class Facade\EventReadingProvider
     deliveryOperations(): DeliveryOperations\Service\DeliveryOperationsReader
 
 final class Factory\EventLoggingProviderFactory
-    static createDefault(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null): Facade\EventLoggingProvider
+    static createDefault(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, array $extraSecretKeys = []): Facade\EventLoggingProvider
     static createReader(PDO $pdo): Facade\EventReadingProvider
 
 final readonly class SecuritySignals\Command\RecordSecuritySignalCommand
@@ -959,7 +959,7 @@ final class SecuritySignals\Exception\SecuritySignalsInvalidArgumentException ex
 final class SecuritySignals\Exception\SecuritySignalsStorageException extends Maatify\Exceptions\Exception\System\SystemMaatifyException : Exception\EventLoggingExceptionInterface
 
 final class SecuritySignals\Factory\SecuritySignalsFactory
-    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null): SecuritySignals\Service\SecuritySignalsRecorder
+    static create(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $psrLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null, array $extraSecretKeys = []): SecuritySignals\Service\SecuritySignalsRecorder
     static createReader(PDO $pdo, bool $includeArchive = false): SecuritySignals\Service\SecuritySignalsReader
     static createArchiver(PDO $pdo, Maatify\SharedCommon\Contracts\ClockInterface $clock): SecuritySignals\Service\SecuritySignalsArchiver
 
@@ -1020,7 +1020,7 @@ final readonly class SecuritySignals\Service\SecuritySignalsReader : SecuritySig
     trend(SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO $request, Common\Enum\TrendIntervalEnum $interval, DateTimeZone $timeZone): array
 
 class SecuritySignals\Service\SecuritySignalsRecorder
-    __construct(SecuritySignals\Repository\SecuritySignalsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null)
+    __construct(SecuritySignals\Repository\SecuritySignalsWriterInterface $writer, Maatify\SharedCommon\Contracts\ClockInterface $clock, ?Psr\Log\LoggerInterface $fallbackLogger = null, ?SecuritySignals\Service\SecuritySignalsPolicyInterface $policy = null, array $extraSecretKeys = [])
     withRequestContext(Common\RequestContext $context): static
     record(string $signalType, SecuritySignals\Enum\SecuritySignalSeverityEnum|string $severity, SecuritySignals\Enum\SecuritySignalActorTypeEnum|string $actorType, string|int|float|bool|null $actorId = null, ?array $metadata = null, ?string $correlationId = null, ?string $requestId = null, ?string $routeName = null, ?string $ipAddress = null, ?string $userAgent = null): void
     recordCommand(SecuritySignals\Command\RecordSecuritySignalCommand $command): void

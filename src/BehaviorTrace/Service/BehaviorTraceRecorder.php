@@ -10,9 +10,10 @@ use Maatify\EventLogging\BehaviorTrace\DTO\BehaviorTraceRecordDTO;
 use Maatify\EventLogging\BehaviorTrace\Enum\BehaviorTraceActorTypeInterface;
 use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceInvalidArgumentException;
 use Maatify\EventLogging\BehaviorTrace\Repository\BehaviorTraceWriterInterface;
+use Maatify\EventLogging\Common\ExtraSecretKeys;
 use Maatify\EventLogging\Common\FailOpenReporter;
 use Maatify\EventLogging\Common\MetadataEncoder;
-use Maatify\EventLogging\Common\MetadataSanitizer;
+use Maatify\EventLogging\Common\MetadataRedactor;
 use Maatify\EventLogging\Common\RequestContext;
 use Maatify\EventLogging\Common\TextLimiter;
 use Maatify\SharedCommon\Contracts\ClockInterface;
@@ -28,20 +29,27 @@ use Throwable;
 class BehaviorTraceRecorder
 {
     private readonly BehaviorTracePolicyInterface $policy;
+    private readonly ExtraSecretKeys $extraSecretKeys;
     private FailOpenReporter $reporter;
     private RequestContext $requestContext;
 
     /**
      * @param LoggerInterface|null $fallbackLogger Receives failures and dropped data. Its own failures are ignored.
      * @param BehaviorTracePolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws BehaviorTraceInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public function __construct(
         private readonly BehaviorTraceWriterInterface $writer,
         private readonly ClockInterface $clock,
         ?LoggerInterface $fallbackLogger = null,
         ?BehaviorTracePolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ) {
         $this->policy = $policy ?? new BehaviorTraceDefaultPolicy();
+        $this->extraSecretKeys = ExtraSecretKeys::from($extraSecretKeys)
+            ?? throw new BehaviorTraceInvalidArgumentException(ExtraSecretKeys::RULE);
         $this->reporter = new FailOpenReporter($fallbackLogger);
         $this->requestContext = new RequestContext();
     }
@@ -135,7 +143,7 @@ class BehaviorTraceRecorder
             $metadata = '{}';
             if ($command->metadata !== null && $command->metadata !== []) {
                 try {
-                    $metadata = MetadataEncoder::encode(MetadataSanitizer::sanitize($command->metadata));
+                    $metadata = MetadataEncoder::encode(MetadataRedactor::redact($command->metadata, extra: $this->extraSecretKeys));
                     if (!$this->policy->validateMetadataSize($metadata)) {
                         $reporter->warning('Behavior trace metadata exceeded limit. Dropping metadata.', [
                             'action' => $action,

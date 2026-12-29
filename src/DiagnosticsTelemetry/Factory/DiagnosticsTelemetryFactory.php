@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\DiagnosticsTelemetry\Factory;
 
+use Maatify\EventLogging\DiagnosticsTelemetry\Exception\DiagnosticsTelemetryInvalidArgumentException;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryAdminQueryMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryArchiveMysqlRepository;
 use Maatify\EventLogging\DiagnosticsTelemetry\Repository\Mysql\DiagnosticsTelemetryQueryMysqlRepository;
@@ -24,14 +25,18 @@ final class DiagnosticsTelemetryFactory
      * @param LoggerInterface|null $psrLogger Receives the problems that the recorder does not throw. Without it they
      *     are not reported.
      * @param DiagnosticsTelemetryPolicyInterface|null $policy Null uses the default policy.
+     * @param list<string> $extraSecretKeys Names of secrets in addition to those that the package recognizes. The metadata
+     *     value of a key that contains one of them is redacted.
+     * @throws DiagnosticsTelemetryInvalidArgumentException When a name is no text or has no letter or digit.
      */
     public static function create(
         PDO $pdo,
         ClockInterface $clock,
         ?LoggerInterface $psrLogger = null,
         ?DiagnosticsTelemetryPolicyInterface $policy = null,
+        array $extraSecretKeys = [],
     ): DiagnosticsTelemetryRecorder {
-        return new DiagnosticsTelemetryRecorder(new DiagnosticsTelemetryWriterMysqlRepository($pdo), $clock, $psrLogger, $policy);
+        return new DiagnosticsTelemetryRecorder(new DiagnosticsTelemetryWriterMysqlRepository($pdo), $clock, $psrLogger, $policy, $extraSecretKeys);
     }
 
     /**
