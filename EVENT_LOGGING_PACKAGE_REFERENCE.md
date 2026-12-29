@@ -532,7 +532,7 @@ Some of these columns have no index. The host decides who may run such a query o
 | `sortBy` | Only `occurred_at` is supported. Another key is replaced by it |
 | `sortDirection` | `ASC` or `DESC`, in any letter case. A missing or another value becomes `DESC` |
 
-`sortBy` and `sortDirection` fall back separately, so an unsupported key with `ASC` returns the oldest events first. A sort key of more than 64 characters, a direction of more than 4, and invalid UTF-8 are rejected. Events with the same time are ordered by `id DESC`.
+`sortBy` and `sortDirection` fall back separately, so an unsupported key with `ASC` returns the oldest events first. A sort key of more than 64 characters, a direction of more than 4, and invalid UTF-8 are rejected. Events with the same time are ordered by `id` in the same direction.
 
 ### Result
 

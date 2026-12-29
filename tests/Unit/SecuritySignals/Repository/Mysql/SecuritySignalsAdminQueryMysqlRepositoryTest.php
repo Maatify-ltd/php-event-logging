@@ -76,7 +76,7 @@ final class SecuritySignalsAdminQueryMysqlRepositoryTest extends TestCase
         $this->assertCount(1, $result->items);
         $this->assertSame('evt-5', $result->items[0]->eventId);
         $this->assertSame(['ok' => true], $result->items[0]->metadata);
-        $this->assertStringContainsString('ORDER BY `occurred_at` ASC, `id` DESC', $dataStatement->queryString);
+        $this->assertStringContainsString('ORDER BY `occurred_at` ASC, `id` ASC', $dataStatement->queryString);
         $this->assertSame(1, $dataStatement->boundValues[':__pagination_limit']);
         $this->assertSame(1, $dataStatement->boundValues[':__pagination_offset']);
     }

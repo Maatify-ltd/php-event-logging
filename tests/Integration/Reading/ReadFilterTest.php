@@ -165,6 +165,18 @@ final class ReadFilterTest extends TestCase
         $this->assertSame(['late', 'early'], $this->read($domain, 'AdminQuery', ['sortDirection' => 'DESC']));
     }
 
+    /** With one direction for both columns, the index on time and ID gives the order without a sort. */
+    #[DataProvider('domains')]
+    public function testEventsOfOneTimeFollowTheDirectionOfAnAdminPage(string $domain): void
+    {
+        $this->insert($domain, ['id' => 6, 'event_id' => 'first']);
+        $this->insert($domain, ['id' => 7, 'event_id' => 'second']);
+
+        $this->assertSame(['first', 'second'], $this->read($domain, 'AdminQuery', ['sortDirection' => 'asc']));
+        $this->assertSame(['second', 'first'], $this->read($domain, 'AdminQuery', ['sortDirection' => 'DESC']));
+        $this->assertSame(['second', 'first'], $this->read($domain, 'AdminQuery', []));
+    }
+
     /** @return iterable<string, array{string}> */
     public static function domains(): iterable
     {

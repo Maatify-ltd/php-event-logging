@@ -57,7 +57,7 @@ final class AuditTrailAdminQueryMysqlRepository implements AuditTrailAdminQueryI
 
         try {
             $descriptor = $this->descriptorBuilder->build($request);
-            $paginationConfig = $this->createPaginationConfig();
+            $paginationConfig = $this->createPaginationConfig($request->sortDirection);
 
             $result = $this->paginator->paginate(
                 $this->pdo,
@@ -105,7 +105,7 @@ final class AuditTrailAdminQueryMysqlRepository implements AuditTrailAdminQueryI
         }
     }
 
-    private function createPaginationConfig(): PaginationConfig
+    private function createPaginationConfig(?string $direction = null): PaginationConfig
     {
         return new PaginationConfig(
             sortWhitelist: new SortWhitelist([
@@ -115,7 +115,7 @@ final class AuditTrailAdminQueryMysqlRepository implements AuditTrailAdminQueryI
             defaultSortBy: 'occurred_at',
             defaultSortDirection: SortDirectionEnum::Desc,
             tieBreakerSortBy: 'id',
-            tieBreakerDirection: SortDirectionEnum::Desc,
+            tieBreakerDirection: EventTables::direction($direction),
             defaultPerPage: EventTables::DEFAULT_PER_PAGE,
             minPerPage: 1,
             maxPerPage: EventTables::MAX_PER_PAGE,
