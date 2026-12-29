@@ -316,7 +316,7 @@ A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 millisec
 The host must not pass secrets. The package recognizes them only by array key, including the keys of nested arrays. It does not inspect other values, free text or objects, although JSON encoding can include the properties of an object.
 
 - **The five fail-open domains** replace a value with `[redacted]` when its key contains `password`, `token`, `secret`, `key`, `authorization` or `cookie`, in any letter case, or names a one-time code or a session secret.
-- **AuthoritativeAudit** stores the payload as given. Its default policy rejects a payload when a key contains `password`, `secret` or `token`, in any letter case, when a key names a one-time code or a session secret, or when the arrays have more than 31 nested levels, as an array that contains itself always has.
+- **AuthoritativeAudit** stores the payload as given. Its default policy rejects a payload when a key contains `password`, `secret` or `token`, in any letter case, when a key names a one-time code or a session secret, or when the arrays have more than 31 nested levels, as an array that contains itself always has. The exception says which of these rules was broken. It names the key when that has up to 64 characters and only ASCII letters, digits, `_`, `.` and `-`, and it never contains a value. A policy of the host gives no such reason.
 
 #### Names of one-time codes and session secrets
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Tests\Regression;
 
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditDefaultPolicy;
+use Maatify\EventLogging\Common\MetadataSanitizer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,6 +37,44 @@ final class DocumentationSnippetTest extends TestCase
 
         $this->assertSame([], array_values(array_unique($missing)));
         $this->assertSame([], array_values(array_diff($imported, $used)), 'Unused imports');
+    }
+
+    /** The guide lists every value of every enum that a recorder accepts. */
+    public function testTheGuideListsTheValuesOfTheEnums(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $listed = [];
+        preg_match_all('/^\| `\w+` \| (\w+) \| `(\w+)` \| (`.+`) \|$/m', (string) file_get_contents("{$root}/docs/guides/USAGE_GUIDE.md"), $rows, PREG_SET_ORDER);
+        foreach ($rows as [, $domain, $enum, $values]) {
+            $listed["{$domain}/{$enum}"] = explode(', ', str_replace('`', '', $values));
+        }
+
+        $expected = [];
+        foreach (glob("{$root}/src/*/Enum/*Enum.php") ?: [] as $file) {
+            $enum = basename($file, '.php');
+            $domain = basename(dirname($file, 2));
+            $class = "Maatify\\EventLogging\\{$domain}\\Enum\\{$enum}";
+            if ($domain !== 'Common' && is_subclass_of($class, \BackedEnum::class)) {
+                $expected["{$domain}/{$enum}"] = array_map(static fn(\BackedEnum $case): string => (string) $case->value, $class::cases());
+            }
+        }
+
+        $this->assertEqualsCanonicalizing(array_keys($expected), array_keys($listed));
+        foreach ($expected as $enum => $values) {
+            $this->assertSame($values, $listed[$enum], $enum);
+        }
+    }
+
+    /** The section about problems names keys that are taken for a secret, and keys to use instead. */
+    public function testTheKeysOfTheGuideBehaveAsDescribed(): void
+    {
+        $this->assertSame(
+            ['keyword' => '[redacted]', 'search_text' => 'ali'],
+            MetadataSanitizer::sanitize(['keyword' => 'ali', 'search_text' => 'ali']),
+        );
+        $policy = new AuthoritativeAuditDefaultPolicy();
+        $this->assertFalse($policy->validatePayload(['password_changed' => true]));
+        $this->assertTrue($policy->validatePayload(['credentials_changed' => true]));
     }
 
     /** @return iterable<string, array{string}> */

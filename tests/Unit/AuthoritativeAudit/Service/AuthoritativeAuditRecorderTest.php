@@ -10,8 +10,10 @@ use Maatify\EventLogging\AuthoritativeAudit\Repository\AuthoritativeAuditOutboxW
 use Maatify\EventLogging\AuthoritativeAudit\DTO\AuthoritativeAuditOutboxWriteDTO;
 use Maatify\EventLogging\AuthoritativeAudit\Enum\AuthoritativeAuditRiskLevelEnum;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditStorageException;
+use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditDefaultPolicy;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditPolicyInterface;
 use Maatify\EventLogging\AuthoritativeAudit\Service\AuthoritativeAuditRecorder;
+use Maatify\EventLogging\Tests\Support\CyclicArrays;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -104,6 +106,59 @@ final class AuthoritativeAuditRecorderTest extends TestCase
             payload: ['password' => 'secret'], // Contains a secret, policy should reject
             correlationId: 'corr-123',
         );
+    }
+
+    /** @param array<mixed>|null $payload Null is an array that contains itself, which PHPUnit cannot show. */
+    #[DataProvider('rejectedPayloads')]
+    public function testARejectedPayloadNamesItsReason(?array $payload, string $reason): void
+    {
+        $payload ??= CyclicArrays::tree();
+        $writer = $this->createMock(AuthoritativeAuditOutboxWriterInterface::class);
+        $writer->expects($this->never())->method('write');
+
+        try {
+            (new AuthoritativeAuditRecorder($writer, new FixedClock()))->record('action', 'HIGH', 'admin', 1, 'user', 2, $payload, 'correlation');
+            $this->fail('The payload was accepted.');
+        } catch (AuthoritativeAuditInvalidArgumentException $exception) {
+            $this->assertSame("The policy rejected the authoritative audit payload: {$reason}", $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array<mixed>|null, string}> */
+    public static function rejectedPayloads(): iterable
+    {
+        $secret = ' looks like the name of a secret. Leave secrets out, and give other data another key.';
+        yield 'a flag' => [['role' => 'editor', 'password_changed' => true], 'the key "password_changed"' . $secret];
+        yield 'nested, after an accepted array' => [['a' => ['b' => 1], 'c' => [['otp' => 'hidden-value']]], 'the key "otp"' . $secret];
+        yield 'every plain character' => [['Az09_.-token' => 'hidden-value'], 'the key "Az09_.-token"' . $secret];
+        yield 'longest name' => [[str_repeat('a', 59) . 'token' => 1], 'the key "' . str_repeat('a', 59) . 'token"' . $secret];
+        yield 'too long for a name' => [[str_repeat('a', 60) . 'token' => 1], 'one of its keys' . $secret];
+        yield 'data in the key' => [['token of person@example.com' => 1], 'one of its keys' . $secret];
+        yield 'data before a plain name' => [["person@example.com\ntoken" => 1], 'one of its keys' . $secret];
+        yield 'new line at the end' => [["token\n" => 1], 'one of its keys' . $secret];
+        yield 'too deep' => [null, 'it has more than 31 nested levels or contains itself.'];
+    }
+
+    public function testAnotherPolicyGivesNoReason(): void
+    {
+        $extended = new class extends AuthoritativeAuditDefaultPolicy {
+            public function validatePayload(array $payload): bool
+            {
+                return false;
+            }
+        };
+        $own = $this->createStub(AuthoritativeAuditPolicyInterface::class);
+        $own->method('validatePayload')->willReturn(false);
+
+        foreach ([$extended, $own] as $policy) {
+            $recorder = new AuthoritativeAuditRecorder($this->createStub(AuthoritativeAuditOutboxWriterInterface::class), new FixedClock(), $policy);
+            try {
+                $recorder->record('action', 'HIGH', 'admin', 1, 'user', 2, ['password' => 'hidden-value'], 'correlation');
+                $this->fail('The payload was accepted.');
+            } catch (AuthoritativeAuditInvalidArgumentException $exception) {
+                $this->assertSame('The policy rejected the authoritative audit payload.', $exception->getMessage());
+            }
+        }
     }
 
     public function testStorageFailureThrowsStorageException(): void
