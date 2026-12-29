@@ -97,8 +97,10 @@ final class PackageReferenceTest extends TestCase
     private static function table(string $heading): array
     {
         $text = (string) file_get_contents(dirname(__DIR__, 2) . '/EVENT_LOGGING_PACKAGE_REFERENCE.md');
-        self::assertSame(1, preg_match('/^#+ ' . preg_quote($heading, '/') . '\n(.*?)(?=^#|\z)/ms', $text, $section), $heading);
-        self::assertSame(1, preg_match('/^\|[-|]+\|\n((?:^\|.*\n)+)/m', $section[1], $rows), $heading);
+        if (preg_match('/^#+ ' . preg_quote($heading, '/') . '\n(.*?)(?=^#|\z)/ms', $text, $section) !== 1
+            || preg_match('/^\|[-|]+\|\n((?:^\|.*\n)+)/m', $section[1], $rows) !== 1) {
+            self::fail("No table under the heading {$heading}");
+        }
 
         $table = [];
         foreach (explode("\n", trim($rows[1])) as $row) {
