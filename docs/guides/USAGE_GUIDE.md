@@ -4,6 +4,8 @@ This guide shows how to use `maatify/php-event-logging` in a host application. T
 
 ## Quick start
 
+The package is proprietary. The [license](../../LICENSE) is free, but you need written authorization before you use it. Request it from [support@maatify.dev](mailto:support@maatify.dev).
+
 You need PHP 8.4 or later with `pdo_mysql`, `mbstring`, `dom` and `xmlwriter`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later. Only the development tools that come with the repository need `dom` and `xmlwriter`, which some systems have in a package such as `php-xml`. If another extension is missing, `composer install` names it.
 
 **1. Get the package.** No version has been released yet, so use its repository:
@@ -138,7 +140,7 @@ You need:
 
 ## Install
 
-Run this in the directory of your own application:
+Make sure that you have the [license](../../LICENSE), which the [quick start](#quick-start) explains. Then run this in the directory of your own application:
 
 ```bash
 composer require maatify/php-event-logging:dev-main
@@ -164,14 +166,17 @@ A recorder stores the events of one domain. The provider gives you all six:
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\SharedCommon\Infrastructure\SystemClock;
 
+$clock = new SystemClock(new DateTimeZone('UTC'));
 $provider = EventLoggingProviderFactory::createDefault(
     $pdo,
-    new SystemClock(new DateTimeZone('UTC')),
+    $clock,
     $psrLogger, // Optional. AuthoritativeAudit never uses it.
 );
 
 $auditTrail = $provider->auditTrail();
 ```
+
+`$pdo` is your database connection, and `$psrLogger` the PSR-3 logger of your application, or null. The [quick start](#quick-start) shows how to create both. The later sections use `$pdo`, `$clock`, `$psrLogger` and `$provider` from here. When you put several blocks into one file, write each `use` line only once, at the top.
 
 If you need only one domain, or your own policy, use that domain's factory, such as `AuditTrailFactory::create($pdo, $clock, $psrLogger, $policy)`. You can also construct the recorder and its storage class yourself, as example 02 does.
 
@@ -248,7 +253,7 @@ A key counts when it contains one of the names. Letter case and separators make 
 
 ## Record an authoritative audit event
 
-Record the event in the same transaction as the change, on the same connection:
+Record the event in the same transaction as the change, on the same connection. `$correlationId` connects all events of one operation, also in other domains. If your application has no such ID yet, create one at the start of the request, such as with `bin2hex(random_bytes(16))`:
 
 ```php
 $pdo->beginTransaction();
@@ -321,7 +326,7 @@ $provider->auditTrail()->record(
 
 An ID can be an integer or text, such as a UUID. It is stored and returned as text, and letter case counts, so always write an ID in the same form. The [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#host-identifiers) has the exact rules.
 
-Each domain has its own arguments, which examples 04 to 08 show. They follow [one order](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#argument-order). Name the arguments, as here, because several of them have the same type. `recordCommand()` accepts the same data as a command object. A command validates its data when you create it, so creating an invalid command throws, but `record()` does not.
+Each domain has its own arguments. Examples 04 to 08 show the most common ones, and the [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#arguments-of-record) lists all of them, with those that are required. Name the arguments, as here, because several of them have the same type. `recordCommand()` accepts the same data as a command object. A command validates its data when you create it, so creating an invalid command throws, but `record()` does not.
 
 **Result:** One event is stored with a generated event ID and the time of the clock.
 
@@ -453,7 +458,7 @@ try {
 $page = $events->auditTrail()->paginate($request);
 ```
 
-**Result:** `$page->items` holds the events, newest first. `$page->filtered`, `$page->totalPages`, `$page->hasNext` and `$page->hasPrevious` describe the pages. The result can be passed to `json_encode()`.
+**Result:** `$page->items` holds the events, newest first. Each event has [these fields](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#fields-of-an-event), such as `$event->eventKey` and `$event->occurredAt`. In AuthoritativeAudit, the payload is in `$event->changes`. `$page->filtered`, `$page->totalPages`, `$page->hasNext` and `$page->hasPrevious` describe the pages. The result can be passed to `json_encode()`.
 
 **Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
 
@@ -528,7 +533,20 @@ foreach ($events->behaviorTrace()->read($cursor, limit: 1000) as $event) {
 }
 ```
 
-**Boundary:** `read()` queries the database while you iterate, so keep the whole loop inside your error handling.
+To save the cursor, store it as JSON. To continue later, create it again from the same values:
+
+```php
+use Maatify\EventLogging\BehaviorTrace\Criteria\BehaviorTraceCursorDTO;
+
+$json = json_encode($cursor, JSON_THROW_ON_ERROR); // Store this text
+
+$saved = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+$cursor = $saved === null ? null : new BehaviorTraceCursorDTO(new DateTimeImmutable($saved['lastOccurredAt']), $saved['lastId']);
+```
+
+If you store the time in another way, keep its microseconds. Without them, events are returned again.
+
+**Boundary:** `read()` queries the database while you iterate, so keep the whole loop inside your error handling. You can iterate its result only once.
 
 ### Read while events are being written
 
@@ -596,7 +614,7 @@ To find a mistake in the filters, log the message of `{Domain}AdminQueryInvalidA
 
 ### Show the result
 
-`json_encode($page)` gives the events and the numbers of the pages in [this order](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#result). The times are in ISO 8601 with their offset, so your screen can show them in the time zone of the user.
+`json_encode($page)` gives the events with [their fields](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#fields-of-an-event), and the numbers of the pages in [this order](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#result). The times are in ISO 8601 with their offset, so your screen can show them in the time zone of the user.
 
 - **Escape every value in HTML.** Many of them come from the visitors of your application, such as the user agent.
 - **Send only what the screen needs.** Depending on the domain, an event also has the IP address, the user agent and metadata or a payload, which can be personal data.
@@ -658,7 +676,7 @@ try {
 
 ## Retry failed deliveries
 
-The package tells you when to try a delivery again, and you send it. Choose an ID for each delivery and record it with every event. To queue a delivery, record it as attempt 0 with the time at which it is due:
+The package tells you when to try a delivery again, and you send it. Choose an ID for each delivery and record it with every event. To queue a delivery, record it with the status `RETRYING` as attempt 0, and with the time at which it is due. The job below does not send a delivery that you record as `QUEUED`:
 
 ```php
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
@@ -672,6 +690,7 @@ Then run this regularly, such as every minute from cron:
 ```php
 use Maatify\EventLogging\DeliveryOperations\Factory\DeliveryOperationsFactory;
 
+$recorder = DeliveryOperationsFactory::create($pdo, $clock, $psrLogger);
 $retries = DeliveryOperationsFactory::createRetries($pdo, $clock);
 
 foreach ($retries->claimDue() as $delivery) {
@@ -806,6 +825,7 @@ First pass a [PSR-3 logger](#notice-lost-events). Without it, the five domains o
 
 | What you see | Cause | What to do |
 |---|---|---|
+| `PDOException` when you create the connection, such as `Access denied`, `Unknown database` or `Connection refused` | The data of the connection is wrong, or the database does not run | Check the host, port, database name, user and password in `new PDO(...)`. Try the same values with the `mysql` command |
 | Nothing is stored, and there is no error | The recorder never throws, and you passed no logger | Pass a logger, and read what it receives |
 | Nothing is stored, and the logger receives nothing | Your application rolled back the transaction in which it recorded the event | Record the event after the rollback, or outside the transaction. An AuthoritativeAudit event must disappear together with its change |
 | `sqlstate` is `42S02`, or a message says that a table does not exist | The database of this connection has no tables of the package | Apply [`basic-tables.sql`](../../schema/basic-tables.sql) to it |

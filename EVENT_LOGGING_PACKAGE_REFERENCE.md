@@ -153,9 +153,9 @@ The recorders call the sanitizers where section 6 says so. The host can also cal
 
 | Method | Result |
 |---|---|
-| `MetadataSanitizer::sanitize(array $metadata, array $sensitiveKeys = …)` | The array with `[redacted]` in place of every value whose key is sensitive, including keys of nested arrays. By default, these are the keys that the [five fail-open domains](#metadata-and-secrets) redact. The given array does not change. Throws `JsonException` when the arrays have more than 31 nested levels, as an array that contains itself always has, or more than 100,000 values. What is under a redacted key or in an object is not examined and does not count |
-| `UrlSanitizer::sanitize(string $url, array $sensitiveKeys = …)` | The URL without its fragment. Credentials and the values of sensitive query keys, including nested keys, become `[redacted]`. The rules for credentials are below. A key also matches with `_` in place of every dot, space and `[`, because PHP can turn them into it. Parameters end at `&` and at the characters of PHP's `arg_separator.input`, and are joined with `&`. The other parameters stay in their order, repeated ones included, and the query is encoded again. The rest of the path is not changed. A URL that cannot be parsed becomes `[redacted]` |
-| `UrlSanitizer::sanitizePath(string $url, array $sensitiveKeys = …)` | Only the path. The segment after a marker segment becomes `[redacted]`, and so do the credentials of a URL inside the path. Text in front of a URL can make all of it a path, and its host then stays |
+| `MetadataSanitizer::sanitize(array $metadata, ?array $sensitiveKeys = null)` | The array with `[redacted]` in place of every value whose key is sensitive, including keys of nested arrays. By default, these are the keys that the [five fail-open domains](#metadata-and-secrets) redact. The given array does not change. Throws `JsonException` when the arrays have more than 31 nested levels, as an array that contains itself always has, or more than 100,000 values. What is under a redacted key or in an object is not examined and does not count |
+| `UrlSanitizer::sanitize(string $url, ?array $sensitiveKeys = null)` | The URL without its fragment. Credentials and the values of sensitive query keys, including nested keys, become `[redacted]`. The rules for credentials are below. A key also matches with `_` in place of every dot, space and `[`, because PHP can turn them into it. Parameters end at `&` and at the characters of PHP's `arg_separator.input`, and are joined with `&`. The other parameters stay in their order, repeated ones included, and the query is encoded again. The rest of the path is not changed. A URL that cannot be parsed becomes `[redacted]` |
+| `UrlSanitizer::sanitizePath(string $url, ?array $sensitiveKeys = null)` | Only the path. The segment after a marker segment becomes `[redacted]`, and so do the credentials of a URL inside the path. Text in front of a URL can make all of it a path, and its host then stays |
 
 - Both URL methods look for `token`, `secret`, `password`, `key` and `signature` by default, and for the [names of one-time codes and session secrets](#names-of-one-time-codes-and-session-secrets) as a query key, a part of a nested one, or a whole path segment. They return `[redacted]` for a URL that PHP cannot parse, and remove blanks and control characters around the URL.
 - Credentials are the text between `://` and the last `@` before the next `/`, `?` or `#`. They and this `@` become `[redacted]@`. The URL can follow other text, or be in the path or the query of another one. In text such as `https://h or a@b`, all of `h or a` is therefore redacted. Without a scheme, `//` counts only at the start of the URL, or of the name or value of a parameter, also after blanks.
@@ -196,13 +196,15 @@ The host chooses the domain. No class routes an event by a domain name, and no d
 | `DeliveryOperationsFactory::createRetries(PDO $pdo, ClockInterface $clock, array $waits = [60, 300, 900, 3600])` | The [delivery retries](#delivery-retries) |
 | `EventLoggingBindings::definitions(array $extraSecretKeys = [])` | One closure per service, for a dependency injection container |
 | The constructor of the domain's MySQL writer in `Repository\Mysql`, with `PDO $pdo` as its only parameter | The writer alone, for a host that creates the recorder itself |
-| The recorder constructor | One recorder with a storage implementation chosen by the host |
+| The constructors of the domain's other public MySQL classes in `Repository\Mysql`, with `PDO $pdo, bool $includeArchive = false` | The implementation of one interface for reading alone, for a host that creates the [reader](#readers) itself |
+| `new {Domain}Recorder({Domain}WriterInterface $writer, ClockInterface $clock, ?LoggerInterface $fallbackLogger = null, ?{Domain}PolicyInterface $policy = null, array $extraSecretKeys = [])` | One recorder with a storage implementation chosen by the host. In AuthoritativeAudit, the writer is an `AuthoritativeAuditOutboxWriterInterface`, and there is no logger parameter |
+| `new EventLoggingProvider(…)`, `new EventReadingProvider(…)` | A provider of six recorders or readers that the host created, in the order of the accessors below. The parameters have the names of the accessors |
 
 `$extraSecretKeys` adds [names of secrets](#extra-secret-keys) of the host. It is the last parameter of the recorder constructors too.
 
 The accessors of both providers are `authoritativeAudit()`, `auditTrail()`, `securitySignals()`, `behaviorTrace()`, `diagnosticsTelemetry()` and `deliveryOperations()`.
 
-`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker and the delivery retries with their default settings, the six archivers, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
+`EventLoggingBindings::definitions()` covers both providers, the six recorders, the six readers, the outbox worker and the delivery retries with their default settings, the six archivers, and the cursor query, Admin Query and [report](#reports) interfaces of the six domains. All of them use the one `PDO` of the container. The readers use the interface entries of the container, and the reading provider uses its reader entries, so an entry that the host replaces takes effect in both. The readers do not include archived events. A host that wants them replaces the entry of the reader with that of the domain's factory, such as `AuditTrailFactory::createReader($pdo, includeArchive: true)`. The container must provide `PDO` and `Maatify\SharedCommon\Contracts\ClockInterface`. It may lack `Psr\Log\LoggerInterface` when its `has()` method reports that; a container without `has()` is always asked for the logger. An entry that is not a `LoggerInterface`, such as null, counts as a missing logger, without an error. Exceptions of the container reach the host unchanged. A closure that receives anything without a `get()` method throws `LogicException`.
 
 ### Readers
 
@@ -234,6 +236,25 @@ Every recorder has two methods with the same behavior: `record()` takes separate
 5. the request: `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`;
 6. the other fields of the domain: the referrer in AuditTrail, `durationMs` in DiagnosticsTelemetry, and `deliveryId`, the dates, the provider and the error in DeliveryOperations.
 
+### Arguments of `record()`
+
+The arguments of each domain, in their order. The command constructor has the same ones:
+
+| Domain | Required | Optional |
+|---|---|---|
+| AuthoritativeAudit | `action`, `riskLevel`, `actorType`, `actorId`, `targetType`, `targetId`, `payload`, `correlationId` | None |
+| AuditTrail | `eventKey`, `actorType`, `actorId`, `entityType`, `entityId` | `subjectType`, `subjectId`, `metadata`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `referrerRouteName`, `referrerPath`, `referrerHost` |
+| SecuritySignals | `signalType`, `severity`, `actorType` | `actorId`, `metadata`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent` |
+| BehaviorTrace | `action`, `actorType` | `actorId`, `entityType`, `entityId`, `metadata`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent` |
+| DiagnosticsTelemetry | `eventKey`, `severity`, `actorType` | `actorId`, `metadata`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `durationMs` |
+| DeliveryOperations | `channel`, `operationType`, `status` | `attemptNo`, `actorType`, `actorId`, `targetType`, `targetId`, `metadata`, `correlationId`, `requestId`, `deliveryId`, `scheduledAt`, `completedAt`, `provider`, `providerMessageId`, `errorCode`, `errorMessage` |
+
+- `actorId`, `entityId` and `targetId` can be null also where they are required, for an event without this ID. An ID is an integer or text. The other arguments are text, except those named here.
+- `metadata` and `payload` are arrays. `scheduledAt` and `completedAt` are `DateTimeImmutable`. `attemptNo` and `durationMs` are integers. An optional argument is null by default, and `attemptNo` is 0.
+- `riskLevel`, `channel`, `operationType`, `status`, and the `severity` and `actorType` of SecuritySignals and the `actorType` of AuditTrail also accept their [enum](#enum-values). The actor types of the other four domains, and the `severity` of DiagnosticsTelemetry, also accept an object of the domain's [interface](#13-extension-points). The enums of BehaviorTrace and DiagnosticsTelemetry are such objects.
+- `correlationId` connects the events of one operation, also across domains. The host creates it. `requestId` identifies one request.
+- In DeliveryOperations, `deliveryId` is the same for all events of one delivery, and the [retries](#delivery-retries) need it. `scheduledAt` is when the delivery is due, and `completedAt` when it ended. `provider` is the service that delivers, and `providerMessageId` its own ID for the message. `errorCode` and `errorMessage` say why an attempt failed.
+
 ### Request context
 
 `withRequestContext(RequestContext $context)` of the provider and of the five fail-open recorders returns a copy that adds request data to its events. The original does not change. All values of a `RequestContext` are optional:
@@ -246,7 +267,7 @@ Every recorder has two methods with the same behavior: `record()` takes separate
 
 - `record()` and `recordCommand()` use a value of the context when the event has null for it. Every other value of the event wins, also an empty text.
 - The values are cut, repaired and sanitized like those of an event, and the identifiers appear in failure reports in the same way.
-- A copy keeps the storage, clock, policy, logger and class of the recorder. A new context replaces an earlier one as a whole.
+- A copy keeps the storage, clock, policy, logger, extra secret keys and class of the recorder. A new context replaces an earlier one as a whole.
 - AuthoritativeAudit does not use a context. `withRequestContext()` of the provider keeps its recorder unchanged, and `correlationId` stays a required argument.
 
 ### Input rules
@@ -311,9 +332,27 @@ Under the default policies:
 | Severity | DiagnosticsTelemetry | Kept. Text is uppercased; the value of a severity object keeps its letter case |
 | Risk level | AuthoritativeAudit | Rejected. Only `LOW`, `MEDIUM`, `HIGH` and `CRITICAL` are supported, in any letter case |
 
-DeliveryOperations stores the channel, operation type and status as given. Its enums list common values and do not restrict text.
+DeliveryOperations stores the channel, operation type and status as given. Its [enums](#enum-values) list common values and do not restrict text.
 
 A DiagnosticsTelemetry duration that is negative or above 4,294,967,295 milliseconds is recorded as null and reported to the fallback logger. A DeliveryOperations attempt number above 4,294,967,295, or a date that the database does not accept, such as one whose UTC year is below 0 or above 9999, has no safe replacement, so the event is not stored.
+
+### Enum values
+
+The value of a case is also its name, except in `TrendIntervalEnum`, whose names are in capital letters:
+
+| Enum | Values |
+|---|---|
+| `AuthoritativeAuditRiskLevelEnum` | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `AuditTrailActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `SecuritySignalActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `SecuritySignalSeverityEnum` | `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `BehaviorTraceActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `DiagnosticsTelemetryActorTypeEnum` | `SYSTEM`, `ADMIN`, `USER`, `SERVICE`, `API_CLIENT`, `ANONYMOUS` |
+| `DiagnosticsTelemetrySeverityEnum` | `INFO`, `WARNING`, `ERROR`, `CRITICAL` |
+| `DeliveryChannelEnum` | `EMAIL`, `SMS`, `PUSH`, `WEBHOOK`, `QUEUE` |
+| `DeliveryOperationTypeEnum` | `NOTIFICATION`, `JOB`, `EXPORT`, `WEBHOOK_DISPATCH`, `IMPORT` |
+| `DeliveryStatusEnum` | `QUEUED`, `SENDING`, `SENT`, `DELIVERED`, `FAILED`, `RETRYING`, `FAILED_PERMANENT` |
+| `TrendIntervalEnum` | `hour`, `day`, `week`, `month` |
 
 ### Metadata and secrets
 
@@ -324,7 +363,7 @@ The host must not pass secrets. The package recognizes them only by array key, i
 
 #### Names of one-time codes and session secrets
 
-A key names such a secret when its last words are in this table. Words can be joined, or separated by any character that is not an ASCII letter or digit, or by letter case: `session_id`, `sessionId`, `SESSION-ID` and `sessionid` are the same. A number at the end is ignored.
+A key names such a secret when its last words are in this table. Words can be joined, or separated by any character that is not an ASCII letter or digit, or by letter case: `session_id`, `sessionId`, `SESSION-ID` and `sessionid` are the same. A number at the end is ignored. A word in front of the name must be separated from it: `user_otp` and `userOtp` are recognized, but `userotp` is not. Add such a key as an [extra secret key](#extra-secret-keys).
 
 | Secret | Last words of the key |
 |---|---|
@@ -335,7 +374,7 @@ A key names such a secret when its last words are in this table. Words can be jo
 
 - The plural counts too, except `sessions` and the names in the last row.
 - Words after the secret make another name: `otp_attempts`, `session_count` and `sessions_ended` are kept.
-- A boolean or null in metadata or in a payload is not a secret, so `require_otp => true` is kept.
+- A boolean or null is not a secret under a name of this table, so `require_otp => true` is kept. This does not apply to the words above the table: a key that contains `password`, `token` or `secret` counts with every value. The five fail-open domains redact `password_changed => true`, and AuthoritativeAudit rejects it. In the fail-open domains, the same is true for `key`, `authorization` and `cookie`.
 - `code` alone, and any other name, is not recognized.
 - A public reference to a session needs a name that is not in the table, such as `session_ref`.
 
@@ -426,8 +465,11 @@ A writer is an implementation of the domain's storage interface: `AuthoritativeA
 - Other text is compared with the collation of the shipped tables, `utf8mb4_unicode_ci`. It ignores letter case, accents and spaces at the end, so `admin` finds `ADMIN`. It also treats some other different characters as equal, such as two emoji, or a full-width and an ordinary letter, and it ignores some invisible characters. A result can therefore contain a value that differs from the filter.
 - To continue with older events, pass the time and ID of the last event as `cursorOccurredAt` and `cursorId`. A query with only one of them throws `{Domain}InvalidArgumentException`.
 - The default `limit` is 50. A limit below 1 becomes 1, and there is no upper limit.
+- Name the arguments of the query. Their order differs between the domains, and so does that of the [Admin Query request](#request).
 
-`{Domain}QueryInterface::read(?{Domain}CursorDTO $cursor, int $limit = 100)` returns events oldest first (`occurred_at ASC, id ASC`), starting after the cursor or at the oldest event. The query runs while the result is iterated, so a failure can also appear there.
+`{Domain}QueryInterface::read(?{Domain}CursorDTO $cursor, int $limit = 100)` returns events oldest first (`occurred_at ASC, id ASC`), starting after the cursor or at the oldest event. The query runs while the result is iterated, so a failure can also appear there. The result can be iterated only once. A limit below 1 becomes 1, and there is no upper limit.
+
+The cursor is the time and ID of the last event that was read: `new {Domain}CursorDTO(DateTimeImmutable $lastOccurredAt, int $lastId)`. To save it, keep both values, and the time with its microseconds. Without them, `read()` returns events again. A time whose UTC year is below 0 or above 9999 throws `{Domain}InvalidArgumentException`.
 
 ### Consistency of cursor reads
 
@@ -488,7 +530,7 @@ Some of these columns have no index. The host decides who may run such a query o
 | `page` | A missing, invalid or lower value becomes 1. A page after the last one returns the first |
 | `perPage` | A missing or invalid value becomes 20. Other values are limited to 1 to 200 |
 | `sortBy` | Only `occurred_at` is supported. Another key is replaced by it |
-| `sortDirection` | `ASC` or `DESC`. Another value becomes `DESC` |
+| `sortDirection` | `ASC` or `DESC`, in any letter case. A missing or another value becomes `DESC` |
 
 `sortBy` and `sortDirection` fall back separately, so an unsupported key with `ASC` returns the oldest events first. A sort key of more than 64 characters, a direction of more than 4, and invalid UTF-8 are rejected. Events with the same time are ordered by `id DESC`.
 
@@ -665,9 +707,28 @@ No field is mutable, and an event has no lifecycle of its own. The package never
 
 DTOs are immutable and implement `JsonSerializable`:
 
+- The JSON has the constructor parameters of the DTO as keys, in the same order. They are also its public properties.
 - Stored values are kept as they are.
 - Dates become ISO 8601 with microseconds and offset (`Y-m-d\TH:i:s.uP`), so a cursor can be rebuilt from them.
 - No labels, translations, HTML, links or other display fields are added.
+
+### Fields of an event
+
+A read method returns the `{Domain}ViewDTO` of the domain, with these fields in this order:
+
+| Class | Fields |
+|---|---|
+| `AuthoritativeAuditViewDTO` | `id`, `eventId`, `actorType`, `actorId`, `action`, `targetType`, `targetId`, `riskLevel`, `ipAddress`, `userAgent`, `correlationId`, `changes`, `occurredAt` |
+| `AuditTrailViewDTO` | `id`, `eventId`, `actorType`, `actorId`, `eventKey`, `entityType`, `entityId`, `subjectType`, `subjectId`, `referrerRouteName`, `referrerPath`, `referrerHost`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `metadata`, `occurredAt` |
+| `SecuritySignalsViewDTO` | `id`, `eventId`, `actorType`, `actorId`, `signalType`, `severity`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `metadata`, `occurredAt` |
+| `BehaviorTraceViewDTO` | `id`, `eventId`, `action`, `entityType`, `entityId`, `actorType`, `actorId`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `metadata`, `occurredAt` |
+| `DiagnosticsTelemetryViewDTO` | `id`, `eventId`, `eventKey`, `severity`, `actorType`, `actorId`, `correlationId`, `requestId`, `routeName`, `ipAddress`, `userAgent`, `durationMs`, `metadata`, `occurredAt` |
+| `DeliveryOperationsViewDTO` | `id`, `eventId`, `channel`, `operationType`, `actorType`, `actorId`, `targetType`, `targetId`, `status`, `attemptNo`, `deliveryId`, `scheduledAt`, `completedAt`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode`, `errorMessage`, `metadata`, `occurredAt` |
+| `AuthoritativeAuditOutboxWriteDTO` | `eventId`, `actorType`, `actorId`, `action`, `targetType`, `targetId`, `riskLevel`, `payload`, `correlationId`, `createdAt` |
+
+- `occurredAt`, `createdAt`, `scheduledAt` and `completedAt` are `DateTimeImmutable`. A read method returns them in UTC. `metadata`, `changes` and `payload` are arrays.
+- In an event that was read, a field is null when the event has no value for it. Only `metadata` is then an empty array, and `attemptNo` is 0. In AuthoritativeAudit, `ipAddress`, `userAgent`, `correlationId` and `changes` can be null as well, and `changes` is the payload.
+- A custom [writer](#writers) receives the last class of the table in AuthoritativeAudit, and in the other five domains `AuditTrailRecordDTO`, `SecuritySignalRecordDTO`, `BehaviorTraceRecordDTO`, `DiagnosticsTelemetryRecordDTO` or `DeliveryOperationRecordDTO`. These five have the fields of the view without `id`, and their `metadata` is JSON text.
 
 ## 11. Exceptions
 
@@ -694,7 +755,7 @@ The package supports MySQL from version 8.0 and MariaDB from version 11.4, as [E
 
 The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the collation `utf8mb4_bin`. All other text uses `utf8mb4_unicode_ci`.
 
-The archivers and the [delivery retries](#delivery-retries) name the indexes `idx_*_time` and `idx_delivery_ops_delivery` in their queries. Keep these indexes and their names, or these calls throw a storage exception.
+The archivers and the [delivery retries](#delivery-retries) name some indexes in their queries: `idx_auth_audit_log_time`, `idx_el_audit_trail_time`, `idx_el_security_signals_time`, `idx_el_behavior_trace_time`, `idx_diag_telemetry_time`, `idx_delivery_ops_time` and `idx_delivery_ops_delivery`. Keep these indexes and their names, or these calls throw a storage exception.
 
 A host can notice these differences between MariaDB and MySQL:
 

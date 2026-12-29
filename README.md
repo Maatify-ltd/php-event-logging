@@ -65,6 +65,8 @@ No version has been released yet. To try the package in your application, instal
 composer require maatify/php-event-logging:dev-main
 ```
 
+The package is proprietary. The [license](#-license) is free, but you need written authorization before you use the package.
+
 To try it without an application, follow the [quick start](docs/guides/USAGE_GUIDE.md#quick-start). It leads from the repository to a first event on your screen, with a complete script to copy. If you get stuck, see [when something does not work](docs/guides/USAGE_GUIDE.md#when-something-does-not-work).
 
 [`schema/basic-tables.sql`](schema/basic-tables.sql) creates the tables of all domains, and [separate files](schema/README.md) create those of single domains. The package does not run migrations.

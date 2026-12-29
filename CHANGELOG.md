@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+If you use the package for the first time, start with the [Usage Guide](docs/guides/USAGE_GUIDE.md). These entries say what is different from `maatify/event-logging` 1.0.0. Some also name a change for those who used an earlier state of the development branch.
+
 If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guide](docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md). It moves the tables as a whole, so you do not need the single `ALTER TABLE` statements below.
 
 ### Added
@@ -136,7 +138,6 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 
 ### Removed
 - Removed `createWriter()` and `createLogger()` from the six domain factories. To build a writer alone, call the constructor of its MySQL class, for example `new BehaviorTraceWriterMysqlRepository($pdo)`. `{Domain}Factory::create()` is unchanged.
-- Removed an earlier pagination wrapper that no version ever contained. Admin Query replaces it.
 
 ### Security
 - One-time codes and session secrets are recognized by the name of their key, such as `otp` or `session_id`. The five fail-open domains redact them, `UrlSanitizer` redacts them in queries and paths, and the default policy of `AuthoritativeAudit` rejects the payload.

@@ -13,7 +13,20 @@ You change the code first, test it, and then move the data while the application
 
 ## 2. Replace the package
 
-Both packages use the namespace `Maatify\EventLogging`, so Composer refuses to install them together. Remove the old one first:
+First, change every call of `record()` and of the command constructors to named arguments, while the old package is still installed. The names stay, but the order changes, and PHP does not report every wrong place:
+
+```php
+$auditTrail->record(
+    eventKey: 'customer.view',
+    actorType: 'ADMIN',
+    actorId: 15,
+    entityType: 'customer',
+    entityId: 42,
+    correlationId: $correlationId,
+);
+```
+
+Both packages use the namespace `Maatify\EventLogging`, so Composer refuses to install them together. Remove the old one, and then install the new one:
 
 ```bash
 composer remove maatify/event-logging
@@ -48,19 +61,7 @@ The namespace `Maatify\EventLogging` stays. `{Domain}` is one of `AuditTrail`, `
 
 ### Calls
 
-- **`record()` and the commands** keep the names of their arguments, but not the order. PHP does not report every wrong place. Use named arguments for every call, best before you replace the package:
-
-```php
-$auditTrail->record(
-    eventKey: 'customer.view',
-    actorType: 'ADMIN',
-    actorId: 15,
-    entityType: 'customer',
-    entityId: 42,
-    correlationId: $correlationId,
-);
-```
-
+- **`record()` and the commands** keep the names of their arguments, but not the order. The [first step](#2-replace-the-package) covers this.
 - **Actor, entity, subject and target IDs** are text when you read them: `42` became `'42'`, also in JSON. Change comparisons with `===` and typed properties. When you record or filter, you can still pass an integer.
 - **`createLogger()` and `createWriter()`** of the factories are gone. Call the constructor of the writer instead, such as `new AuditTrailWriterMysqlRepository($pdo)`.
 - **To read events,** use the [readers](USAGE_GUIDE.md#get-the-readers). The query repositories and `find()` still work, but those of BehaviorTrace and DiagnosticsTelemetry no longer take a policy.
