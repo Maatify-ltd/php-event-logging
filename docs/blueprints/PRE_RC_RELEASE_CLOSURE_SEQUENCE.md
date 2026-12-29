@@ -2,7 +2,7 @@
 
 - **Status:** Active Release-Closure Program Definition
 - **Package:** `maatify/php-event-logging`
-- **Current lifecycle:** Development / Pre-Stable
+- **Current lifecycle:** Development / Pre-Stable, preparing `1.0.0-rc.1`
 - **Current active phase:** Phase F — Final Release Readiness Certification
 
 > This document defines the mandatory work before the first release. It exists so a future Lead session can continue the release-closure program without reconstructing the intended order from chat history.
@@ -127,7 +127,7 @@ Required checks include all applicable package gates at that future exact head, 
 - for the first Stable release, its gate in the pinned Library Presentation Standard §14.1;
 - the CI Gate;
 - current documentation/runtime alignment;
-- release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
+- release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name the exact version of the release;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are set since 2026-12-28;
 - the protection of `main`. By the Owner's decision, it accepts since 2026-12-28 only squash merges of pull requests with a passing [`CI Gate`](../../TESTING_STRATEGY.md#gates), and no force push or deletion;
 - the `dev-` versions on Packagist. It offers one for every branch on GitHub, so only `main` and the branches of open pull requests may exist. This is so since 2026-12-28, when the old branches were deleted. GitHub deletes a branch when its pull request is merged;

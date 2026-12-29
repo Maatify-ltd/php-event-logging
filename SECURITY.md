@@ -5,7 +5,7 @@
 
 ## Supported Versions
 
-No Stable release of `maatify/php-event-logging` has been published yet. The project is in Development / Pre-Stable and currently has no supported Stable release line.
+This policy belongs to `1.0.0-rc.1`, a release candidate of `maatify/php-event-logging`. A release candidate does not establish a supported Stable release line. At the qualification of this version, no Stable release had been published.
 
 ---
 

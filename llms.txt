@@ -1,6 +1,6 @@
 # maatify/php-event-logging
 
-> A framework-agnostic PHP library that records audit, access, security, behavior, diagnostics and delivery events in six separate MySQL or MariaDB logging domains and reads them back. It is in development, and no version has been published yet.
+> A framework-agnostic PHP library that records audit, access, security, behavior, diagnostics and delivery events in six separate MySQL or MariaDB logging domains and reads them back. These documents describe `1.0.0-rc.1`, a release candidate.
 
 You are reading this as a consumer of the package. Only the documented public API is supported: something that is visible in the repository is not a contract for that reason alone. Do not rely on types marked `@internal`, undocumented behavior, tests, contributor files or engineering standards. If these documents do not support a claim, do not infer it from the source code.
 

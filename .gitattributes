@@ -7,3 +7,5 @@
 /.php-cs-fixer.dist.php export-ignore
 /AGENTS.md export-ignore
 /docs/php-engineering-standards export-ignore
+/docs/audits/DOCUMENTATION_INVENTORY.md export-ignore
+/docs/blueprints export-ignore

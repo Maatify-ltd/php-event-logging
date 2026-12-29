@@ -17,7 +17,7 @@ final class ReleaseArtifactVerifier
     public const string PACKAGE = 'maatify/php-event-logging';
 
     /** Files that stay in Git and must not reach a consumer. Everything else must be in both archives. */
-    private const string REPOSITORY_ONLY = '~^(?:\.agents/|\.claude/|\.github/|docs/php-engineering-standards/|(?:\.gitattributes|\.gitignore|\.php-cs-fixer\.dist\.php|AGENTS\.md)$)~D';
+    private const string REPOSITORY_ONLY = '~^(?:\.agents/|\.claude/|\.github/|docs/php-engineering-standards/|docs/blueprints/|docs/audits/DOCUMENTATION_INVENTORY\.md$|(?:\.gitattributes|\.gitignore|\.php-cs-fixer\.dist\.php|AGENTS\.md)$)~D';
 
     private const string PROHIBITED = '~(?:^|/)(?:\.env[^/]*|\.git|\.idea|\.vscode|\.DS_Store|\.phpunit[^/]*|\.phpstan[^/]*|vendor|node_modules|composer\.lock|auth\.json|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx|patch|tmp|log))(?:/|$)~iD';
 
