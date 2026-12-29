@@ -225,10 +225,78 @@ class UrlSanitizerTest extends TestCase
         $this->assertSame('https://[redacted]@h//x@y', UrlSanitizer::sanitize('https://user@h//x@y'));
     }
 
+    #[TestWith(['https://u:p@h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['//u:p@h/a', '//[redacted]@h/a', '/a'])]
+    #[TestWith([" \t\r\n\0\x1F\x7Fhttps://u:p@h/a \n\x7F", 'https://[redacted]@h/a', '/a'])]
+    #[TestWith([' //u:p@ss@h/a', '//[redacted]@h/a', '/a'])]
+    #[TestWith(['from https://u:p@ss@h/a', 'from https://[redacted]@h/a', 'from https://[redacted]@h/a'])]
+    #[TestWith(['/go/https://u@h/a/https://u@h', '/go/https://[redacted]@h/a/https://[redacted]@h', '/go/https://[redacted]@h/a/https://[redacted]@h'])]
+    #[TestWith(['https://h/go/https://u:p@h/token/x', 'https://h/go/https://[redacted]@h/token/x', '/go/https://[redacted]@h/token/[redacted]'])]
+    #[TestWith(['/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y'])]
+    #[TestWith(["\nhttps://u:p@h/a ?\t", 'https://[redacted]@h/a ', '/a '])]
+    #[TestWith(['https://h//x@y', 'https://h//x@y', '//x@y'])]
+    #[TestWith(['https://u:p@h//team@acme/a', 'https://[redacted]@h//team@acme/a', '//team@acme/a'])]
+    #[TestWith(['from //u:p@h/a', 'from //u:p@h/a', 'from //u:p@h/a'])]
+    #[TestWith(['Referer: https://u:p@h/a', 'Referer: https://[redacted]@h/a', ' https://[redacted]@h/a'])]
+    #[TestWith(['https://u:p%2F%3F%23%40w@h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['https://u:p%40h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['https://h or a@b/c', 'https://[redacted]@b/c', '/c'])]
+    #[TestWith(['/go/https%3A%2F%2Fu%3Ap%40h/x', '/go/https%3A%2F%2F[redacted]@h/x', '/go/https%3A%2F%2F[redacted]@h/x'])]
+    #[TestWith(['/go/https:%2f%2Fu:p@h/x@y', '/go/https:%2f%2F[redacted]@h/x@y', '/go/https:%2f%2F[redacted]@h/x@y'])]
+    #[TestWith(['/go/https%3A//u%3Ap%40h/x', '/go/https%3A//[redacted]@h/x', '/go/https%3A//[redacted]@h/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fu%253Ap%2540h/x', '/go/https%253A%252F%252F[redacted]@h/x', '/go/https%253A%252F%252F[redacted]@h/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fu%3Ap%252Fw%40h/x', '/go/https%3A%2F%2F[redacted]@h/x', '/go/https%3A%2F%2F[redacted]@h/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fh%23x@y/x', '/go/https%253A%252F%252Fh%23x@y/x', '/go/https%253A%252F%252Fh%23x@y/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fu%25252Fp@h/x', '/go/https%253A%252F%252F[redacted]@h/x', '/go/https%253A%252F%252F[redacted]@h/x'])]
+    #[TestWith(['/go/https://token.a@h/abc', '/go/https://[redacted]@h/abc', '/go/https://[redacted]@h/abc'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x'])]
+    public function testCredentialsAreFoundWhereverAUrlStarts(string $url, string $sanitized, string $path): void
+    {
+        $this->assertSame($sanitized, UrlSanitizer::sanitize($url));
+        $this->assertSame($path, UrlSanitizer::sanitizePath($url));
+    }
+
+    public function testCredentialsInTheUrlOfAParameterAreRedacted(): void
+    {
+        $this->assertSame(
+            'https://h/?to=' . urlencode('https://[redacted]@h/?a=b@c') . '&mail=a%40b',
+            UrlSanitizer::sanitize('https://h/?to=' . urlencode('https://u:p@h/?a=b@c') . '&mail=a@b'),
+        );
+        $this->assertSame('https://h/?' . urlencode('https://[redacted]@h') . '=', UrlSanitizer::sanitize('https://h/?https://u:p@h'));
+        foreach (['https://h?mail=a@b', 'https://h#a@b', 'https://h/a@b'] as $withoutCredentials) {
+            $this->assertSame('https://h/?to=' . urlencode($withoutCredentials), UrlSanitizer::sanitize('https://h/?to=' . urlencode($withoutCredentials)));
+        }
+    }
+
+    #[TestWith(['https://h/?https://u:p=w@h', 'https://h/?', 'https://[redacted]@h', '='])]
+    #[TestWith(['What? https://u:p=w@h/x', 'What?', ' https://[redacted]@h/x', '='])]
+    #[TestWith(['https://h/?to=https://u:p=w@h', 'https://h/?to=', 'https://[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=%20//u:p@h', 'https://h/?to=', ' //[redacted]@h', ''])]
+    #[TestWith(['https://h/?+//u:p@h', 'https://h/?', ' //[redacted]@h', '='])]
+    #[TestWith(['https://h/?%20//u:p@h=1', 'https://h/?', ' //[redacted]@h', '=1'])]
+    #[TestWith(['https://h/?+//u:token@k=abc', 'https://h/?', ' //[redacted]@k', '=abc'])]
+    #[TestWith(['https://h/?https:/%2Fu:token@k=https:%2F/u:p@h', 'https://h/?', 'https://[redacted]@k', '=https%3A%2F%2F%5Bredacted%5D%40h'])]
+    #[TestWith(['https://h/?https://u:token@k=abc', 'https://h/?', 'https://[redacted]@k', '=abc'])]
+    #[TestWith(['https://h/?https://u:p@token=abc', 'https://h/?', 'https://[redacted]@token', '=%5Bredacted%5D'])]
+    #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fk%23x%40y', 'https://h/?to=', 'https://i/?n=https%3A%2F%2Fk#x@y', ''])]
+    #[TestWith(['https://h/?to=%2F%2Fu%3Ap%40h', 'https://h/?to=', '//[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=/a//b@c', 'https://h/?to=', '/a//b@c', ''])]
+    #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fu%253Ap%2540h', 'https://h/?to=', 'https://i/?n=https%3A%2F%2F[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=https://i&mail=a@b', 'https://h/?to=', 'https://i', '&mail=a%40b'])]
+    public function testCredentialsInAParameterAreFoundHoweverTheyAreWritten(string $url, string $before, string $encoded, string $after): void
+    {
+        $this->assertSame($before . urlencode($encoded) . $after, UrlSanitizer::sanitize($url));
+    }
+
     public function testAUrlThatIsTooLongForTheLimitsOfTheHostIsDropped(): void
     {
         // PHP keeps a pattern as it compiled it first, so these settings have an effect only in a new process.
-        $this->assertSame('', self::sanitizeInNewProcess(['pcre.jit=0', 'pcre.backtrack_limit=1000'], 'https://user:password@' . str_repeat('h', 5000)));
+        $limits = ['pcre.jit=0', 'pcre.backtrack_limit=1000'];
+        $long = str_repeat('h', 5000);
+        $this->assertSame("https://[redacted]@$long", self::sanitizeInNewProcess($limits, "https://user:password@$long"));
+        $this->assertSame('', self::sanitizeInNewProcess($limits, 'https://' . str_repeat('p@', 5000) . 'h'));
     }
 
     public function testAWordAfterABracketIsAlsoAName(): void

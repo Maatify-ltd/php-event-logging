@@ -17,12 +17,24 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
  */
 interface DeliveryOperationsArchiveInterface
 {
-    /** @throws DeliveryOperationsStorageException */
+    /**
+     * Moves events to the archive table.
+     *
+     * @throws DeliveryOperationsStorageException
+     */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws DeliveryOperationsStorageException */
+    /**
+     * Permanently deletes events of the event table, without archiving them.
+     *
+     * @throws DeliveryOperationsStorageException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws DeliveryOperationsStorageException */
+    /**
+     * Permanently deletes events of the archive table.
+     *
+     * @throws DeliveryOperationsStorageException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 }

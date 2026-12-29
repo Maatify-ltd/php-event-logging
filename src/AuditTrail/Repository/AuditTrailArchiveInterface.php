@@ -17,12 +17,24 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
  */
 interface AuditTrailArchiveInterface
 {
-    /** @throws AuditTrailStorageException */
+    /**
+     * Moves events to the archive table.
+     *
+     * @throws AuditTrailStorageException
+     */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws AuditTrailStorageException */
+    /**
+     * Permanently deletes events of the event table, without archiving them.
+     *
+     * @throws AuditTrailStorageException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws AuditTrailStorageException */
+    /**
+     * Permanently deletes events of the archive table.
+     *
+     * @throws AuditTrailStorageException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 }

@@ -123,6 +123,12 @@ final class ExtraSecretKeysTest extends TestCase
         yield ['http:///iban/x', '[redacted]'];
         yield ['/iban/iban1/x', '/iban/[redacted]/[redacted]'];
         yield ['iban/1', 'iban/[redacted]'];
+        yield [' https://u:p@h/a/iban/x', '/a/iban/[redacted]'];
+        yield ['/x/https://iban:p@h/9', '/x/https://[redacted]@h/9'];
+        yield ['https://h//iban@x/y', '//iban@x/[redacted]'];
+        yield ['https://u:p@h//x@y/iban/1', '//x@y/iban/[redacted]'];
+        yield ['/go/https%3A%2F%2Fu%3Ap%40h/iban/1', '/go/https%3A%2F%2F[redacted]@h/iban/[redacted]'];
+        yield ['from https://u:p@h/iban/x', 'from https://[redacted]@h/iban/[redacted]'];
         yield ['', ''];
     }
 

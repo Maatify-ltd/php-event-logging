@@ -27,7 +27,8 @@ interface DeliveryOperationsRetryInterface
     public function due(DateTimeImmutable $now, int $limit): array;
 
     /**
-     * Stores the start of the next attempt, or the permanent failure when no attempt is left.
+     * Stores the start of the next attempt, or the permanent failure when no attempt is left. Only the permanent failure
+     * keeps the error of the last event.
      *
      * @param int $id Event that is the state of the delivery, as `due()` returned it.
      * @param DateTimeImmutable $until When the delivery is due again if no other event is recorded.

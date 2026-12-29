@@ -17,12 +17,24 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
  */
 interface BehaviorTraceArchiveInterface
 {
-    /** @throws BehaviorTraceStorageException */
+    /**
+     * Moves events to the archive table.
+     *
+     * @throws BehaviorTraceStorageException
+     */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws BehaviorTraceStorageException */
+    /**
+     * Permanently deletes events of the event table, without archiving them.
+     *
+     * @throws BehaviorTraceStorageException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws BehaviorTraceStorageException */
+    /**
+     * Permanently deletes events of the archive table.
+     *
+     * @throws BehaviorTraceStorageException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 }

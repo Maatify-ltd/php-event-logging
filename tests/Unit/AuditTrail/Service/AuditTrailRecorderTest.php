@@ -12,6 +12,7 @@ use Maatify\EventLogging\AuditTrail\Service\AuditTrailRecorder;
 use Maatify\EventLogging\Tests\Support\FixedClock;
 use Maatify\EventLogging\Tests\Support\SpyLogger;
 use Maatify\EventLogging\Tests\Support\ThrowingLogger;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -83,7 +84,9 @@ final class AuditTrailRecorderTest extends TestCase
         $this->assertEmpty($spyLogger->logs);
     }
 
-    public function testSanitizesReferrerPathBeforeWriterBoundary(): void
+    #[TestWith(['https://example.test/reset/token/abc123?next=/dashboard#fragment'])]
+    #[TestWith([' https://user:pass@example.test/reset/token/abc123'])]
+    public function testSanitizesReferrerPathBeforeWriterBoundary(string $referrer): void
     {
         $clock = new FixedClock();
         $writer = $this->createMock(AuditTrailWriterInterface::class);
@@ -100,7 +103,7 @@ final class AuditTrailRecorderTest extends TestCase
             actorId: null,
             entityType: 'account',
             entityId: null,
-            referrerPath: 'https://example.test/reset/token/abc123?next=/dashboard#fragment',
+            referrerPath: $referrer,
         );
     }
 

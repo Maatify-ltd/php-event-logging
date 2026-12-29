@@ -1,10 +1,12 @@
 <?php
 
-// This file must not declare strict_types. Its calls are those of a host that does not declare it either, so PHP
-// converts their arguments when a declared type allows it.
-
 namespace Maatify\EventLogging\Tests\Support;
 
+/**
+ * Calls the package like a host without `strict_types`, so PHP converts the arguments when a declared type allows it.
+ *
+ * This file must therefore not declare `strict_types`.
+ */
 final class WeakCaller
 {
     /**

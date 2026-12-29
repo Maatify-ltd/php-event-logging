@@ -139,6 +139,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 
 ### Security
 - One-time codes and session secrets are recognized by the name of their key, such as `otp` or `session_id`. The five fail-open domains redact them, `UrlSanitizer` redacts them in queries and paths, and the default policy of `AuthoritativeAudit` rejects the payload.
+- `UrlSanitizer` and the AuditTrail referrer path redact credentials also when a blank or other text precedes a URL with a scheme, or when the URL is in the path or the query of another one, percent-encoded or not. Blanks and control characters around the URL are removed.
 - The reports to the fallback logger no longer contain messages or traces of exceptions, which can include values of the event.
 - Added `SECURITY.md` for explicit security policies and vulnerability reporting guidelines.
 
