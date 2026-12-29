@@ -276,6 +276,8 @@ class UrlSanitizerTest extends TestCase
     #[TestWith(['https://h/?to=%20//u:p@h', 'https://h/?to=', ' //[redacted]@h', ''])]
     #[TestWith(['https://h/?+//u:p@h', 'https://h/?', ' //[redacted]@h', '='])]
     #[TestWith(['https://h/?%20//u:p@h=1', 'https://h/?', ' //[redacted]@h', '=1'])]
+    #[TestWith(['https://h/?+//u:token@k=abc', 'https://h/?', ' //[redacted]@k', '=abc'])]
+    #[TestWith(['https://h/?https:/%2Fu:token@k=https:%2F/u:p@h', 'https://h/?', 'https://[redacted]@k', '=https%3A%2F%2F%5Bredacted%5D%40h'])]
     #[TestWith(['https://h/?https://u:token@k=abc', 'https://h/?', 'https://[redacted]@k', '=abc'])]
     #[TestWith(['https://h/?https://u:p@token=abc', 'https://h/?', 'https://[redacted]@token', '=%5Bredacted%5D'])]
     #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fk%23x%40y', 'https://h/?to=', 'https://i/?n=https%3A%2F%2Fk#x@y', ''])]

@@ -19,7 +19,8 @@ final class UrlSanitizer
      *
      * All these characters can be percent-encoded, but the two slashes in the same way. A `/`, `?` or `#` that is encoded more
      * often than these slashes is part of a password. Names inside credentials do not redact the value or segment after them.
-     * Blanks and control characters around the URL are removed.
+     * Parameters are searched as they are written and again after decoding, so there the slashes can differ. Blanks and
+     * control characters around the URL are removed.
      *
      * Parameters end at `&` and at the characters of PHP's `arg_separator.input`. The other parameters keep their
      * names, order and repetitions. A URL that cannot be parsed is redacted completely, because its secrets cannot be
@@ -44,8 +45,11 @@ final class UrlSanitizer
         $separators = preg_quote('&' . ini_get('arg_separator.input'), '/');
         $parameters = [];
         foreach (preg_split("/[$separators]/", $parts['query'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $parameter) {
-            [$key, $value] = array_map(urldecode(...), explode('=', UrlParts::withoutCredentials($parameter), 2)) + [1 => ''];
-            $parameters[] = urlencode(UrlParts::withoutCredentials($key)) . '=' . urlencode(self::isSensitiveKey($key, $sensitiveKeys) ? '[redacted]' : UrlParts::withoutCredentials($value));
+            [$key, $value] = array_map(
+                static fn(string $part): string => UrlParts::withoutCredentials(urldecode($part)),
+                explode('=', UrlParts::withoutCredentials($parameter), 2),
+            ) + [1 => ''];
+            $parameters[] = urlencode($key) . '=' . urlencode(self::isSensitiveKey($key, $sensitiveKeys) ? '[redacted]' : $value);
         }
 
         return $parameters === [] ? $base : $base . '?' . implode('&', $parameters);
