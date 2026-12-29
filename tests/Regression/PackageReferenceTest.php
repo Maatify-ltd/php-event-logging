@@ -71,6 +71,24 @@ final class PackageReferenceTest extends TestCase
         $this->assertSame($expected, $listed);
     }
 
+    /** An index that a query names must keep its name. The archive table has its own, which only `deleteArchived()` needs. */
+    public function testTheRequiredIndexes(): void
+    {
+        $expected = [];
+        foreach (self::DOMAINS as $domain) {
+            $code = implode('', array_map(file_get_contents(...), glob(dirname(__DIR__, 2) . "/src/{$domain}/Repository/Mysql/*.php") ?: []));
+            preg_match_all('/\bidx_\w+/', $code, $matches);
+            $indexes = array_values(array_unique($matches[0]));
+            sort($indexes);
+            $archive = method_exists(self::type("{$domain}\\Service\\{$domain}Archiver"), 'deleteArchived')
+                ? preg_replace('/_time$/', '_archive_time', array_values(preg_grep('/_time$/', $indexes) ?: []))
+                : [];
+            $expected[$domain] = [$indexes, $archive];
+        }
+
+        $this->assertSame($expected, self::table('Required indexes'));
+    }
+
     /** @return class-string */
     private static function type(string $name): string
     {

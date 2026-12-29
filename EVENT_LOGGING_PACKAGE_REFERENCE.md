@@ -372,7 +372,7 @@ A key names such a secret when its last words are in this table. Words can be jo
 | Session | `session`, or `id`, `key` or `cookie` after `session`, `sess`, `phpsess`, `phpsession`, `jsess` or `jsession` |
 | Session | `sid`, `connect sid`, `cookie` or `set cookie`, only as the whole key |
 
-- The plural counts too, except `sessions` and the names in the last row.
+- The plural counts too, except `sessions` and the names in the last row. The two words of `connect sid` and `set cookie` cannot be joined.
 - Words after the secret make another name: `otp_attempts`, `session_count` and `sessions_ended` are kept.
 - A boolean or null is not a secret under a name of this table, so `require_otp => true` is kept. This does not apply to the words above the table: a key that contains `password`, `token` or `secret` counts with every value. The five fail-open domains redact `password_changed => true`, and AuthoritativeAudit rejects it. In the fail-open domains, the same is true for `key`, `authorization` and `cookie`.
 - `code` alone, and any other name, is not recognized.
@@ -755,7 +755,20 @@ The package supports MySQL from version 8.0 and MariaDB from version 11.4, as [E
 
 The columns of [host identifiers](#host-identifiers) are `VARCHAR(64)` with the collation `utf8mb4_bin`. All other text uses `utf8mb4_unicode_ci`.
 
-The archivers and the [delivery retries](#delivery-retries) name some indexes in their queries: `idx_auth_audit_log_time`, `idx_el_audit_trail_time`, `idx_el_security_signals_time`, `idx_el_behavior_trace_time`, `idx_diag_telemetry_time`, `idx_delivery_ops_time` and `idx_delivery_ops_delivery`. Keep these indexes and their names, or these calls throw a storage exception.
+### Required indexes
+
+The archivers and the [delivery retries](#delivery-retries) name these indexes in their queries. Keep them and their names, or these calls throw a storage exception. The index of an archive table is needed for `deleteArchived()`:
+
+| Domain | Index of the table | Index of the archive table |
+|---|---|---|
+| AuthoritativeAudit | `idx_auth_audit_log_time` | None |
+| AuditTrail | `idx_el_audit_trail_time` | `idx_el_audit_trail_archive_time` |
+| SecuritySignals | `idx_el_security_signals_time` | `idx_el_security_signals_archive_time` |
+| BehaviorTrace | `idx_el_behavior_trace_time` | `idx_el_behavior_trace_archive_time` |
+| DiagnosticsTelemetry | `idx_diag_telemetry_time` | `idx_diag_telemetry_archive_time` |
+| DeliveryOperations | `idx_delivery_ops_delivery`, `idx_delivery_ops_time` | `idx_delivery_ops_archive_time` |
+
+### Differences between MariaDB and MySQL
 
 A host can notice these differences between MariaDB and MySQL:
 
