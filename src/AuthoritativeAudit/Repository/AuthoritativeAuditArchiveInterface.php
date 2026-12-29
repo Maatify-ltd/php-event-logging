@@ -16,7 +16,7 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
 interface AuthoritativeAuditArchiveInterface
 {
     /**
-     * Takes the oldest events first, and only those before the date.
+     * Moves events of the log to its archive table, the oldest first, and only those before the date.
      *
      * @param int $limit Most events to move. A limit below 1 is raised to 1.
      *

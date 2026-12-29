@@ -12,8 +12,10 @@ final class UrlSanitizer
     /**
      * Redacts credentials and sensitive query values, including nested ones, and drops the fragment.
      *
-     * Credentials are what stands between `://` and `@`, also when the URL follows other text or is in the path or the query
-     * of another one. Blanks and control characters around the URL are removed.
+     * Credentials are the text between `://` and the last `@` before the next `/`, `?` or `#`, also when these characters are
+     * percent-encoded. The URL can therefore follow other text, or be in the path or the query of another one. In text such
+     * as `https://h or a@b`, all of `h or a` is redacted. Without a scheme, `//` counts only at the start of the URL, or of
+     * the name or value of a parameter. Blanks and control characters around the URL are removed.
      *
      * Parameters end at `&` and at the characters of PHP's `arg_separator.input`. The other parameters keep their
      * names, order and repetitions. A URL that cannot be parsed is redacted completely, because its secrets cannot be
@@ -29,7 +31,7 @@ final class UrlSanitizer
             return '[redacted]';
         }
 
-        $base = self::withoutCredentials(preg_split('/[?#]/', UrlParts::trim($url), 2)[0] ?? '');
+        $base = UrlParts::beforeQuery($url);
         if (! isset($parts['query'])) {
             return $base;
         }
@@ -38,8 +40,8 @@ final class UrlSanitizer
         $separators = preg_quote('&' . ini_get('arg_separator.input'), '/');
         $parameters = [];
         foreach (preg_split("/[$separators]/", $parts['query'], -1, PREG_SPLIT_NO_EMPTY) ?: [] as $parameter) {
-            [$key, $value] = array_map(urldecode(...), explode('=', $parameter, 2)) + [1 => ''];
-            $parameters[] = urlencode(self::withoutCredentials($key)) . '=' . urlencode(self::isSensitiveKey($key, $sensitiveKeys) ? '[redacted]' : self::withoutCredentials($value));
+            [$key, $value] = array_map(urldecode(...), explode('=', UrlParts::withoutCredentials($parameter), 2)) + [1 => ''];
+            $parameters[] = urlencode($key) . '=' . urlencode(self::isSensitiveKey($key, $sensitiveKeys) ? '[redacted]' : UrlParts::withoutCredentials($value));
         }
 
         return $parameters === [] ? $base : $base . '?' . implode('&', $parameters);
@@ -48,8 +50,9 @@ final class UrlSanitizer
     /**
      * Returns only the path, and redacts the segment after a sensitive marker, such as `abc` in `/reset-token/abc`.
      *
-     * Credentials of a URL inside the path are redacted too. Text in front of a URL makes all of it a path, so the host then
-     * stays. Blanks and control characters around the URL are removed. A URL that cannot be parsed is redacted completely.
+     * Credentials of a URL inside the path are redacted as in {@see self::sanitize()}. Text in front of a URL can make all of
+     * it a path, and its host then stays. Blanks and control characters around the URL are removed. A URL that cannot be
+     * parsed is redacted completely.
      *
      * @param list<string>|null $sensitiveKeys Markers, matched in any letter case as whole words of a segment. Null uses
      *     the same defaults as {@see self::sanitize()}.
@@ -61,7 +64,7 @@ final class UrlSanitizer
             return '[redacted]';
         }
 
-        $segments = explode('/', self::withoutCredentials($parts['path'] ?? ''));
+        $segments = explode('/', $parts['path'] ?? '');
 
         foreach ($segments as $index => $segment) {
             if (! self::isSensitiveMarker($segment, $sensitiveKeys)) {
@@ -75,12 +78,6 @@ final class UrlSanitizer
         }
 
         return implode('/', $segments);
-    }
-
-    /** Without a scheme, `//` starts a host only at the beginning. Elsewhere it is part of a path, such as `/a//b@c`. */
-    private static function withoutCredentials(string $text): string
-    {
-        return (string) preg_replace('~(^|:)//(?:[^/?#@]*+@)++~', '$1//[redacted]@', $text);
     }
 
     /**

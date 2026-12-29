@@ -227,12 +227,28 @@ class UrlSanitizerTest extends TestCase
 
     #[TestWith(['https://u:p@h/a', 'https://[redacted]@h/a', '/a'])]
     #[TestWith(['//u:p@h/a', '//[redacted]@h/a', '/a'])]
-    #[TestWith([" \t\r\n\0\x1Fhttps://u:p@h/a \n", 'https://[redacted]@h/a', '/a'])]
+    #[TestWith([" \t\r\n\0\x1F\x7Fhttps://u:p@h/a \n\x7F", 'https://[redacted]@h/a', '/a'])]
     #[TestWith([' //u:p@ss@h/a', '//[redacted]@h/a', '/a'])]
     #[TestWith(['from https://u:p@ss@h/a', 'from https://[redacted]@h/a', 'from https://[redacted]@h/a'])]
     #[TestWith(['/go/https://u@h/a/https://u@h', '/go/https://[redacted]@h/a/https://[redacted]@h', '/go/https://[redacted]@h/a/https://[redacted]@h'])]
     #[TestWith(['https://h/go/https://u:p@h/token/x', 'https://h/go/https://[redacted]@h/token/x', '/go/https://[redacted]@h/token/[redacted]'])]
     #[TestWith(['/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y'])]
+    #[TestWith(["\nhttps://u:p@h/a ?\t", 'https://[redacted]@h/a ', '/a '])]
+    #[TestWith(['https://h//x@y', 'https://h//x@y', '//x@y'])]
+    #[TestWith(['https://u:p@h//team@acme/a', 'https://[redacted]@h//team@acme/a', '//team@acme/a'])]
+    #[TestWith(['from //u:p@h/a', 'from //u:p@h/a', 'from //u:p@h/a'])]
+    #[TestWith(['Referer: https://u:p@h/a', 'Referer: https://[redacted]@h/a', ' https://[redacted]@h/a'])]
+    #[TestWith(['https://u:p%2F%3F%23%40w@h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['https://u:p%40h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['https://h or a@b/c', 'https://[redacted]@b/c', '/c'])]
+    #[TestWith(['/go/https%3A%2F%2Fu%3Ap%40h/x', '/go/https%3A%2F%2F[redacted]@h/x', '/go/https%3A%2F%2F[redacted]@h/x'])]
+    #[TestWith(['/go/https:%2f%2Fu:p@h/x@y', '/go/https:%2f%2F[redacted]@h/x@y', '/go/https:%2f%2F[redacted]@h/x@y'])]
+    #[TestWith(['/go/https%3A//u%3Ap%40h/x', '/go/https%3A//[redacted]@h/x', '/go/https%3A//[redacted]@h/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fu%253Ap%2540h/x', '/go/https%253A%252F%252F[redacted]@h/x', '/go/https%253A%252F%252F[redacted]@h/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fu%3Ap%252Fw%40h/x', '/go/https%3A%2F%2F[redacted]@h/x', '/go/https%3A%2F%2F[redacted]@h/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x'])]
+    #[TestWith(['/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x'])]
     public function testCredentialsAreFoundWhereverAUrlStarts(string $url, string $sanitized, string $path): void
     {
         $this->assertSame($sanitized, UrlSanitizer::sanitize($url));
@@ -249,6 +265,19 @@ class UrlSanitizerTest extends TestCase
         foreach (['https://h?mail=a@b', 'https://h#a@b', 'https://h/a@b'] as $withoutCredentials) {
             $this->assertSame('https://h/?to=' . urlencode($withoutCredentials), UrlSanitizer::sanitize('https://h/?to=' . urlencode($withoutCredentials)));
         }
+    }
+
+    #[TestWith(['https://h/?https://u:p=w@h', 'https://h/?', 'https://[redacted]@h', '='])]
+    #[TestWith(['What? https://u:p=w@h/x', 'What?', ' https://[redacted]@h/x', '='])]
+    #[TestWith(['https://h/?to=https://u:p=w@h', 'https://h/?to=', 'https://[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=%20//u:p@h', 'https://h/?to=', ' //[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=%2F%2Fu%3Ap%40h', 'https://h/?to=', '//[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=/a//b@c', 'https://h/?to=', '/a//b@c', ''])]
+    #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fu%253Ap%2540h', 'https://h/?to=', 'https://i/?n=https%3A%2F%2F[redacted]@h', ''])]
+    #[TestWith(['https://h/?to=https://i&mail=a@b', 'https://h/?to=', 'https://i', '&mail=a%40b'])]
+    public function testCredentialsInAParameterAreFoundHoweverTheyAreWritten(string $url, string $before, string $encoded, string $after): void
+    {
+        $this->assertSame($before . urlencode($encoded) . $after, UrlSanitizer::sanitize($url));
     }
 
     public function testAUrlThatIsTooLongForTheLimitsOfTheHostIsDropped(): void
