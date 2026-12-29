@@ -116,6 +116,8 @@
       "/.*",
       "/AGENTS.md",
       "/docs/php-engineering-standards",
+      "/docs/audits/DOCUMENTATION_INVENTORY.md",
+      "/docs/blueprints",
       "/vendor",
       "*.patch",
       "*.tmp",

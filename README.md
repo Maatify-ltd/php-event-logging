@@ -8,7 +8,8 @@
   <img alt="Maatify.dev" src="https://www.maatify.dev/company-profile/maatify_logo_dark.svg">
 </picture>
 
-[![Release](https://img.shields.io/badge/Release-1.0.0--rc.1-blue)](CHANGELOG.md)
+[![Status](https://img.shields.io/badge/Status-Release%20Candidate-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-1.0.0--rc.1-blue)](CHANGELOG.md)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-8892BF)](composer.json)
 [![License](https://img.shields.io/badge/License-Proprietary-green)](LICENSE)
 [![PHPStan](https://img.shields.io/badge/PHPStan-Level%20Max-4E8CAE)](phpstan.neon)

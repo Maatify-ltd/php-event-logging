@@ -6,7 +6,7 @@
 - **Decision Authority:** Project Owner
 - **Supersedes:** in [EL-DEC-009](EL-DEC-009-FIRST-RELEASE-SCOPE.md), the section "Moved to a later release" except item 3, and the two consequences that follow from it
 - **Scope / Concern:** What happens to the work that EL-DEC-009 moved to a later release
-- **Canonical Contract / Current Owner:** this record for the scope; the [release closure sequence](../blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) for the progress
+- **Canonical Contract / Current Owner:** this record for the scope; the [release closure sequence](https://github.com/Maatify-ltd/php-event-logging/blob/main/docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) for the progress
 
 ## Context
 

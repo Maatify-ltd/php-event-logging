@@ -6,7 +6,7 @@
 - **Decision Authority:** Project Owner
 - **Superseded By:** in part. [EL-DEC-023](EL-DEC-023-MARIADB-SUPPORT.md) replaces required item 3. [EL-DEC-011](EL-DEC-011-REASON-OF-A-REJECTED-EVENT.md) makes an exception to required item 1. [EL-DEC-013](EL-DEC-013-READ-IN-ALL-DOMAINS.md) replaces later item 3, and [EL-DEC-017](EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) replaces the rest of the section about a later release and the second and third consequence
 - **Scope / Concern:** What must be finished before the first release, RC included, and what moves to a later one
-- **Canonical Contract / Current Owner:** this record for the scope; the [release closure sequence](../blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) for the progress
+- **Canonical Contract / Current Owner:** this record for the scope; the [release closure sequence](https://github.com/Maatify-ltd/php-event-logging/blob/main/docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md) for the progress
 
 ## Context
 

@@ -2,7 +2,7 @@
 
 - **Status:** Active Release-Closure Program Definition
 - **Package:** `maatify/php-event-logging`
-- **Current lifecycle:** Development / Pre-Stable
+- **Current lifecycle:** Development / Pre-Stable, preparing `1.0.0-rc.1`
 - **Current active phase:** Phase F — Final Release Readiness Certification
 
 > This document defines the mandatory work before the first release. It exists so a future Lead session can continue the release-closure program without reconstructing the intended order from chat history.

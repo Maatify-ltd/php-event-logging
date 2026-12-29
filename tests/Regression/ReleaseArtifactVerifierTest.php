@@ -79,6 +79,8 @@ final class ReleaseArtifactVerifierTest extends TestCase
             'docs/id.md' => "\$Format:%H\$\n",
             'config/.env.local' => "A=1\n",
             'docs/note.md' => '-----BEGIN ' . "PRIVATE KEY-----\n",
+            'docs/audits/DOCUMENTATION_INVENTORY.md' => "List\n",
+            'docs/blueprints/plan.md' => "Plan\n",
         ]);
 
         $this->assertProblems([
@@ -88,10 +90,14 @@ final class ReleaseArtifactVerifierTest extends TestCase
             'RP-FILES: The composer archive lacks LICENSE.',
             'RP-FILES: The composer archive lacks schema/schema.sql.',
             'RP-FILES: The composer archive must not contain AGENTS.md.',
+            'RP-FILES: The composer archive must not contain docs/audits/DOCUMENTATION_INVENTORY.md.',
+            'RP-FILES: The composer archive must not contain docs/blueprints/plan.md.',
             'RP-FILES: The git archive contains a private key in docs/note.md.',
             'RP-FILES: The git archive contains the prohibited file config/.env.local.',
             'RP-FILES: The git archive lacks LICENSE.',
             'RP-FILES: The git archive must not contain AGENTS.md.',
+            'RP-FILES: The git archive must not contain docs/audits/DOCUMENTATION_INVENTORY.md.',
+            'RP-FILES: The git archive must not contain docs/blueprints/plan.md.',
         ], $sha);
     }
 
