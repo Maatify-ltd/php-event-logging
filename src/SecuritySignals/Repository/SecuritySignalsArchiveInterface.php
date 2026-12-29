@@ -17,12 +17,24 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
  */
 interface SecuritySignalsArchiveInterface
 {
-    /** @throws SecuritySignalsStorageException */
+    /**
+     * Moves signals to the archive table.
+     *
+     * @throws SecuritySignalsStorageException
+     */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws SecuritySignalsStorageException */
+    /**
+     * Permanently deletes signals of the event table, without archiving them.
+     *
+     * @throws SecuritySignalsStorageException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws SecuritySignalsStorageException */
+    /**
+     * Permanently deletes signals of the archive table.
+     *
+     * @throws SecuritySignalsStorageException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 }

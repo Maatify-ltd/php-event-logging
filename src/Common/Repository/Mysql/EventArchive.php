@@ -34,6 +34,8 @@ final readonly class EventArchive
     public function __construct(private PDO $pdo, private string $table, private string $timeIndex, private string $condition = '') {}
 
     /**
+     * Moves events to the archive table.
+     *
      * @param bool $keepArchived Whether a row whose event the archive already has only leaves the event table. Otherwise
      *     such a row makes the run fail.
      *
@@ -44,13 +46,21 @@ final readonly class EventArchive
         return $this->run($this->table, $before, $limit, $this->table . EventTables::ARCHIVE_SUFFIX, $keepArchived);
     }
 
-    /** @throws PDOException|RowHydrationException|TransactionExecutionException */
+    /**
+     * Permanently deletes events of the event table, without archiving them.
+     *
+     * @throws PDOException|RowHydrationException|TransactionExecutionException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO
     {
         return $this->run($this->table, $before, $limit);
     }
 
-    /** @throws PDOException|RowHydrationException|TransactionExecutionException */
+    /**
+     * Permanently deletes events of the archive table.
+     *
+     * @throws PDOException|RowHydrationException|TransactionExecutionException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO
     {
         return $this->run($this->table . EventTables::ARCHIVE_SUFFIX, $before, $limit);

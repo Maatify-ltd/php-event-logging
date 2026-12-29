@@ -10,7 +10,8 @@ use Maatify\EventLogging\Common\DateTimeFormat;
 /**
  * One authoritative audit event ready for the outbox.
  *
- * The recorder normalized the text and limited it to the column sizes. The payload is what the host supplied.
+ * The recorder normalized the actor type and the risk level, and cut the action, target type and correlation ID to their
+ * column sizes. It repairs no invalid UTF-8. The payload is what the host supplied.
  */
 final readonly class AuthoritativeAuditOutboxWriteDTO implements \JsonSerializable
 {

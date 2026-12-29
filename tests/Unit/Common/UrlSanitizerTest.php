@@ -225,10 +225,37 @@ class UrlSanitizerTest extends TestCase
         $this->assertSame('https://[redacted]@h//x@y', UrlSanitizer::sanitize('https://user@h//x@y'));
     }
 
+    #[TestWith(['https://u:p@h/a', 'https://[redacted]@h/a', '/a'])]
+    #[TestWith(['//u:p@h/a', '//[redacted]@h/a', '/a'])]
+    #[TestWith([" \t\r\n\0\x1Fhttps://u:p@h/a \n", 'https://[redacted]@h/a', '/a'])]
+    #[TestWith([' //u:p@ss@h/a', '//[redacted]@h/a', '/a'])]
+    #[TestWith(['from https://u:p@ss@h/a', 'from https://[redacted]@h/a', 'from https://[redacted]@h/a'])]
+    #[TestWith(['/go/https://u@h/a/https://u@h', '/go/https://[redacted]@h/a/https://[redacted]@h', '/go/https://[redacted]@h/a/https://[redacted]@h'])]
+    #[TestWith(['https://h/go/https://u:p@h/token/x', 'https://h/go/https://[redacted]@h/token/x', '/go/https://[redacted]@h/token/[redacted]'])]
+    #[TestWith(['/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y', '/a//b@c/https://h/x@y'])]
+    public function testCredentialsAreFoundWhereverAUrlStarts(string $url, string $sanitized, string $path): void
+    {
+        $this->assertSame($sanitized, UrlSanitizer::sanitize($url));
+        $this->assertSame($path, UrlSanitizer::sanitizePath($url));
+    }
+
+    public function testCredentialsInTheUrlOfAParameterAreRedacted(): void
+    {
+        $this->assertSame(
+            'https://h/?to=' . urlencode('https://[redacted]@h/?a=b@c') . '&mail=a%40b',
+            UrlSanitizer::sanitize('https://h/?to=' . urlencode('https://u:p@h/?a=b@c') . '&mail=a@b'),
+        );
+        $this->assertSame('https://h/?' . urlencode('https://[redacted]@h') . '=', UrlSanitizer::sanitize('https://h/?https://u:p@h'));
+        $this->assertSame('https://h/?to=' . urlencode('https://h?mail=a@b'), UrlSanitizer::sanitize('https://h/?to=https://h%3Fmail=a@b'));
+    }
+
     public function testAUrlThatIsTooLongForTheLimitsOfTheHostIsDropped(): void
     {
         // PHP keeps a pattern as it compiled it first, so these settings have an effect only in a new process.
-        $this->assertSame('', self::sanitizeInNewProcess(['pcre.jit=0', 'pcre.backtrack_limit=1000'], 'https://user:password@' . str_repeat('h', 5000)));
+        $limits = ['pcre.jit=0', 'pcre.backtrack_limit=1000'];
+        $long = str_repeat('h', 5000);
+        $this->assertSame("https://[redacted]@$long", self::sanitizeInNewProcess($limits, "https://user:password@$long"));
+        $this->assertSame('', self::sanitizeInNewProcess($limits, 'https://' . str_repeat('p@', 5000) . 'h'));
     }
 
     public function testAWordAfterABracketIsAlsoAName(): void

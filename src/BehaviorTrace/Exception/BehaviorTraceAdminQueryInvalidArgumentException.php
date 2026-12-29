@@ -10,21 +10,25 @@ use Maatify\Exceptions\Exception\Validation\InvalidArgumentMaatifyException;
 /** Rejects an invalid filter of an admin page of behavior trace events, and an invalid argument of a report. */
 final class BehaviorTraceAdminQueryInvalidArgumentException extends InvalidArgumentMaatifyException implements EventLoggingExceptionInterface
 {
+    /** An ID has a value that no event can have, or was given without its type. */
     public static function invalidId(string $field): self
     {
         return new self('Invalid BehaviorTrace Admin Query ID: ' . $field);
     }
 
+    /** The text of a filter or sort field has more characters than allowed. */
     public static function invalidLength(string $field): self
     {
         return new self('Invalid BehaviorTrace Admin Query length: ' . $field);
     }
 
+    /** The text of a filter or sort field is not valid UTF-8. */
     public static function invalidEncoding(string $field): self
     {
         return new self('Invalid BehaviorTrace Admin Query UTF-8 encoding: ' . $field);
     }
 
+    /** The start of the range is later than its end. */
     public static function invalidDateRange(): self
     {
         return new self('Invalid BehaviorTrace Admin Query date range: after must be before or equal to before');
@@ -36,16 +40,19 @@ final class BehaviorTraceAdminQueryInvalidArgumentException extends InvalidArgum
         return new self('Invalid BehaviorTrace Admin Query date outside the years 0 to 9999 in UTC: ' . $field);
     }
 
+    /** A report was asked for without `after` or `before`. */
     public static function missingDateRange(): self
     {
         return new self('Invalid BehaviorTrace Admin Query date range: a report needs after and before');
     }
 
+    /** The length of the lists of a report is out of range. */
     public static function invalidTop(int $max): self
     {
         return new self('Invalid BehaviorTrace Admin Query top: it must be from 1 to ' . $max);
     }
 
+    /** The range of a trend needs more periods than allowed. */
     public static function tooManyPeriods(int $max): self
     {
         return new self('Invalid BehaviorTrace Admin Query date range: a trend can have at most ' . $max . ' periods');

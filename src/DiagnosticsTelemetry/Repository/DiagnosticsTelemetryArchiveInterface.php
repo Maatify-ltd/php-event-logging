@@ -17,12 +17,24 @@ use Maatify\EventLogging\Common\DTO\RetentionRunResultDTO;
  */
 interface DiagnosticsTelemetryArchiveInterface
 {
-    /** @throws DiagnosticsTelemetryStorageException */
+    /**
+     * Moves events to the archive table.
+     *
+     * @throws DiagnosticsTelemetryStorageException
+     */
     public function move(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws DiagnosticsTelemetryStorageException */
+    /**
+     * Permanently deletes events of the event table, without archiving them.
+     *
+     * @throws DiagnosticsTelemetryStorageException
+     */
     public function delete(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 
-    /** @throws DiagnosticsTelemetryStorageException */
+    /**
+     * Permanently deletes events of the archive table.
+     *
+     * @throws DiagnosticsTelemetryStorageException
+     */
     public function deleteArchived(DateTimeImmutable $before, int $limit): RetentionRunResultDTO;
 }

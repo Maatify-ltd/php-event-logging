@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Maatify\EventLogging\Common;
 
 /**
- * Splits a URL like `parse_url()`, on every system.
+ * Splits a URL like `parse_url()`, on every system, and ignores what {@see self::trim()} removes.
  *
  * @internal
  */
@@ -20,7 +20,7 @@ final class UrlParts
      */
     public static function parse(string $url): array|false
     {
-        $encoded = preg_replace_callback('/[%\x80-\xFF]+/', static fn(array $match): string => rawurlencode($match[0]), $url);
+        $encoded = preg_replace_callback('/[%\x80-\xFF]+/', static fn(array $match): string => rawurlencode($match[0]), self::trim($url));
         $parts = $encoded === null ? false : parse_url($encoded);
         if ($parts === false) {
             return false;
@@ -32,5 +32,11 @@ final class UrlParts
         }
 
         return $parts;
+    }
+
+    /** Removes blanks and control characters around the URL, as a browser does. With one in front, all of it would be a path. */
+    public static function trim(string $url): string
+    {
+        return trim($url, "\x00..\x20");
     }
 }

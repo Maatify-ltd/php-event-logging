@@ -86,10 +86,12 @@ final readonly class DeliveryOperationsRetries
      *
      * A delivery is due when the scheduled time of its last event has come and the status of that event is `RETRYING`, or
      * `SENDING` from an earlier claim. Before a delivery is returned, an event with the status `SENDING` is stored. It has
-     * the details of the last event and the number of the attempt to make now. Several runs can work at the same time, and
-     * only one of them gets a delivery while its claim lasts.
+     * the number of the attempt to make now, and the channel, operation type, actor, target, delivery ID, correlation ID,
+     * request ID, provider and metadata of the last event, but not its `providerMessageId`, error or `completedAt`. Several
+     * runs can work at the same time, and only one of them gets a delivery while its claim lasts.
      *
-     * When no attempt is left, an event with the status `FAILED_PERMANENT` is stored and the delivery is not returned.
+     * When no attempt is left, an event with the status `FAILED_PERMANENT` is stored and the delivery is not returned. That
+     * event also keeps the error code and message of the last one. After a claim without a result, its message says so.
      *
      * The result can be iterated only once. Nothing is claimed before that. Do not iterate it inside a transaction.
      *
