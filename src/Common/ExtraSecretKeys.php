@@ -54,7 +54,8 @@ final readonly class ExtraSecretKeys
      * Returns what {@see UrlSanitizer::sanitizePath()} returns, and also redacts the segment after each segment that
      * contains a name, such as `123` in `/national-id/123`.
      *
-     * Looks for the names in the original path, because the sanitizer can have redacted a segment that is a name.
+     * Looks for the names in the path before segments were redacted, because the sanitizer can have redacted one that is a
+     * name. Names inside credentials do not count.
      */
     public function sanitizePath(string $url): string
     {

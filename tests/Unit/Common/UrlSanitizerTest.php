@@ -248,6 +248,9 @@ class UrlSanitizerTest extends TestCase
     #[TestWith(['/go/https%3A%2F%2Fu%3Ap%252Fw%40h/x', '/go/https%3A%2F%2F[redacted]@h/x', '/go/https%3A%2F%2F[redacted]@h/x'])]
     #[TestWith(['/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x', '/go/https%3A%2F%2Fh%2Fa%40b/x'])]
     #[TestWith(['/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x', '/go/https%3A%2F%2Fh%3Fa%40b/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fh%23x@y/x', '/go/https%253A%252F%252Fh%23x@y/x', '/go/https%253A%252F%252Fh%23x@y/x'])]
+    #[TestWith(['/go/https%253A%252F%252Fu%25252Fp@h/x', '/go/https%253A%252F%252F[redacted]@h/x', '/go/https%253A%252F%252F[redacted]@h/x'])]
+    #[TestWith(['/go/https://token.a@h/abc', '/go/https://[redacted]@h/abc', '/go/https://[redacted]@h/abc'])]
     #[TestWith(['/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x', '/go/https%3A%2F%2Fh%23a%40b/x'])]
     public function testCredentialsAreFoundWhereverAUrlStarts(string $url, string $sanitized, string $path): void
     {
@@ -271,6 +274,11 @@ class UrlSanitizerTest extends TestCase
     #[TestWith(['What? https://u:p=w@h/x', 'What?', ' https://[redacted]@h/x', '='])]
     #[TestWith(['https://h/?to=https://u:p=w@h', 'https://h/?to=', 'https://[redacted]@h', ''])]
     #[TestWith(['https://h/?to=%20//u:p@h', 'https://h/?to=', ' //[redacted]@h', ''])]
+    #[TestWith(['https://h/?+//u:p@h', 'https://h/?', ' //[redacted]@h', '='])]
+    #[TestWith(['https://h/?%20//u:p@h=1', 'https://h/?', ' //[redacted]@h', '=1'])]
+    #[TestWith(['https://h/?https://u:token@k=abc', 'https://h/?', 'https://[redacted]@k', '=abc'])]
+    #[TestWith(['https://h/?https://u:p@token=abc', 'https://h/?', 'https://[redacted]@token', '=%5Bredacted%5D'])]
+    #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fk%23x%40y', 'https://h/?to=', 'https://i/?n=https%3A%2F%2Fk#x@y', ''])]
     #[TestWith(['https://h/?to=%2F%2Fu%3Ap%40h', 'https://h/?to=', '//[redacted]@h', ''])]
     #[TestWith(['https://h/?to=/a//b@c', 'https://h/?to=', '/a//b@c', ''])]
     #[TestWith(['https://h/?to=https%3A%2F%2Fi%2F%3Fn%3Dhttps%253A%252F%252Fu%253Ap%2540h', 'https://h/?to=', 'https://i/?n=https%3A%2F%2F[redacted]@h', ''])]

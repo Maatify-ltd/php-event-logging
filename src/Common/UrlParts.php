@@ -14,14 +14,14 @@ final class UrlParts
     /**
      * `://` or, at the start, `//`, followed by everything up to the last `@` before the next `/`, `?` or `#`.
      *
-     * Each of these characters can be percent-encoded, also several times. When the slashes are encoded, `/`, `?` and `#` end
-     * the credentials in the same encoding. Otherwise their encoded form is part of a password.
+     * Each of these characters can be percent-encoded, also several times, but the two slashes in the same way. A `/`, `?` or
+     * `#` that is encoded more often than these slashes is part of a password.
      */
     private const string CREDENTIALS = '~
         ( ^[\x00-\x20]*+ | : | %(?:25)*+3A )
         ( // | %((?:25)*+)2F%\g{3}2F )
         (?:
-            (?: [^/?\#@%]++ | %(?! (?:25)*+40 | \g{3}(?:2F|3F|23) ) )*+
+            (?: [^/?\#@%]++ | %(?! (?:25)*+40 | (?(3) (?!\g{3}25) | (?!) ) (?:25)*+(?:2F|3F|23) ) )*+
             (?: @ | %(?:25)*+40 )
         )++
         ~xi';
