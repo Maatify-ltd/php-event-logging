@@ -68,6 +68,6 @@ foreach ($retries->claimDue() as $delivery) {
 }
 
 if ($attempts === 0) {
-    echo "No delivery is due now. Run this again after a minute to see the next attempt.\n";
+    echo "No delivery is due now. The waits between the attempts are 1, 5, 15 and 60 minutes.\n";
 }
 echo count($retries->failedPermanently()) . " deliveries failed permanently.\n";

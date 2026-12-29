@@ -200,7 +200,7 @@ try {
 
     // Run again at once, example 19 has nothing to send. Later it makes the next attempt, with the details of the first one.
     [$status, $output] = harnessRunExample('19-delivery-retries.php');
-    harnessExpect([0, "No delivery is due now. Run this again after a minute to see the next attempt.\n0 deliveries failed permanently."], [$status, $output], 'second run of example 19');
+    harnessExpect([0, "No delivery is due now. The waits between the attempts are 1, 5, 15 and 60 minutes.\n0 deliveries failed permanently."], [$status, $output], 'second run of example 19');
     $pdo->exec("UPDATE maa_event_logging_delivery_operations SET scheduled_at = '2020-01-01' WHERE attempt_no = 1 AND status = 'RETRYING'");
     [$status, $output] = harnessRunExample('19-delivery-retries.php');
     harnessExpect([0, "Attempt 2 of order-1001-confirmation: RETRYING\n0 deliveries failed permanently."], [$status, $output], 'later run of example 19');
