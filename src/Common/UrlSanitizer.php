@@ -21,7 +21,7 @@ final class UrlSanitizer
      */
     public static function sanitize(string $url, ?array $sensitiveKeys = null): string
     {
-        $parts = parse_url($url);
+        $parts = UrlParts::parse($url);
         if ($parts === false) {
             return '[redacted]';
         }
@@ -56,7 +56,7 @@ final class UrlSanitizer
      */
     public static function sanitizePath(string $url, ?array $sensitiveKeys = null): string
     {
-        $parts = parse_url($url);
+        $parts = UrlParts::parse($url);
         if ($parts === false) {
             return '[redacted]';
         }

@@ -616,6 +616,7 @@ class ArchitectureTest extends TestCase
             'Common/SecretKeyName',
             'Common/TextLimiter',
             'Common/TrendPeriods',
+            'Common/UrlParts',
             'Common/UrlSanitizer',
             'Exception/ArchiveTableException',
             'Exception/EventLoggingExceptionInterface',

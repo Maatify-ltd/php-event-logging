@@ -130,6 +130,7 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - `DeliveryOperations` metadata filters accept keys that start with a digit.
 - In `AuditTrail` `find()` and in `read()` of `BehaviorTrace` and `DiagnosticsTelemetry`, a limit below 1 now becomes 1. A negative limit used to produce invalid SQL, and 0 used to return no events.
 - `UrlSanitizer::sanitize()` redacts nested keys, credentials, and URLs it cannot parse, and drops fragments. It finds a custom sensitive part that contains a dot, and no longer renames keys or loses repeated or numerous parameters. A key also matches with `_` in place of every dot, space and `[`, and the parameters are always joined with `&`.
+- `UrlSanitizer` and the AuditTrail referrer path keep letters outside ASCII on every system. On some systems, such as macOS, PHP replaced a part of them with `_`.
 - `composer.json` declares `ext-pdo_mysql`, which was required only through a dependency before, and accepts `maatify/exceptions` from 1.0.
 
 ### Removed

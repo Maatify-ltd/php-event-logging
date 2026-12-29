@@ -59,7 +59,7 @@ final readonly class ExtraSecretKeys
     public function sanitizePath(string $url): string
     {
         $segments = explode('/', UrlSanitizer::sanitizePath($url));
-        foreach (explode('/', (string) parse_url($url, PHP_URL_PATH)) as $index => $segment) {
+        foreach (explode('/', UrlParts::parse($url)['path'] ?? '') as $index => $segment) {
             if (($segments[$index + 1] ?? '') !== '' && $this->matches(rawurldecode($segment))) {
                 $segments[$index + 1] = '[redacted]';
             }

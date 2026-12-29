@@ -115,6 +115,9 @@ class UrlSanitizerTest extends TestCase
         yield 'repeated key' => ['https://h/?token=1&token=2', 'https://h/?token=%5Bredacted%5D&token=%5Bredacted%5D'];
         yield 'value with an equals sign' => ['https://h/?token=1=2', 'https://h/?token=%5Bredacted%5D'];
         yield 'deep key' => ['https://h/?a' . str_repeat('[b]', 150) . '[token]=1', 'https://h/?a' . str_repeat('%5Bb%5D', 150) . '%5Btoken%5D=%5Bredacted%5D'];
+        // On macOS, parse_url() of PHP damages such letters.
+        yield 'letters outside ASCII' => ['https://h/عميل?الاسم=علي&token=1', 'https://h/عميل?' . urlencode('الاسم') . '=' . urlencode('علي') . '&token=%5Bredacted%5D'];
+        yield 'encoded percent sign' => ['https://h/?q=%2541&token=1', 'https://h/?q=%2541&token=%5Bredacted%5D'];
         yield 'password with an at sign' => ['https://u:p@ss@h/', 'https://[redacted]@h/'];
         yield 'user without a password' => ['https://secret@h/', 'https://[redacted]@h/'];
     }
@@ -231,6 +234,11 @@ class UrlSanitizerTest extends TestCase
     public function testAWordAfterABracketIsAlsoAName(): void
     {
         $this->assertSame('https://h/?user%5B0%5Dotp=%5Bredacted%5D', UrlSanitizer::sanitize('https://h/?user[0]otp=1'));
+    }
+
+    public function testAPathKeepsItsLettersAndEncodedCharacters(): void
+    {
+        $this->assertSame('/عميل/%D8%B9%2541/token/[redacted]', UrlSanitizer::sanitizePath('https://h/عميل/%D8%B9%2541/token/سر?a=1'));
     }
 
     public function testAMarkerWithoutAValueChangesNothingAfterIt(): void

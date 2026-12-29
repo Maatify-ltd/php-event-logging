@@ -99,7 +99,7 @@ final class ExtraSecretKeysTest extends TestCase
     #[DataProvider('paths')]
     public function testThePathSegmentAfterANameIsRedacted(string $path, string $expected): void
     {
-        $this->assertSame($expected, $this->keys(['national_id', 'iban'])->sanitizePath($path));
+        $this->assertSame($expected, $this->keys(['national_id', 'iban', 'الرقم_القومي', 'ΚΩΔΙΚΟΣ', 'clé'])->sanitizePath($path));
     }
 
     /** @return iterable<array{string, string}> */
@@ -111,6 +111,11 @@ final class ExtraSecretKeysTest extends TestCase
         yield ['/iban/', '/iban/'];
         yield ['/iban//x', '/iban//x'];
         yield ['/token/iban/x', '/token/[redacted]/[redacted]'];
+        // On macOS, parse_url() of PHP damages such letters.
+        yield ['/الرقم-القومي/x/عميل', '/الرقم-القومي/[redacted]/عميل'];
+        yield ['/' . rawurlencode('الرقم-القومي') . '/x', '/' . rawurlencode('الرقم-القومي') . '/[redacted]'];
+        yield ['/κωδικος/x', '/κωδικος/[redacted]'];
+        yield ['/CLÉ/x', '/CLÉ/[redacted]'];
         yield ['/iban/token/x', '/iban/[redacted]/[redacted]'];
         yield ['/otp/national-id/iban/x/y', '/otp/[redacted]/[redacted]/[redacted]/y'];
         yield ['https://example.com/iban/x?iban=y#z', '/iban/[redacted]'];
