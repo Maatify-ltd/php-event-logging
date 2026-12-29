@@ -52,6 +52,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md` | Current | Transaction and pagination mechanics that stay in this package |
 | `./docs/decisions/EL-DEC-025-EXTRA-SECRET-KEYS.md` | Current | Names of secrets that a host adds |
 | `./docs/decisions/EL-DEC-026-SQUASH-EVERY-MERGE.md` | Current | Every merge into `main` is a squash merge |
+| `./docs/decisions/EL-DEC-027-GATE-BEFORE-EVERY-RELEASE.md` | Current | The release gate applies before every release |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
 | `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Current | The finished work before the first release, and the gate list of a release |
 
@@ -66,7 +67,7 @@ Git keeps the deleted files, so this inventory does not list them.
 
 ### Release closure sequence
 
-The release closure is finished, and the sequence stays. It can be deleted only after its lasting rules, decisions and remaining commitments have another owner. These documents depend on it today:
+The release closure is finished. Its retirement was assessed on 2026-12-29: the sequence stays, because the documents below depend on it. It can be deleted only after its lasting rules, decisions and remaining commitments have another owner. These documents depend on it today:
 
 - the [testing strategy](../../TESTING_STRATEGY.md#before-a-release) leaves the full list of the release gate to it;
 - [EL-DEC-009](../decisions/EL-DEC-009-FIRST-RELEASE-SCOPE.md) and [EL-DEC-017](../decisions/EL-DEC-017-NOTHING-MOVES-PAST-THE-FIRST-RELEASE.md) leave the progress of the required work to it;

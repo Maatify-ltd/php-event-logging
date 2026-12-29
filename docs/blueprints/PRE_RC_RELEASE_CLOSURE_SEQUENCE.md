@@ -5,11 +5,13 @@
 - **Current lifecycle:** Pre-Stable. `1.0.0-rc.1` was published on 2026-12-29
 - **Current active phase:** None. Phases A to F are complete
 
-> This document defined the mandatory work before the first release, which is finished. Phase F stays the list of the gates that a release passes.
+> This document defined the mandatory work before the first release, which is finished. Its goal, its recommended sequence and its restart instructions are the record of that work and start no new work. Phase F stays the list of the gates that a release passes.
 
 ---
 
 ## 1. Release-Closure Goal
+
+**Met for `1.0.0-rc.1`.**
 
 Before the first RC/release action for `maatify/php-event-logging`, the package must reach a closed current-release scope:
 
@@ -149,7 +151,7 @@ Do not put Standards Adoption Refresh, Standards Review/Remediation, remaining r
 
 A phase gets its own collecting branch only when its Work Units cannot enter `main` separately.
 
-Recommended sequence from the live repository state at execution time:
+The sequence that the work followed. All its steps are finished for `1.0.0-rc.1`:
 
 1. Standards Adoption Refresh (Phase B), brought forward by Owner decision — complete;
 2. Contract/Documentation Consolidation (Phase A) — complete;
@@ -159,15 +161,15 @@ Recommended sequence from the live repository state at execution time:
 6. Final Release Readiness Certification — complete for `1.0.0-rc.1`;
 7. Owner release authorization — given for `1.0.0-rc.1`, and requested separately for each later release.
 
-The merge of PR #23, or of any later Work Unit, into `main` does **not** satisfy Phase F and does not authorize an RC/Stable release. The later release-closure phases start from whatever exact live `main` state exists at that time.
-
-The exact parent/base for each future phase must be resolved from live GitHub state at that time. Do not reuse the SHAs recorded in earlier phases.
+The merge of PR #23, or of any later Work Unit, into `main` does **not** satisfy Phase F and does not authorize an RC/Stable release. A later release starts from whatever exact live `main` state exists at that time, and does not reuse the SHAs recorded in earlier phases.
 
 ---
 
 ## 5. Restart Instructions
 
-A new Lead/chat session continuing the release-closure program must:
+**Finished.** No session continues this program. These instructions applied while it was open:
+
+A new Lead/chat session continuing the release-closure program had to:
 
 1. read `AGENTS.md`;
 2. fetch latest exact `main` and open PR state;

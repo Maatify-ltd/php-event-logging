@@ -30,6 +30,7 @@ This is the canonical current-state discovery surface for durable engineering de
 | EL-DEC-024 | Own transactions and reads with an archive | ACTIVE | Which transaction and pagination mechanics stay in this package although `maatify/php-persistence` owns the shared ones | [EL-DEC-024](EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §2 | — | — |
 | EL-DEC-025 | Extra secret keys | ACTIVE | How a host adds the names of its own secrets to those that the package recognizes | [EL-DEC-025](EL-DEC-025-EXTRA-SECRET-KEYS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §6 | — | — |
 | EL-DEC-026 | Every merge into `main` is a squash merge | ACTIVE | How every pull request reaches `main`, before and after the first release | [EL-DEC-026](EL-DEC-026-SQUASH-EVERY-MERGE.md) | The record itself; the pinned GitHub Phase Stack Workflow for merge gates | EL-DEC-004 (item 1) | — |
+| EL-DEC-027 | The release gate applies before every release | ACTIVE | Which releases pass the release gate | [EL-DEC-027](EL-DEC-027-GATE-BEFORE-EVERY-RELEASE.md) | The record itself; the testing strategy for the gate | — | — |
 
 ## Owner decisions recorded before this index
 
