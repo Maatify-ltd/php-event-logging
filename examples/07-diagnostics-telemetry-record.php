@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
-use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\EventLogging\DiagnosticsTelemetry\Command\RecordDiagnosticsTelemetryCommand;
+use Maatify\EventLogging\DiagnosticsTelemetry\Enum\DiagnosticsTelemetryActorTypeEnum;
+use Maatify\EventLogging\DiagnosticsTelemetry\Enum\DiagnosticsTelemetrySeverityEnum;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 /**
  * 07 - Diagnostics Telemetry Record
  *
- * Show how to record technical diagnostics telemetry.
+ * Record that something technical happened, such as an error or a slow query.
  */
 
 $logger = example_logger();
@@ -18,11 +20,11 @@ $provider = EventLoggingProviderFactory::createDefault(example_pdo(), example_cl
 $diagnosticsTelemetry = $provider->diagnosticsTelemetry();
 
 $command = new RecordDiagnosticsTelemetryCommand(
-    eventKey: 'cache_miss',
-    severity: 'LOW',
-    actorType: 'system',
-    actorId: null,
-    durationMs: 150,
+    eventKey: 'db.slow_query',
+    severity: DiagnosticsTelemetrySeverityEnum::WARNING,
+    actorType: DiagnosticsTelemetryActorTypeEnum::SYSTEM,
+    metadata: ['query' => 'monthly_report'], // A name, not the SQL with its values
+    durationMs: 4200,
 );
 
 $diagnosticsTelemetry->recordCommand($command);

@@ -120,6 +120,9 @@ function example_end_of_day(DateTimeImmutable $day): DateTimeImmutable
 }
 
 /**
+ * Answers one request of the screen. It checks the permission before anything else, and never shows the reason of a failure
+ * that the user cannot correct.
+ *
  * @param string $path `/events` for a page of events, or `/events/report` for a report.
  * @param array<mixed> $query The query string, such as $_GET.
  * @return array{int, array<string, mixed>} The status code and the data of the JSON response.
@@ -129,6 +132,9 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
     // 1. The package does not know the user, so check the permission first.
     if (! $admin->mayReadEvents) {
         return [403, ['error' => 'You may not read events.']];
+    }
+    if (! in_array($path, ['/events', '/events/report'], true)) {
+        return [404, ['error' => 'There is nothing at this path.']];
     }
 
     try {
@@ -203,7 +209,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
         return [422, ['error' => 'The filters are not valid.']];
     } catch (EventLoggingExceptionInterface $e) {
         // 8. The message can contain database details, so neither show it nor copy it into an ordinary log.
-        fwrite(STDERR, 'Reading events failed: ' . $e::class . "\n");
+        error_log('Reading events failed: ' . $e::class);
 
         return [500, ['error' => 'The events cannot be read now.']];
     }
@@ -237,6 +243,7 @@ $requests = [
     'After today' => ['/events', ['from' => $today->modify('+2 days')->format('Y-m-d')], $all],
     'Only orders, asks for customers' => ['/events', ['entityType' => 'customer'], $onlyOrders],
     'No permission' => ['/events', [], ExampleAdmin::withoutAccess()],
+    'Unknown path' => ['/event', [], $all],
     'Unknown filter' => ['/events', ['entity_id' => '123'], $all],
     'Actor ID without its type' => ['/events', ['actorId' => '42'], $all],
     'Subject ID without its type' => ['/events', ['subjectId' => '42'], $all],

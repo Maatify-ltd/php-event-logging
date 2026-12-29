@@ -567,7 +567,7 @@ CREATE TABLE maa_event_logging_security_signals (
                                   actor_type VARCHAR(32) NOT NULL COMMENT 'Actor category supplied by the host application.',
                                   actor_id VARCHAR(64) COLLATE utf8mb4_bin NULL COMMENT 'Host-provided actor identifier; no foreign key.',
 
-    -- Examples: login_failed, permission_denied, session_invalid...
+    -- Examples: login.failed, permission.denied, session.invalid...
                                   signal_type VARCHAR(100) NOT NULL COMMENT 'Security-relevant signal type reported by the application.',
 
     -- Portable severity; recommended values: INFO|WARNING|ERROR|CRITICAL

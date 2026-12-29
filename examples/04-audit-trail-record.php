@@ -4,39 +4,38 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
-use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 use Maatify\EventLogging\AuditTrail\Command\RecordAuditTrailCommand;
+use Maatify\EventLogging\AuditTrail\Enum\AuditTrailActorTypeEnum;
 use Maatify\EventLogging\Common\UrlSanitizer;
+use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 /**
  * 04 - Audit Trail Record
  *
- * Show how to record an audit trail event.
- * Demonstrates both the primitive record() method and recordCommand(), and removes secrets from a URL in the metadata.
+ * Record who viewed or exported which data, with record() or with a command object, and remove secrets from a URL in the
+ * metadata.
  */
 
 $logger = example_logger();
 $provider = EventLoggingProviderFactory::createDefault(example_pdo(), example_clock(), $logger);
 $auditTrail = $provider->auditTrail();
 
-echo "Recording via primitive method...\n";
-// Using the primitive convenience method
 $auditTrail->record(
     eventKey: 'customer.view',
-    actorType: 'user',
+    actorType: AuditTrailActorTypeEnum::USER,
     actorId: 42,
     entityType: 'customer',
     entityId: 123,
 );
 
-echo "Recording via command method...\n";
-// Using a Command object
+// A command holds the same data as an object. Creating an invalid command throws, but record() does not.
 $command = new RecordAuditTrailCommand(
     eventKey: 'customer.export',
-    actorType: 'user',
+    actorType: AuditTrailActorTypeEnum::USER,
     actorId: 42,
     entityType: 'customer',
     entityId: 123,
+    // Only `/reports/token/[redacted]` is left of this URL.
     metadata: ['format' => 'csv', 'source' => UrlSanitizer::sanitizePath('https://example.com/reports/token/abc?email=a@example.com')],
 );
 $auditTrail->recordCommand($command);

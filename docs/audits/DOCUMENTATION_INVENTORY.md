@@ -11,6 +11,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./EVENT_LOGGING_PACKAGE_REFERENCE.md` | Current | The public contract |
 | `./docs/guides/USAGE_GUIDE.md` | Current | How to use the package |
 | `./docs/guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md` | Current | How to move from `maatify/event-logging` 1.0.0, with the stored events |
+| `./examples/README.md` | Current | How to run the examples, and where to start |
 | `./schema/README.md` | Current | Index of the SQL files and tables |
 | `./CHANGELOG.md` | Current | Changes that affect a consumer, and what to do about them |
 | `./SECURITY.md` | Current | How to report a vulnerability |

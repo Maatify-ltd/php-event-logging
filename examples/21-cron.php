@@ -14,7 +14,7 @@ use Maatify\EventLogging\SecuritySignals\Factory\SecuritySignalsFactory;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 
 /**
- * 21 - Cron jobs
+ * 21 - Cron Jobs
  *
  * Make audit events readable every minute, and delete old events every night. To use it:
  *

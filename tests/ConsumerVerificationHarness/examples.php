@@ -11,9 +11,9 @@ require __DIR__ . '/consumer.php';
  * stores. An example that is missing from this list fails the run.
  */
 $expected = [
-    '01-factory-provider.php' => ['EventLoggingProvider set up successfully', []],
-    '02-manual-wiring.php' => ['Manually wired BehaviorTraceRecorder', []],
-    '03-authoritative-audit-record.php' => ['Recorded authoritative audit', [
+    '01-factory-provider.php' => ['Recorded one event through the provider.', ['maa_event_logging_behavior_trace' => 1]],
+    '02-manual-wiring.php' => ['Recorded one event without a factory.', ['maa_event_logging_behavior_trace' => 1]],
+    '03-authoritative-audit-record.php' => ['Recorded the change of the role.', [
         'maa_event_logging_authoritative_audit_outbox' => 1,
         'maa_event_logging_authoritative_audit_pending' => 1,
     ]],
@@ -22,18 +22,22 @@ $expected = [
     '06-behavior-trace-record.php' => ['Recorded behavior trace', ['maa_event_logging_behavior_trace' => 1]],
     '07-diagnostics-telemetry-record.php' => ['Recorded diagnostics telemetry', ['maa_event_logging_diagnostics_telemetry' => 1]],
     '08-delivery-operation-record.php' => ['Recorded delivery operation', ['maa_event_logging_delivery_operations' => 1]],
-    '09-admin-read-audit-trail.php' => ['Found 2 page items (page 1/1', []],
-    '10-admin-read-authoritative-audit.php' => ['Found 0 page items', []],
+    '09-admin-read-audit-trail.php' => ["Found 2 events (page 1 of 1, 2 of 2 events match).\n- customer.export at ", []],
+    // The worker of example 16 has not copied the event of example 03 yet.
+    '10-admin-read-authoritative-audit.php' => ["Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 03 to record an event, and then example 16 to copy it to the log.", []],
     '11-cursor-pagination.php' => [implode("\n", [
         // Example 04 stored customer.view and then customer.export. Each must arrive in its own batch, newest first.
         '- Batch 1, audit trail event: customer.export',
         '- Batch 2, audit trail event: customer.view',
         'Fetched 2 rows, newest first.',
+        // Examples 01, 02 and 06 stored these.
+        '- Behavior trace event: customer.create',
+        '- Behavior trace event: customer.delete',
         '- Behavior trace event: customer.update',
-        'Read 1 rows, oldest first.',
+        'Read 3 rows, oldest first.',
     ]), []],
-    '12-custom-policy.php' => ['Instantiated AuditTrailRecorder with custom policy', []],
-    '13-psr-fallback-logger.php' => ['Script finished without fatal exception', []],
+    '12-custom-policy.php' => ['The signal of a customer was stored for the actor type USER.', ['maa_event_logging_security_signals' => 1]],
+    '13-psr-fallback-logger.php' => ['The request continues, although the event was not stored.', []],
     '14-di-bindings.php' => ["Service\\BehaviorTraceRecorder\nResolved Maatify\\EventLogging\\AuditTrail\\Service\\AuditTrailReader", []],
     '15-request-context.php' => ['Recorded two events of one request', [
         'maa_event_logging_behavior_trace' => 1,
@@ -65,6 +69,7 @@ $expected = [
         'After today: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
         'Only orders, asks for customers: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false',
         'No permission: 403 error="You may not read events."',
+        'Unknown path: 404 error="There is nothing at this path."',
         'Unknown filter: 422 error="Use only these names: from, to, actorType, actorId, eventKey, entityType, entityId, subjectType, subjectId, requestId, correlationId, page, perPage, direction."',
         'Actor ID without its type: 422 error="The filters are not valid."',
         'Subject ID without its type: 422 error="The filters are not valid."',
@@ -104,6 +109,8 @@ $expected = [
         'Stored: {"country":"EG","customerIban":"[redacted]"}',
         'Rejected: The authoritative audit payload was rejected: the key "iban" looks like the name of a secret. Leave secrets out, and give other data another key.',
     ]), ['maa_event_logging_behavior_trace' => 1]],
+    // The two events of example 04, and the event of the export itself.
+    '24-csv-export.php' => ['The export is complete.', ['maa_event_logging_audit_trail' => 1]],
 ];
 
 /** The script of the quick start in the Usage Guide, as a reader copies it, with the connection of this run. */
@@ -138,7 +145,7 @@ function harnessAddedRows(PDO $pdo, array $before): array
 function harnessRunExample(string $file, string ...$arguments): array
 {
     $lines = [];
-    $command = [PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', __DIR__ . "/examples/{$file}", ...$arguments];
+    $command = [PHP_BINARY, '-d', 'error_reporting=-1', '-d', 'display_errors=stderr', '-d', 'error_log=', __DIR__ . "/examples/{$file}", ...$arguments];
     exec(implode(' ', array_map(escapeshellarg(...), $command)) . ' 2>&1', $lines, $status);
 
     return [$status, implode("\n", $lines)];
@@ -165,6 +172,63 @@ function harnessRunCronJob(string $job, array $environment): array
     return [proc_close($process), $output];
 }
 
+/**
+ * Answers requests with the copied parts of examples 20 and 24 on a web server, where PHP has no STDERR.
+ *
+ * @param list<string> $paths
+ * @return list<array{string, string, string}> The status line, the body and all headers of each answer.
+ */
+function harnessWebAnswers(array $paths): array
+{
+    $start = "<?php\n\ndeclare(strict_types=1);\n\nrequire_once __DIR__ . '/../vendor/autoload.php';\n";
+    $copy = static function (string $file) use ($start): string {
+        $code = explode("\n// Sample ", (string) file_get_contents(__DIR__ . "/examples/{$file}"));
+        harnessExpect(2, count($code), "parts of {$file}");
+
+        return str_replace("<?php\n\ndeclare(strict_types=1);\n\nrequire_once __DIR__ . '/00-bootstrap.php';\n", $start, $code[0]);
+    };
+    // The lines of the comment that say how to answer a request.
+    $usage = static function (string $code): string {
+        harnessExpect(true, preg_match_all('/^ \*     (.*)$/m', $code, $lines) > 0, 'lines that show the use');
+
+        return implode("\n", $lines[1]);
+    };
+    $connect = "\n\$pdo = new PDO((string) getenv('DB_DSN'), (string) getenv('DB_USER'), (string) getenv('DB_PASSWORD'));\n";
+    $endpoint = $copy('20-admin-endpoint.php');
+    file_put_contents(__DIR__ . '/examples/web-endpoint.php', $endpoint . $connect . $usage($endpoint));
+    // This copy is in a namespace, with the imports that the comment names.
+    $export = str_replace("\n\nrequire_once", "\n\nnamespace App\\Admin;\n\nuse InvalidArgumentException;\nuse PDO;\n\nrequire_once", $copy('24-csv-export.php'));
+    $provider = "\$provider = EventLoggingProviderFactory::createDefault(\$pdo, new \\Maatify\\SharedCommon\\Infrastructure\\SystemClock(new \\DateTimeZone('UTC')));\n\$adminId = 12;\n\$customerId = \$_GET['customer'];\n";
+    file_put_contents(__DIR__ . '/examples/web-export.php', $export . $connect . $provider . $usage($export));
+
+    $log = __DIR__ . '/web.log';
+    $process = proc_open([PHP_BINARY, '-d', 'display_errors=1', '-S', '127.0.0.1:0', '-t', __DIR__ . '/examples'], [1 => ['file', $log, 'w'], 2 => ['file', $log, 'a']], $pipes);
+    if ($process === false) {
+        throw new RuntimeException('Cannot start the web server.');
+    }
+
+    try {
+        $port = null;
+        for ($wait = 0; $wait < 100 && $port === null; $wait++) {
+            usleep(50_000);
+            $port = preg_match('~\(http://127\.0\.0\.1:(\d+)\) started~', (string) file_get_contents($log), $match) === 1 ? $match[1] : null;
+        }
+        harnessExpect(true, $port !== null, 'start of the web server');
+        $context = stream_context_create(['http' => ['ignore_errors' => true]]);
+        $answers = [];
+        foreach ($paths as $path) {
+            $body = (string) file_get_contents("http://127.0.0.1:{$port}/{$path}", false, $context);
+            $headers = http_get_last_response_headers() ?? [];
+            $answers[] = [$headers[0] ?? '', $body, implode("\n", $headers)];
+        }
+
+        return $answers;
+    } finally {
+        proc_terminate($process);
+        proc_close($process);
+    }
+}
+
 $files = array_map(basename(...), glob(__DIR__ . '/examples/*.php') ?: []);
 harnessExpect(['00-bootstrap.php', ...array_keys($expected)], $files, 'example files');
 
@@ -176,6 +240,8 @@ try {
         putenv($name . '=' . harnessEnvironment("EVENT_LOGGING_TEST_MYSQL_{$suffix}"));
     }
 
+    harnessExpect([0, "Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 04 to record some."], harnessRunExample('09-admin-read-audit-trail.php'), 'example 09 without events');
+
     foreach ($expected as $file => [$text, $newRows]) {
         $before = harnessRowCounts($pdo);
         [$status, $output] = harnessRunExample($file);
@@ -186,6 +252,28 @@ try {
         harnessExpect(false, preg_match('/\b(Warning|Notice|Deprecated|Fatal error)\b: /', $output) === 1, "PHP diagnostics in {$file} ({$output})");
 
         harnessExpect($newRows, harnessAddedRows($pdo, $before), "rows stored by {$file}");
+    }
+
+    [, $output] = harnessRunExample('24-csv-export.php');
+    harnessExpect(1, preg_match('/\Atime,event,"actor type",actor\n(?:\S+,customer_events\.export,ADMIN,12\n){2}\S+,customer\.export,USER,42\n\S+,customer\.view,USER,42\nThe export is complete\.\z/', $output), "rows of the CSV export ({$output})");
+
+    // Run again at once, example 19 has nothing to send. Later it makes the next attempt, with the details of the first one.
+    $before = harnessRowCounts($pdo);
+    [$status, $output] = harnessRunExample('19-delivery-retries.php');
+    harnessExpect(['maa_event_logging_delivery_operations' => 1], harnessAddedRows($pdo, $before), 'rows of the second run of example 19');
+    harnessExpect([0, "No delivery is due now. The waits between the attempts are 1, 5, 15 and 60 minutes.\n0 deliveries failed permanently."], [$status, $output], 'second run of example 19');
+    $pdo->exec("UPDATE maa_event_logging_delivery_operations SET scheduled_at = '2020-01-01' WHERE attempt_no = 1 AND status = 'RETRYING'");
+    [$status, $output] = harnessRunExample('19-delivery-retries.php');
+    harnessExpect([0, "Attempt 2 of order-1001-confirmation: RETRYING\n0 deliveries failed permanently."], [$status, $output], 'later run of example 19');
+    $details = $pdo->query("SELECT DISTINCT correlation_id, JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.template')) FROM maa_event_logging_delivery_operations WHERE delivery_id = 'order-1001-confirmation'");
+    harnessExpect([['checkout-1001', 'order_confirmation']], $details === false ? [] : $details->fetchAll(PDO::FETCH_NUM), 'details of every attempt of example 19');
+
+    [[$status, $body], [$exportStatus, $export, $headers], $blank, $long] = harnessWebAnswers(['web-endpoint.php?perPage=1', 'web-export.php?customer=123', 'web-export.php?customer=%20', 'web-export.php?customer=' . str_repeat('1', 200)]);
+    harnessExpect([true, true], [str_ends_with($status, ' 200 OK'), str_starts_with($body, '{"items":[{"eventId":')], "web answer of example 20 ({$status} {$body})");
+    harnessExpect([true, 1], [str_ends_with($exportStatus, ' 200 OK'), preg_match('/\Atime,event,"actor type",actor\n(?:\S+,\S+,(?:ADMIN,12|USER,42)\n){5}\z/', $export)], "web download of example 24 ({$exportStatus} {$export})");
+    harnessExpect(true, str_contains($headers, 'Content-Disposition: attachment'), "headers of the download of example 24 ({$headers})");
+    foreach (['blank' => $blank, 'too long' => $long] as $case => [$status, $body, $headers]) {
+        harnessExpect([true, 'Choose a customer.', false], [str_contains($status, ' 422 '), $body, str_contains($headers, 'attachment')], "web answer of example 24 for a {$case} customer ID ({$headers} {$body})");
     }
 
     // The script of the quick start stores one event and shows all events of its customer, which has no others.
@@ -247,7 +335,8 @@ try {
 
     // With a working connection but no tables, every example that stores or reads must fail and must not claim success.
     harnessDropSchema($pdo);
-    foreach ([...array_slice(array_keys($expected), 2, 9), '15-request-context.php', '16-outbox-worker.php', '17-audit-trail-report.php', '18-archive.php', '19-delivery-retries.php', '20-admin-endpoint.php', '21-cron.php', '22-small-application.php', '23-extra-secret-keys.php'] as $file) {
+    $needTables = array_diff(array_keys($expected), ['13-psr-fallback-logger.php', '14-di-bindings.php']);
+    foreach ($needTables as $file) {
         [$status, $output] = harnessRunExample($file);
         harnessExpect(false, $status === 0, "success status of {$file} without tables ({$output})");
         harnessExpect(false, str_contains($output, $expected[$file][0]), "success message of {$file} without tables ({$output})");
@@ -257,6 +346,10 @@ try {
     harnessExpect(true, str_contains($output, "Reading events failed: Maatify\\EventLogging\\AuditTrail\\Exception\\AuditTrailStorageException\nAll events: 500 error=\"The events cannot be read now.\"\n"), "answer of the endpoint without tables ({$output})");
     harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the endpoint without tables ({$output})");
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
+
+    [[$status, $body], [, $export, $headers]] = harnessWebAnswers(['web-endpoint.php', 'web-export.php?customer=123']);
+    harnessExpect([true, false], [str_contains($export, 'AuditTrailStorageException'), str_contains($headers, 'attachment')], "web answer of example 24 without tables ({$headers} {$export})");
+    harnessExpect([true, '{"error":"The events cannot be read now."}'], [str_ends_with($status, ' 500 Internal Server Error'), $body], "web answer of example 20 without tables ({$status})");
 
     // One domain that fails does not stop the others, and no detail of the database is shown.
     [$status, $output] = harnessRunExample('21-cron.php', 'old-events');
@@ -289,7 +382,7 @@ try {
     harnessExpect(false, $status === 0, 'success status of the quick start without tables');
     harnessExpect(true, preg_match('/^error: /m', $output) === 1, "report of the lost event in the quick start ({$output})");
 
-    echo 'All ' . count($expected) . " examples ran successfully, and 18 of them failed as expected without tables.\n";
+    echo 'All ' . count($expected) . " examples ran successfully, and " . count($needTables) . " of them failed as expected without tables.\n";
 } finally {
     harnessDropSchema($pdo);
 }

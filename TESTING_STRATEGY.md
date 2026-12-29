@@ -181,7 +181,9 @@ the package in it as a dependency. In each run:
   the jobs of example 21 delete only the events that are older than their period;
 - `examples.php` runs every file in `examples/` and checks its output and the rows it stores, then checks that
   the examples that store or read events exit with an error when the tables are missing. An example that is
-  not listed there fails the run.
+  not listed there fails the run;
+- `examples.php` copies examples 20 and 24 as their comments say, and checks the answers of the copies on a web server,
+  also for invalid requests and without the tables.
 
 ## Release Artifact Verification
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/00-bootstrap.php';
 
+use Maatify\EventLogging\BehaviorTrace\Enum\BehaviorTraceActorTypeEnum;
 use Maatify\EventLogging\Common\RequestContext;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryChannelEnum;
 use Maatify\EventLogging\DeliveryOperations\Enum\DeliveryOperationTypeEnum;
@@ -30,7 +31,7 @@ $logging = $provider->withRequestContext(new RequestContext(
 
 $logging->behaviorTrace()->record(
     action: 'customer.update',
-    actorType: 'admin',
+    actorType: BehaviorTraceActorTypeEnum::ADMIN,
     actorId: 42,
     entityType: 'customer',
     entityId: 123,

@@ -10,7 +10,7 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 /**
  * 09 - Read a Page of the AuditTrail
  *
- * Show one page of events with filters and totals, as an administrative screen needs it.
+ * Read one page of events with filters and totals, as an administrative screen needs it.
  * This is the normal way to read. Example 11 shows the cursor reads for large amounts of events.
  */
 
@@ -25,19 +25,12 @@ $request = new AuditTrailAdminQueryRequestDTO(
     sortDirection: 'DESC',
 );
 
-// A read failure throws a domain storage exception. Reads are never fail-open.
-echo "Attempting to query audit trail...\n";
+// Unlike the recorder, a reader throws when the database fails.
 $page = $events->auditTrail()->paginate($request);
-echo sprintf(
-    "Found %d page items (page %d/%d, per-page %d; %d filtered of %d total; next page: %s).\n",
-    count($page->items),
-    $page->page,
-    $page->totalPages,
-    $page->perPage,
-    $page->filtered,
-    $page->total,
-    $page->hasNext ? 'yes' : 'no',
-);
-foreach ($page->items as $result) {
-    echo "- Event: " . $result->eventKey . " at " . $result->occurredAt->format(\DateTimeInterface::ATOM) . "\n";
+echo 'Found ' . count($page->items) . " events (page {$page->page} of {$page->totalPages}, {$page->filtered} of {$page->total} events match).\n";
+if ($page->filtered === 0) {
+    echo "Run example 04 to record some.\n";
+}
+foreach ($page->items as $event) {
+    echo "- {$event->eventKey} at {$event->occurredAt->format(DATE_ATOM)}\n";
 }

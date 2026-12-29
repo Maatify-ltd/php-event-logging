@@ -12,15 +12,15 @@ use Psr\Log\AbstractLogger;
  *
  * The package never opens a connection itself: the host supplies PDO, a clock and an optional PSR-3 logger.
  *
- * To run the examples, create an empty MySQL or MariaDB database, apply schema/basic-tables.sql and
- * schema/schema.maa_event_logging_audit_trail_archive.sql to it, then set DB_DSN, DB_USER and DB_PASSWORD.
+ * README.md in this directory says how to run the examples.
  */
 
+/** Connects with DB_DSN, DB_USER and DB_PASSWORD, or ends the example when DB_DSN is missing. */
 function example_pdo(): PDO
 {
     $dsn = getenv('DB_DSN');
     if (! is_string($dsn) || $dsn === '') {
-        fwrite(STDERR, "Set DB_DSN, DB_USER and DB_PASSWORD to a database that has the package schema.\n");
+        fwrite(STDERR, "Set DB_DSN, DB_USER and DB_PASSWORD to a database that has the tables of the package. examples/README.md shows how.\n");
         exit(1);
     }
 
