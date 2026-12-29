@@ -120,21 +120,11 @@ Only after Phases A–E are complete, perform the final exact-state release-read
 
 Required checks include all applicable package gates at that future exact head, including:
 
-- Composer validation and dependency/platform checks;
-- security/audit gate;
-- strict optimized PSR autoload validation;
-- PHPStan/static analysis;
-- Unit tests;
-- Regression tests;
-- strict Integration on real MySQL 8.0 and 8.4 with the supported PHP versions, and on real MariaDB 11.4, 11.8 and 12.3;
-- Coverage and mutation testing;
-- Consumer Verification Harness;
-- lowest-dependency verification;
+- every gate of the [gate table](../../TESTING_STRATEGY.md#gates) that applies before a release, with Integration on real MySQL 8.0 and 8.4 with the supported PHP versions, and on real MariaDB 11.4, 11.8 and 12.3;
 - [Release Artifact Verification](../../TESTING_STRATEGY.md#release-artifact-verification), including the review by the Lead, as the pinned CI Workflow Standard §2.5 requires;
-- examples validation where part of the current contract;
-- workflow lint;
-- whitespace/diff check;
-- CI Gate;
+- the Mandatory Pre-Release Strict Lead Acceptance of the pinned AI Collaboration Workflow §13.1.2;
+- for the first Stable release, its gate in the pinned Library Presentation Standard §14.1;
+- the CI Gate;
 - current documentation/runtime alignment;
 - release presentation/version/license consistency, including the install commands in the README, the Usage Guide and the [upgrade guide](../guides/UPGRADE_FROM_EVENT_LOGGING_1.0.md), which name no released version today;
 - the description, website and topics of the GitHub repository, as the Library Presentation Standard §19 requires. They are set since 2026-12-28;
@@ -150,7 +140,7 @@ Completion of Phase F means **release-ready**, not released. Tagging, RC publica
 
 ## 4. Git / Phase Sequencing
 
-Work reaches `main` one reviewed Work Unit at a time, as [EL-DEC-004](../decisions/EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) decides.
+Work reaches `main` one reviewed Work Unit at a time, as [EL-DEC-004](../decisions/EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) and [EL-DEC-026](../decisions/EL-DEC-026-SQUASH-EVERY-MERGE.md) decide.
 
 Do not put Standards Adoption Refresh, Standards Review/Remediation, remaining roadmap feature implementation, and final release certification into one giant implementation PR merely because they are consecutive gates.
 
@@ -182,7 +172,7 @@ A new Lead/chat session continuing the release-closure program must:
 4. identify the last completed Phase from merged GitHub state, not chat memory;
 5. if entering Standards Adoption Refresh, fetch the intended exact upstream `Maatify-ltd/php-engineering-standards` commit and read that commit's `standards/STANDARDS_ADOPTION_STANDARD_AR.md` before doing any adoption work;
 6. if entering Standards Review, use only the freshly resolved local applicable Standards set;
-7. read EL-DEC-009 and EL-DEC-017, and classify every commitment that appeared after it;
+7. read EL-DEC-009 and EL-DEC-017, and ask the Owner to classify every commitment that appeared after EL-DEC-017;
 8. continue from the first incomplete mandatory gate.
 
 ---

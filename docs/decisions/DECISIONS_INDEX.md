@@ -7,7 +7,7 @@ This is the canonical current-state discovery surface for durable engineering de
 | EL-DEC-001 | Pre-release contract freedom | SUPERSEDED | Public contract compatibility before the first versioned release | [EL-DEC-001](EL-DEC-001-PRE-RELEASE-CONTRACT-FREEDOM.md) | [EL-DEC-008](EL-DEC-008-PRE-STABLE-CONTRACT-FREEDOM.md) | — | EL-DEC-008 |
 | EL-DEC-002 | Multi Capability source topology | ACTIVE | Layout and namespaces of `src/` | [EL-DEC-002](EL-DEC-002-MULTI-CAPABILITY-SOURCE-TOPOLOGY.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §3 | — | — |
 | EL-DEC-003 | Incremental integration into `main` | SUPERSEDED | How the pre-RC work reaches `main` | [EL-DEC-003](EL-DEC-003-INCREMENTAL-INTEGRATION-INTO-MAIN.md) | [EL-DEC-004](EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) | — | EL-DEC-004 |
-| EL-DEC-004 | Squash delivery to `main` | ACTIVE | How the pre-RC work reaches `main` | [EL-DEC-004](EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) | The record itself; the pinned GitHub Phase Stack Workflow for merge gates | EL-DEC-003 | — |
+| EL-DEC-004 | Squash delivery to `main` | ACTIVE | How the pre-RC work reaches `main` | [EL-DEC-004](EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) | [EL-DEC-026](EL-DEC-026-SQUASH-EVERY-MERGE.md) for the way of merging; the record itself for item 2 | EL-DEC-003 | EL-DEC-026 (item 1) |
 | EL-DEC-005 | Separate types for stored and returned events | ACTIVE | Event types and reading contract of BehaviorTrace and DiagnosticsTelemetry | [EL-DEC-005](EL-DEC-005-STORED-AND-RETURNED-EVENTS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) | — | — |
 | EL-DEC-006 | One storage writer contract | ACTIVE | Name and construction of the storage writers | [EL-DEC-006](EL-DEC-006-STORAGE-WRITER-CONTRACT.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) | — | — |
 | EL-DEC-007 | Which classes a host can extend | ACTIVE | Inheritance of the public classes | [EL-DEC-007](EL-DEC-007-EXTENSIBLE-CLASSES.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) | — | — |
@@ -29,6 +29,7 @@ This is the canonical current-state discovery surface for durable engineering de
 | EL-DEC-023 | MariaDB support | ACTIVE | Which databases the package supports, and how they stay equal for the host | [EL-DEC-023](EL-DEC-023-MARIADB-SUPPORT.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §12 | EL-DEC-009 (required item 3) | — |
 | EL-DEC-024 | Own transactions and reads with an archive | ACTIVE | Which transaction and pagination mechanics stay in this package although `maatify/php-persistence` owns the shared ones | [EL-DEC-024](EL-DEC-024-TRANSACTION-RETRIES-AND-ARCHIVE-READS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §2 | — | — |
 | EL-DEC-025 | Extra secret keys | ACTIVE | How a host adds the names of its own secrets to those that the package recognizes | [EL-DEC-025](EL-DEC-025-EXTRA-SECRET-KEYS.md) | [Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md) §6 | — | — |
+| EL-DEC-026 | Every merge into `main` is a squash merge | ACTIVE | How every pull request reaches `main`, before and after the first release | [EL-DEC-026](EL-DEC-026-SQUASH-EVERY-MERGE.md) | The record itself; the pinned GitHub Phase Stack Workflow for merge gates | EL-DEC-004 (item 1) | — |
 
 ## Owner decisions recorded before this index
 

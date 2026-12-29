@@ -40,7 +40,7 @@ This package must not copy or replace the mechanics of `maatify/php-persistence`
 
 **One row mapper.** Both ways to read use the same mapper in a domain, so a stored row always gives the same item. The policy belongs to recording and does not affect reading, so an event is returned as it was stored.
 
-**Small constructors.** An Admin Query repository takes only a `PDO` and, in a domain with an [archive](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention), whether to include it. It creates its other parts itself. No constructor parameter exists only for tests.
+**Small constructors.** An Admin Query repository takes only a `PDO` and whether to include the [archive](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#archiving-and-retention). It creates its other parts itself. No constructor parameter exists only for tests.
 
 **Visible failures.** Reading never fails open. The repository translates only the failures that the package owns, and each translated exception keeps the original as its previous exception:
 

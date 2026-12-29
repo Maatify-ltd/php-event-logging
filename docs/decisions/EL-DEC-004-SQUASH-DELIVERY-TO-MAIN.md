@@ -5,8 +5,9 @@
 - **Date:** 2026-12-24
 - **Decision Authority:** Project Owner
 - **Supersedes:** EL-DEC-003
+- **Superseded By:** in part. [EL-DEC-026](EL-DEC-026-SQUASH-EVERY-MERGE.md) replaces item 1
 - **Scope / Concern:** How the pre-RC work reaches `main`
-- **Canonical Contract / Current Owner:** this record for the way of merging; the pinned GitHub Phase Stack Workflow for merge gates
+- **Canonical Contract / Current Owner:** [EL-DEC-026](EL-DEC-026-SQUASH-EVERY-MERGE.md) for the way of merging, and this record for item 2; the pinned GitHub Phase Stack Workflow for merge gates
 
 ## Context
 

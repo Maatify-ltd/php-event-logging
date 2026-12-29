@@ -109,7 +109,7 @@ A **request ID** identifies one HTTP request. A **correlation ID** connects the 
 
 ## What an event may contain
 
-The host decides what it passes, so the host is responsible for these rules. The package redacts some values as a second line of defense, within the [limits in the Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets).
+The host decides what it passes, so the host is responsible for these rules. As a second line of defense, the five fail-open domains redact some values and AuthoritativeAudit rejects a payload that contains them, both within the [limits in the Package Reference](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#metadata-and-secrets).
 
 - **No secrets:** passwords, one-time codes, access tokens, session secrets, encryption keys and signed URLs.
 - **No raw dumps:** complete request bodies, complete stack traces or large debugging output.
