@@ -111,8 +111,8 @@ If your application uses `maatify/event-logging` 1.0.0, follow the [upgrade guid
 - The reports to the fallback logger describe a failure by `exception_class`, `exception_code`, `sqlstate` and `driver_code`. The context keys `exception` and `error`, which held the message of the exception, and `trace` in `DeliveryOperations` are gone. Every report also has the `request_id` and `correlation_id` of the event, when it has them. When `record()` rejects an event, `reason` says why.
 - `$sensitiveKeys` of `MetadataSanitizer::sanitize()`, `UrlSanitizer::sanitize()` and `UrlSanitizer::sanitizePath()` is null by default. A given list replaces every default rule, as before.
 - `EventLoggingBindings` propagates a container failure while resolving a registered logger instead of ignoring it.
-
 - Admin Query orders events with the same time by `id` in the direction of the page. With `ASC`, the lower ID comes first now; earlier states of the development branch used `id DESC` in both directions. `DESC` is unchanged. A page in either direction can use the index on time and ID.
+
 ### Fixed
 - One AuthoritativeAudit event with a payload above `sort_buffer_size` of the server, 256 KB by default, no longer makes `find()`, `read()` and `paginate()` fail for every event.
 - A DeliveryOperations event whose metadata and error message are together larger than `sort_buffer_size` no longer makes filtered reads fail for other events. The default policy accepts such an event.
