@@ -209,7 +209,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
         return [422, ['error' => 'The filters are not valid.']];
     } catch (EventLoggingExceptionInterface $e) {
         // 8. The message can contain database details, so neither show it nor copy it into an ordinary log.
-        fwrite(STDERR, 'Reading events failed: ' . $e::class . "\n");
+        error_log('Reading events failed: ' . $e::class);
 
         return [500, ['error' => 'The events cannot be read now.']];
     }

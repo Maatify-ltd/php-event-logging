@@ -7,71 +7,87 @@ require_once __DIR__ . '/00-bootstrap.php';
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
 use Maatify\EventLogging\AuditTrail\Enum\AuditTrailActorTypeEnum;
+use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
+use Maatify\EventLogging\Facade\EventLoggingProvider;
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 
 /**
  * 24 - CSV Export
  *
- * Write all events of one customer to a CSV file, however many there are. Check first that the administrator may export
- * them.
+ * Write the events of one customer to a CSV file, however many there are.
+ *
+ * To use it, copy the `use` lines and the function up to the line "Sample export". Check first that the administrator may
+ * export these events. Then send the download like this, or as your framework does it:
+ *
+ *     header('Content-Type: text/csv; charset=utf-8');
+ *     header('Content-Disposition: attachment; filename="events.csv"');
+ *     example_export_customer_events($pdo, $provider, $adminId, $customerId, fopen('php://output', 'w'));
  */
 
-$customerId = '123'; // From the request
-$adminId = 12; // The administrator who is logged in
+/**
+ * Writes the events of a customer, newest first, and records who exported them.
+ *
+ * @param resource $file Open file that receives the lines.
+ * @throws InvalidArgumentException When the customer ID is blank.
+ */
+function example_export_customer_events(PDO $pdo, EventLoggingProvider $logging, int $adminId, string $customerId, $file): void
+{
+    // The request of a page checks and trims the value. A blank ID would export the events of all customers.
+    $request = new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: $customerId);
+    if ($request->entityId === null) {
+        throw new InvalidArgumentException('Choose a customer.');
+    }
+
+    $logging->auditTrail()->record(
+        eventKey: 'customer_events.export',
+        actorType: AuditTrailActorTypeEnum::ADMIN,
+        actorId: $adminId,
+        entityType: 'customer',
+        entityId: $request->entityId,
+    );
+
+    // Events that you moved to an archive are missing, unless you add `includeArchive: true`, as example 18 does.
+    $events = AuditTrailFactory::createReader($pdo);
+    // A spreadsheet can run a cell that starts with one of these characters as a formula.
+    $cell = static fn(?string $text): string => preg_match('/\A[=+\-@\t\r\n]/', (string) $text) === 1 ? "'$text" : (string) $text;
+
+    // One transaction, so that events which are stored in the meantime do not change the export.
+    $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    $pdo->beginTransaction();
+
+    try {
+        fputcsv($file, ['time', 'event', 'actor type', 'actor'], escape: '');
+        $last = null;
+        do {
+            $batch = $events->find(new AuditTrailQueryDTO(
+                entityType: $request->entityType,
+                entityId: $request->entityId,
+                cursorOccurredAt: $last?->occurredAt,
+                cursorId: $last?->id,
+                limit: 500,
+            ));
+            foreach ($batch as $event) {
+                fputcsv($file, array_map($cell, [
+                    $event->occurredAt->format(DATE_ATOM), $event->eventKey, $event->actorType, $event->actorId,
+                ]), escape: '');
+                $last = $event;
+            }
+        } while (count($batch) === 500);
+    } finally {
+        $pdo->rollBack(); // Nothing was changed
+    }
+}
+
+// Sample export. The rest of this file only shows the lines of the file, so do not copy it.
 
 $pdo = example_pdo();
 $logger = example_logger();
-
-// The request of a page checks and trims the value. A blank ID would export the events of all customers.
-$request = new AuditTrailAdminQueryRequestDTO(entityType: 'customer', entityId: $customerId);
-if ($request->entityId === null) {
-    fwrite(STDERR, "Choose a customer.\n");
-    exit(1);
-}
-
-// An export is an access to data, so record it as well.
-EventLoggingProviderFactory::createDefault($pdo, example_clock(), $logger)->auditTrail()->record(
-    eventKey: 'customer_events.export',
-    actorType: AuditTrailActorTypeEnum::ADMIN,
-    actorId: $adminId,
-    entityType: 'customer',
-    entityId: $request->entityId,
-);
-example_require_no_reports($logger);
-
-// A spreadsheet can run a cell that starts with one of these characters as a formula.
-$cell = static fn(?string $text): string => preg_match('/\A[=+\-@\t\r\n]/', (string) $text) === 1 ? "'$text" : (string) $text;
-
-$file = fopen('php://temp', 'w+'); // In your application: php://output, after the headers of the download
+$provider = EventLoggingProviderFactory::createDefault($pdo, example_clock(), $logger);
+$file = fopen('php://output', 'w');
 if ($file === false) {
-    throw new RuntimeException('Cannot write the file.');
-}
-fputcsv($file, ['time', 'event', 'actor type', 'actor'], escape: '');
-
-// One transaction, so that events which are stored in the meantime do not change the export.
-$events = EventLoggingProviderFactory::createReader($pdo)->auditTrail();
-$pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
-$pdo->beginTransaction();
-
-try {
-    $last = null;
-    do {
-        $batch = $events->find(new AuditTrailQueryDTO(
-            entityType: $request->entityType,
-            entityId: $request->entityId,
-            cursorOccurredAt: $last?->occurredAt,
-            cursorId: $last?->id,
-            limit: 500,
-        ));
-        foreach ($batch as $event) {
-            fputcsv($file, array_map($cell, [
-                $event->occurredAt->format(DATE_ATOM), $event->eventKey, $event->actorType, $event->actorId,
-            ]), escape: '');
-            $last = $event;
-        }
-    } while (count($batch) === 500);
-} finally {
-    $pdo->rollBack(); // Nothing was changed
+    throw new RuntimeException('Cannot open the output.');
 }
 
-echo "The export is complete.\n" . stream_get_contents($file, offset: 0);
+example_export_customer_events($pdo, $provider, adminId: 12, customerId: '123', file: $file);
+example_require_no_reports($logger);
+echo "The export is complete.\n";

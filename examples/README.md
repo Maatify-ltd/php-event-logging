@@ -4,7 +4,7 @@ Each file is a small script that you can run, and shows one task. The [Usage Gui
 
 ## Run them
 
-Use an empty database, because the examples store their own events. Install the package with the first step of the [quick start](../docs/guides/USAGE_GUIDE.md#quick-start), and run these commands in its directory:
+Use an empty database, because the examples store their own events. Install the package with the first step of the [quick start](../docs/guides/USAGE_GUIDE.md#quick-start), and run these commands in its directory. The user must be allowed to create databases and tables. With MariaDB, the command can be `mariadb` instead of `mysql`:
 
 ```bash
 mysql -h 127.0.0.1 -u your_user -p -e "CREATE DATABASE event_log_examples CHARACTER SET utf8mb4"

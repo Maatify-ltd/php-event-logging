@@ -40,7 +40,7 @@ $clock = new SystemClock(new DateTimeZone('UTC'));
 $logger = new class extends AbstractLogger {
     public function log($level, string|Stringable $message, array $context = []): void
     {
-        fwrite(STDERR, "{$level}: {$message} " . json_encode($context) . "\n");
+        file_put_contents('php://stderr', "{$level}: {$message} " . json_encode($context) . "\n");
     }
 };
 

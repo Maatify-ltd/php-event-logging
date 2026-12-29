@@ -19,7 +19,7 @@ use Maatify\EventLogging\SecuritySignals\Service\SecuritySignalsDefaultPolicy;
 /** Policy of an application that calls its users customers. */
 final class ExampleSecuritySignalsPolicy extends SecuritySignalsDefaultPolicy
 {
-    /** Stores `customer` as `USER`, so that reports count both as one type. */
+    /** Stores `customer` as `USER`, so that filters find both. */
     public function normalizeActorType(string|SecuritySignalActorTypeEnum $actorType): string
     {
         $default = parent::normalizeActorType($actorType);

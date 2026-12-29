@@ -59,7 +59,7 @@ Code must also never refer to the namespace of a host application.
 
 ## Examples
 
-Every script in `examples/` must:
+Every script in `examples/`, except the shared `00-bootstrap.php`, must:
 
 * be plain PHP that uses only the public API and no framework;
 * read its connection from `DB_DSN`, `DB_USER` and `DB_PASSWORD`, and contain no credentials or secrets;

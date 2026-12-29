@@ -39,11 +39,10 @@ try {
     $pdo->commit();
     echo "Recorded the change of the role.\n";
 } catch (Throwable $e) {
-    // The event was not stored, so the change must not be stored either.
+    // The event was not stored, so the change must not be stored either. Do not catch this and continue.
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    // The message can contain data of the event, so report only the class.
-    fwrite(STDERR, "The role was not changed: " . $e::class . "\n");
-    exit(1);
+
+    throw $e;
 }

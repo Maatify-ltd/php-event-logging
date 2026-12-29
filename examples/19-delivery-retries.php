@@ -26,7 +26,8 @@ $retries = DeliveryOperationsFactory::createRetries($pdo, $clock);
 $send = static fn(string $orderId): ?string => $orderId === '' ? null : 'SMTP_TIMEOUT';
 
 // Part 1: Where the message is needed. Attempt 0 means that nothing was sent yet, and the time says that it is due now.
-// Your application does this once for each message. The next runs of this example only repeat it, which changes nothing.
+// Your application does this once for each message. The next runs of this example store it again, but the delivery goes on
+// from its last attempt.
 $recorder->record(
     channel: DeliveryChannelEnum::EMAIL,
     operationType: DeliveryOperationTypeEnum::NOTIFICATION,

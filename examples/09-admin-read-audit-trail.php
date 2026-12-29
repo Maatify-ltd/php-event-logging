@@ -28,6 +28,9 @@ $request = new AuditTrailAdminQueryRequestDTO(
 // Unlike the recorder, a reader throws when the database fails.
 $page = $events->auditTrail()->paginate($request);
 echo 'Found ' . count($page->items) . " events (page {$page->page} of {$page->totalPages}, {$page->filtered} of {$page->total} events match).\n";
+if ($page->filtered === 0) {
+    echo "Run example 04 to record some.\n";
+}
 foreach ($page->items as $event) {
     echo "- {$event->eventKey} at {$event->occurredAt->format(DATE_ATOM)}\n";
 }
