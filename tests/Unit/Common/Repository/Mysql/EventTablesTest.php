@@ -84,7 +84,7 @@ final class EventTablesTest extends TestCase
     #[DataProvider('pages')]
     public function testAPageReadsEachTableUpToItsEnd(int|string|null $page, int|string|null $perPage, ?string $direction, string $order, int $limit): void
     {
-        $end = " ORDER BY occurred_at $order, id DESC LIMIT $limit";
+        $end = " ORDER BY occurred_at $order, id $order LIMIT $limit";
 
         $this->assertSame(
             ["SELECT id FROM ((SELECT id FROM events$end) UNION ALL (SELECT id FROM events_archive$end)$end) AS all_events", []],

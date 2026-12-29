@@ -55,7 +55,7 @@ final class DeliveryOperationsAdminQueryMysqlRepository implements DeliveryOpera
                 defaultSortBy: 'occurred_at',
                 defaultSortDirection: SortDirectionEnum::Desc,
                 tieBreakerSortBy: 'id',
-                tieBreakerDirection: SortDirectionEnum::Desc,
+                tieBreakerDirection: EventTables::direction($request->sortDirection),
                 defaultPerPage: EventTables::DEFAULT_PER_PAGE,
                 minPerPage: 1,
                 maxPerPage: EventTables::MAX_PER_PAGE,

@@ -36,7 +36,7 @@ This package must not copy or replace the mechanics of `maatify/php-persistence`
 - The SQL given to the paginator has no `ORDER BY`, `LIMIT` or `OFFSET` of its own. Only a page that includes the archive has them inside its derived table, where the rows taken from each table are limited. That limit is always high enough for the requested page, and can be higher than the page needs. The paginator still decides the page and applies its own order, limit and offset. The SQL follows the other rules of `PdoPaginationQueryDescriptor` for SQL and parameters.
 - A named placeholder appears only once in a statement, because native prepared statements do not allow it to be reused. Cursor reads follow the same rule.
 
-**Fixed order.** Every domain has a default order and a tie-breaker. `id` is only the tie-breaker, and a caller cannot sort by it.
+**Fixed order.** Every domain has a default order and a tie-breaker. `id` is only the tie-breaker, and a caller cannot sort by it. It follows the direction of the order, so that the index on time and ID serves both directions.
 
 **One row mapper.** Both ways to read use the same mapper in a domain, so a stored row always gives the same item. The policy belongs to recording and does not affect reading, so an event is returned as it was stored.
 

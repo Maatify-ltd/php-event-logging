@@ -205,7 +205,7 @@ final class AuthoritativeAuditAdminQueryMysqlRepositoryTest extends TestCase
         $this->assertCount(200, $resClampMax->items);
         $this->assertTrue($resClampMax->hasNext);
         $this->assertFalse($resClampMax->hasPrevious);
-        $this->assertSame('evt-205', $resClampMax->items[0]->eventId);
+        $this->assertSame('evt-1', $resClampMax->items[0]->eventId);
 
         // Page 2 Max Clamp
         $reqPage2 = new AuthoritativeAuditAdminQueryRequestDTO(page: 2, perPage: 500, sortDirection: 'ASC');
@@ -221,7 +221,7 @@ final class AuthoritativeAuditAdminQueryMysqlRepositoryTest extends TestCase
         $this->assertCount(5, $resPage2->items);
         $this->assertFalse($resPage2->hasNext);
         $this->assertTrue($resPage2->hasPrevious);
-        $this->assertSame('evt-5', $resPage2->items[0]->eventId);
+        $this->assertSame('evt-201', $resPage2->items[0]->eventId);
     }
 
     public function testMaterializedLogOnlyBehavior(): void

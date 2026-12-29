@@ -503,6 +503,7 @@ The constructor of the request throws `{Domain}AdminQueryInvalidArgumentExceptio
 - Text is trimmed, and blank text means no filter. Text that is longer than its column or not valid UTF-8 is rejected.
 - An ID that is not [valid](#host-identifiers), a reversed range and a date whose UTC year is below 0 or above 9999 are rejected. `after` and `before` are inclusive and may be equal.
 - In AuditTrail and BehaviorTrace, an ID filter requires its type filter. In the other domains the two are independent.
+- The indexes for actors, entities, subjects and targets start with the type. Pass the type with the ID. With the ID alone, the database can read many more rows, at worst the whole table, also in `find()` and in the [reports](#reports). If you search large tables by an ID alone, add your own index on the ID column and `occurred_at`, to the archive table too if you read it.
 
 DeliveryOperations has these additional filters:
 
@@ -532,7 +533,7 @@ Some of these columns have no index. The host decides who may run such a query o
 | `sortBy` | Only `occurred_at` is supported. Another key is replaced by it |
 | `sortDirection` | `ASC` or `DESC`, in any letter case. A missing or another value becomes `DESC` |
 
-`sortBy` and `sortDirection` fall back separately, so an unsupported key with `ASC` returns the oldest events first. A sort key of more than 64 characters, a direction of more than 4, and invalid UTF-8 are rejected. Events with the same time are ordered by `id DESC`.
+`sortBy` and `sortDirection` fall back separately, so an unsupported key with `ASC` returns the oldest events first. A sort key of more than 64 characters, a direction of more than 4, and invalid UTF-8 are rejected. Events with the same time are ordered by `id` in the same direction.
 
 ### Result
 

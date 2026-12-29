@@ -60,7 +60,7 @@ final class AuthoritativeAuditAdminQueryMysqlRepository implements Authoritative
                 $this->pdo,
                 $this->descriptorBuilder->build($request),
                 $pageRequest,
-                $this->createPaginationConfig(),
+                $this->createPaginationConfig($request->sortDirection),
                 fn(array $row): AuthoritativeAuditViewDTO => $this->mapRow($row),
             );
 
@@ -83,7 +83,7 @@ final class AuthoritativeAuditAdminQueryMysqlRepository implements Authoritative
         }
     }
 
-    private function createPaginationConfig(): PaginationConfig
+    private function createPaginationConfig(?string $direction = null): PaginationConfig
     {
         return new PaginationConfig(
             sortWhitelist: new SortWhitelist([
@@ -93,7 +93,7 @@ final class AuthoritativeAuditAdminQueryMysqlRepository implements Authoritative
             defaultSortBy: 'occurred_at',
             defaultSortDirection: SortDirectionEnum::Desc,
             tieBreakerSortBy: 'id',
-            tieBreakerDirection: SortDirectionEnum::Desc,
+            tieBreakerDirection: EventTables::direction($direction),
             defaultPerPage: EventTables::DEFAULT_PER_PAGE,
             minPerPage: 1,
             maxPerPage: EventTables::MAX_PER_PAGE,

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\Common\Repository\Mysql;
 
+use Maatify\PhpPersistence\Pagination\Enum\SortDirectionEnum;
+
 /**
  * Builds the reads of one event table, alone or together with its archive table.
  *
@@ -25,6 +27,17 @@ final readonly class EventTables
      *     condition on this column must therefore come from `largeColumnCondition()`.
      */
     public function __construct(private string $table, private bool $includeArchive, private ?string $largeColumn = null) {}
+
+    /**
+     * Gives the direction of a page. The ID follows the direction of the time, because the index on both can only then
+     * give the order. With two directions, the database would sort every row.
+     *
+     * @param string|null $direction Direction from the request object.
+     */
+    public static function direction(?string $direction): SortDirectionEnum
+    {
+        return $direction === 'ASC' ? SortDirectionEnum::Asc : SortDirectionEnum::Desc;
+    }
 
     /**
      * Selects rows. With an archive, `$end` applies to each table first, so that the server merges only rows that the
@@ -124,8 +137,8 @@ final readonly class EventTables
 
         $rows = min(self::MAX_PER_PAGE, max(self::DEFAULT_PER_PAGE, (int) trim((string) $perPage)));
         $last = $rows * min(intdiv(PHP_INT_MAX, $rows), max(1, (int) trim((string) $page)));
-        $order = $direction === 'ASC' ? 'ASC' : 'DESC';
-        [$sql, $params] = $this->both($columns, $where, $params, " ORDER BY occurred_at $order, id DESC LIMIT $last");
+        $order = self::direction($direction)->value;
+        [$sql, $params] = $this->both($columns, $where, $params, " ORDER BY occurred_at $order, id $order LIMIT $last");
 
         return ["SELECT $columns{$this->largeColumnSql()} FROM ($sql) AS all_events", $params];
     }

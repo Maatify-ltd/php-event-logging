@@ -61,7 +61,7 @@ final class SecuritySignalsAdminQueryMysqlRepository implements SecuritySignalsA
                 $this->pdo,
                 $this->descriptorBuilder->build($request),
                 $pageRequest,
-                $this->createPaginationConfig(),
+                $this->createPaginationConfig($request->sortDirection),
                 fn(array $row): SecuritySignalsViewDTO => $this->mapRow($row),
             );
         } catch (PaginationExecutionException|PDOException $exception) {
@@ -106,7 +106,7 @@ final class SecuritySignalsAdminQueryMysqlRepository implements SecuritySignalsA
         }
     }
 
-    private function createPaginationConfig(): PaginationConfig
+    private function createPaginationConfig(?string $direction = null): PaginationConfig
     {
         return new PaginationConfig(
             sortWhitelist: new SortWhitelist([
@@ -116,7 +116,7 @@ final class SecuritySignalsAdminQueryMysqlRepository implements SecuritySignalsA
             defaultSortBy: 'occurred_at',
             defaultSortDirection: SortDirectionEnum::Desc,
             tieBreakerSortBy: 'id',
-            tieBreakerDirection: SortDirectionEnum::Desc,
+            tieBreakerDirection: EventTables::direction($direction),
             defaultPerPage: EventTables::DEFAULT_PER_PAGE,
             minPerPage: 1,
             maxPerPage: EventTables::MAX_PER_PAGE,
