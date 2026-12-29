@@ -16,7 +16,7 @@ This document owns the design rules for storage. The [schema index](../../schema
 - A domain stores only the context that its schema defines. AuthoritativeAudit, for example, has no request ID.
 - Identifiers of actors, targets, entities, subjects and deliveries have no foreign keys, because the host owns those records. They are text that is compared exactly, as [EL-DEC-012](../decisions/EL-DEC-012-HOST-IDENTIFIERS-AS-TEXT.md) decided.
 - Times are stored in UTC with microseconds. Converting them for display belongs to the host.
-- Indexes follow the way events are investigated: by actor and time, and by event name and time. DeliveryOperations has two more for its [retries](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries): one for the last event of a delivery, and one for the events that are due.
+- Every table of events and every archive table has an index on time and ID, which the archivers need. The other indexes follow the way events are investigated: by actor, event name or kind, and correlation ID, and where the domain has them by entity, subject, target, request or severity, and DiagnosticsTelemetry also by route. DeliveryOperations has two more for its [retries](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#delivery-retries): one for the last event of a delivery, and one for the events that are due.
 
 ## Reading rows
 

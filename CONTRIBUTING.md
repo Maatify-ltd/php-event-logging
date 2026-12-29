@@ -20,8 +20,8 @@ You can contribute to this project in several ways:
 When navigating the project, you will encounter the following directories:
 
 * `src/` — Contains all the production source code.
-* `tests/` — Contains Unit, Integration, and Regression tests.
-* `docs/` — Contains the Usage Guide and architecture documents.
+* `tests/` — Contains the Unit, Integration and Regression tests, the Consumer Verification Harness, the verifier of the release and published artifacts, and the fixtures and scripts that they use.
+* `docs/` — Contains the guides, the architecture documents, the Owner decisions, the release closure sequence and the documentation inventory. It also holds the pinned engineering standards, which are not edited in this repository.
 * `examples/` — Contains standalone example scripts that CI runs. [Examples](#examples) lists their rules, and [`examples/README.md`](examples/README.md) says how to run them.
 * `schema/` — Contains one SQL schema file per domain, one per optional archive table, `basic-tables.sql` with a copy of the domain files, and an index of them.
 

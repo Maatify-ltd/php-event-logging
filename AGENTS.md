@@ -95,4 +95,4 @@ The old API does not stay, not even as deprecated, unless the Owner decides so. 
 
 A report says for each check whether it passed, failed, was skipped, was not run, was reported by another environment, or could not run because something was missing.
 
-[EL-DEC-004](docs/decisions/EL-DEC-004-SQUASH-DELIVERY-TO-MAIN.md) requires a squash merge. The merge command names the expected head commit, so that a pull request that has moved in the meantime is not merged by accident.
+[EL-DEC-026](docs/decisions/EL-DEC-026-SQUASH-EVERY-MERGE.md) requires a squash merge. The merge command names the expected head commit, so that a pull request that has moved in the meantime is not merged by accident.
