@@ -503,6 +503,7 @@ The constructor of the request throws `{Domain}AdminQueryInvalidArgumentExceptio
 - Text is trimmed, and blank text means no filter. Text that is longer than its column or not valid UTF-8 is rejected.
 - An ID that is not [valid](#host-identifiers), a reversed range and a date whose UTC year is below 0 or above 9999 are rejected. `after` and `before` are inclusive and may be equal.
 - In AuditTrail and BehaviorTrace, an ID filter requires its type filter. In the other domains the two are independent.
+- The indexes for actors, entities, subjects and targets start with the type. Pass the type with the ID. With the ID alone, the database can read many more rows, at worst the whole table, also in `find()` and in the [reports](#reports). If you search large tables by an ID alone, add your own index on the ID column and `occurred_at`, to the archive table too if you read it.
 
 DeliveryOperations has these additional filters:
 
