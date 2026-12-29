@@ -16,7 +16,6 @@ use Maatify\EventLogging\Common\MetadataEncoder;
 use Maatify\EventLogging\Common\MetadataRedactor;
 use Maatify\EventLogging\Common\RequestContext;
 use Maatify\EventLogging\Common\TextLimiter;
-use Maatify\EventLogging\Common\UrlSanitizer;
 use Maatify\SharedCommon\Contracts\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Ramsey\Uuid\Uuid;
@@ -146,7 +145,7 @@ class AuditTrailRecorder
         try {
             $eventKey = TextLimiter::limit($command->eventKey, 255);
             $referrerPath = $command->referrerPath ?? $this->requestContext->referrerPath;
-            $referrerPath = $referrerPath === null ? null : $this->extraSecretKeys->redactPath(UrlSanitizer::sanitizePath($referrerPath));
+            $referrerPath = $referrerPath === null ? null : $this->extraSecretKeys->sanitizePath($referrerPath);
 
             $normalizedActorType = $this->policy->normalizeActorType($command->actorType);
             $metadata = '[]';

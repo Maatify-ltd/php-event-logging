@@ -50,11 +50,16 @@ final readonly class ExtraSecretKeys
         return $value !== null && ! is_bool($value) && $this->matches((string) $key);
     }
 
-    /** Redacts the segment after each segment that contains a name, such as `123` in `/national-id/123`. */
-    public function redactPath(string $path): string
+    /**
+     * Returns what {@see UrlSanitizer::sanitizePath()} returns, and also redacts the segment after each segment that
+     * contains a name, such as `123` in `/national-id/123`.
+     *
+     * Looks for the names in the original path, because the sanitizer can have redacted a segment that is a name.
+     */
+    public function sanitizePath(string $url): string
     {
-        $segments = explode('/', $path);
-        foreach ($segments as $index => $segment) {
+        $segments = explode('/', UrlSanitizer::sanitizePath($url));
+        foreach (explode('/', (string) parse_url($url, PHP_URL_PATH)) as $index => $segment) {
             if (($segments[$index + 1] ?? '') !== '' && $this->matches(rawurldecode($segment))) {
                 $segments[$index + 1] = '[redacted]';
             }
@@ -73,11 +78,16 @@ final readonly class ExtraSecretKeys
         return array_any($this->names, static fn(string $name): bool => str_contains($key, $name));
     }
 
-    /** Keeps only letters and digits, of any script. */
+    /**
+     * Keeps only letters and digits, of any script, without their case.
+     *
+     * Folding comes first, because it can split a letter: `İ` becomes `i` and a separate dot. It keeps `ı` apart from
+     * `I`, its own capital letter.
+     */
     private static function normalize(string $name): string
     {
-        $name = (string) preg_replace('/[^\p{L}\p{Nd}]+/u', '', mb_scrub($name, 'UTF-8'));
+        $name = str_replace('ı', 'i', mb_convert_case(mb_scrub($name, 'UTF-8'), MB_CASE_FOLD, 'UTF-8'));
 
-        return mb_convert_case($name, MB_CASE_FOLD_SIMPLE, 'UTF-8');
+        return (string) preg_replace('/[^\p{L}\p{Nd}]+/u', '', $name);
     }
 }

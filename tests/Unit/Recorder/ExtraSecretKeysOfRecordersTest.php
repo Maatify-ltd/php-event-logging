@@ -162,9 +162,11 @@ final class ExtraSecretKeysOfRecordersTest extends TestCase
         $recorder->record('event', 'admin', 1, 'customer', 2, referrerPath: '/iban/hidden-value/token/hidden-value');
         $this->assertContains('/iban/[redacted]/token/[redacted]', $this->stored($pdo));
 
-        // The marker of the package is itself a hidden value here, and still hides the next segment.
-        $recorder->record('event', 'admin', 1, 'customer', 2, referrerPath: '/iban/token/hidden-value');
-        $this->assertContains('/iban/[redacted]/[redacted]', $this->stored($pdo));
+        // A marker that is itself redacted still hides the next segment, in both orders.
+        foreach (['/iban/token/hidden-value' => '/iban/[redacted]/[redacted]', '/token/iban/hidden-value' => '/token/[redacted]/[redacted]'] as $given => $stored) {
+            $recorder->record('event', 'admin', 1, 'customer', 2, referrerPath: $given);
+            $this->assertContains($stored, $this->stored($pdo));
+        }
 
         $recorder->withRequestContext(new RequestContext(referrerPath: '/ibans/hidden-value'))->record('event', 'admin', 1, 'customer', 2);
         $this->assertContains('/ibans/[redacted]', $this->stored($pdo));

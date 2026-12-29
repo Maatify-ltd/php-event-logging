@@ -38,10 +38,33 @@ final class ExtraSecretKeysTest extends TestCase
         yield 'another integer key' => [['12'], 13, false];
         yield 'Arabic' => [['الرقم_القومي'], 'الرقم القومي للعميل', true];
         yield 'letter case outside ASCII' => [['ΚΩΔΙΚΟΣ'], 'νέος_κωδικος', true];
+        yield 'Turkish name in lower case' => [['KİMLİK_NO'], mb_strtolower('KİMLİK_NO'), true];
+        yield 'Turkish key in upper case' => [['kimlik_no'], 'KİMLİK_NO', true];
+        yield 'Turkish letter without a dot' => [['kımlık'], 'KIMLIK', true];
+        yield 'German key in upper case' => [['straße'], 'STRASSE', true];
+        yield 'separate accent' => [['cle'], "cle\u{301}", true];
         yield 'separator outside ASCII' => [['national—id'], 'national_id', true];
         yield 'invalid UTF-8' => [['iban'], "\xFFib\xE2an\xC3", true];
         yield 'empty key' => [['iban'], '', false];
         yield 'no names' => [[], 'iban', false];
+    }
+
+    public function testTheLetterCaseMakesNoDifferenceInAnyScript(): void
+    {
+        $different = [];
+        for ($codePoint = 0x41; $codePoint <= 0x1FFFF; $codePoint++) {
+            $letter = $codePoint >= 0xD800 && $codePoint <= 0xDFFF ? '' : (string) mb_chr($codePoint, 'UTF-8');
+            if (preg_match('/^\p{L}$/u', $letter) !== 1) {
+                continue;
+            }
+            foreach ([mb_strtoupper($letter, 'UTF-8'), mb_strtolower($letter, 'UTF-8'), mb_convert_case($letter, MB_CASE_TITLE, 'UTF-8')] as $other) {
+                if ($other !== $letter && (! $this->keys([$letter])->holdsSecret($other, 'x') || ! $this->keys([$other])->holdsSecret($letter, 'x'))) {
+                    $different[] = "{$letter} {$other}";
+                }
+            }
+        }
+
+        $this->assertSame([], $different);
     }
 
     public function testAFlagOrNullIsNoSecret(): void
@@ -76,7 +99,7 @@ final class ExtraSecretKeysTest extends TestCase
     #[DataProvider('paths')]
     public function testThePathSegmentAfterANameIsRedacted(string $path, string $expected): void
     {
-        $this->assertSame($expected, $this->keys(['national_id', 'iban'])->redactPath($path));
+        $this->assertSame($expected, $this->keys(['national_id', 'iban'])->sanitizePath($path));
     }
 
     /** @return iterable<array{string, string}> */
@@ -87,6 +110,12 @@ final class ExtraSecretKeysTest extends TestCase
         yield ['/customers/7/iban', '/customers/7/iban'];
         yield ['/iban/', '/iban/'];
         yield ['/iban//x', '/iban//x'];
+        yield ['/token/iban/x', '/token/[redacted]/[redacted]'];
+        yield ['/iban/token/x', '/iban/[redacted]/[redacted]'];
+        yield ['/otp/national-id/iban/x/y', '/otp/[redacted]/[redacted]/[redacted]/y'];
+        yield ['https://example.com/iban/x?iban=y#z', '/iban/[redacted]'];
+        yield ['https://example.com', ''];
+        yield ['http:///iban/x', '[redacted]'];
         yield ['/iban/iban1/x', '/iban/[redacted]/[redacted]'];
         yield ['iban/1', 'iban/[redacted]'];
         yield ['', ''];
