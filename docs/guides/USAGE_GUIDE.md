@@ -8,7 +8,7 @@ The package is proprietary. The [license](../../LICENSE) is free, but you need w
 
 You need PHP 8.4 or later with `pdo_mysql`, `mbstring`, `dom` and `xmlwriter`, Git, Composer, and MySQL 8.0 or MariaDB 11.4 or later. Only the development tools that come with the repository need `dom` and `xmlwriter`, which some systems have in a package such as `php-xml`. If another extension is missing, `composer install` names it.
 
-**1. Get the package.** The quick start needs no application. It uses the repository of the package. The clone gets the newest state of the repository. To run exactly `1.0.0-rc.1`, run `git checkout v1.0.0-rc.1` after `cd` and before `composer install`, which works after that version is published:
+**1. Get the package.** The quick start needs no application. It uses the repository of the package. The clone gets the newest state of the repository. To run exactly `1.0.0-rc.1`, run `git checkout v1.0.0-rc.1` after `cd` and before `composer install`. The checkout works after that version is published:
 
 ```bash
 git clone https://github.com/Maatify-ltd/php-event-logging.git
