@@ -176,7 +176,7 @@ function harnessRunCronJob(string $job, array $environment): array
  * Answers requests with the copied parts of examples 20 and 24 on a web server, where PHP has no STDERR.
  *
  * @param list<string> $paths
- * @return list<array{string, string}> The status line and the body of each answer.
+ * @return list<array{string, string, string}> The status line, the body and all headers of each answer.
  */
 function harnessWebAnswers(array $paths): array
 {
@@ -196,8 +196,9 @@ function harnessWebAnswers(array $paths): array
     $connect = "\n\$pdo = new PDO((string) getenv('DB_DSN'), (string) getenv('DB_USER'), (string) getenv('DB_PASSWORD'));\n";
     $endpoint = $copy('20-admin-endpoint.php');
     file_put_contents(__DIR__ . '/examples/web-endpoint.php', $endpoint . $connect . $usage($endpoint));
-    $export = $copy('24-csv-export.php');
-    $provider = "\$provider = EventLoggingProviderFactory::createDefault(\$pdo, new Maatify\\SharedCommon\\Infrastructure\\SystemClock(new DateTimeZone('UTC')));\n\$adminId = 12;\n\$customerId = \$_GET['customer'];\n";
+    // This copy is in a namespace, with the imports that the comment names.
+    $export = str_replace("\n\nrequire_once", "\n\nnamespace App\\Admin;\n\nuse InvalidArgumentException;\nuse PDO;\n\nrequire_once", $copy('24-csv-export.php'));
+    $provider = "\$provider = EventLoggingProviderFactory::createDefault(\$pdo, new \\Maatify\\SharedCommon\\Infrastructure\\SystemClock(new \\DateTimeZone('UTC')));\n\$adminId = 12;\n\$customerId = \$_GET['customer'];\n";
     file_put_contents(__DIR__ . '/examples/web-export.php', $export . $connect . $provider . $usage($export));
 
     $log = __DIR__ . '/web.log';
@@ -217,7 +218,8 @@ function harnessWebAnswers(array $paths): array
         $answers = [];
         foreach ($paths as $path) {
             $body = (string) file_get_contents("http://127.0.0.1:{$port}/{$path}", false, $context);
-            $answers[] = [http_get_last_response_headers()[0] ?? '', $body];
+            $headers = http_get_last_response_headers() ?? [];
+            $answers[] = [$headers[0] ?? '', $body, implode("\n", $headers)];
         }
 
         return $answers;
@@ -266,10 +268,13 @@ try {
     $details = $pdo->query("SELECT DISTINCT correlation_id, JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.template')) FROM maa_event_logging_delivery_operations WHERE delivery_id = 'order-1001-confirmation'");
     harnessExpect([['checkout-1001', 'order_confirmation']], $details === false ? [] : $details->fetchAll(PDO::FETCH_NUM), 'details of every attempt of example 19');
 
-    [[$status, $body], [$exportStatus, $export], [, $blank]] = harnessWebAnswers(['web-endpoint.php?perPage=1', 'web-export.php?customer=123', 'web-export.php?customer=%20']);
+    [[$status, $body], [$exportStatus, $export, $headers], $blank, $long] = harnessWebAnswers(['web-endpoint.php?perPage=1', 'web-export.php?customer=123', 'web-export.php?customer=%20', 'web-export.php?customer=' . str_repeat('1', 200)]);
     harnessExpect([true, true], [str_ends_with($status, ' 200 OK'), str_starts_with($body, '{"items":[{"eventId":')], "web answer of example 20 ({$status} {$body})");
     harnessExpect([true, 1], [str_ends_with($exportStatus, ' 200 OK'), preg_match('/\Atime,event,"actor type",actor\n(?:\S+,\S+,(?:ADMIN,12|USER,42)\n){5}\z/', $export)], "web download of example 24 ({$exportStatus} {$export})");
-    harnessExpect(true, str_contains($blank, 'InvalidArgumentException: Choose a customer.'), "web download of example 24 without a customer ({$blank})");
+    harnessExpect(true, str_contains($headers, 'Content-Disposition: attachment'), "headers of the download of example 24 ({$headers})");
+    foreach (['blank' => $blank, 'too long' => $long] as $case => [$status, $body, $headers]) {
+        harnessExpect([true, 'Choose a customer.', false], [str_contains($status, ' 422 '), $body, str_contains($headers, 'attachment')], "web answer of example 24 for a {$case} customer ID ({$headers} {$body})");
+    }
 
     // The script of the quick start stores one event and shows all events of its customer, which has no others.
     file_put_contents(__DIR__ . '/examples/quick-start.php', str_replace('/vendor/', '/../vendor/', harnessQuickStart()));
@@ -342,7 +347,8 @@ try {
     harnessExpect(false, preg_match('/SQLSTATE|maa_event_logging/', $output) === 1, "database details in the endpoint without tables ({$output})");
     harnessExpect(0, harnessRunExample('13-psr-fallback-logger.php')[0], 'exit status of the intended fail-open example');
 
-    [[$status, $body]] = harnessWebAnswers(['web-endpoint.php']);
+    [[$status, $body], [, $export, $headers]] = harnessWebAnswers(['web-endpoint.php', 'web-export.php?customer=123']);
+    harnessExpect([true, false], [str_contains($export, 'AuditTrailStorageException'), str_contains($headers, 'attachment')], "web answer of example 24 without tables ({$headers} {$export})");
     harnessExpect([true, '{"error":"The events cannot be read now."}'], [str_ends_with($status, ' 500 Internal Server Error'), $body], "web answer of example 20 without tables ({$status})");
 
     // One domain that fails does not stop the others, and no detail of the database is shown.

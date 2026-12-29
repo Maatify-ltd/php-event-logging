@@ -7,6 +7,7 @@ require_once __DIR__ . '/00-bootstrap.php';
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailQueryDTO;
 use Maatify\EventLogging\AuditTrail\Enum\AuditTrailActorTypeEnum;
+use Maatify\EventLogging\AuditTrail\Exception\AuditTrailAdminQueryInvalidArgumentException;
 use Maatify\EventLogging\AuditTrail\Factory\AuditTrailFactory;
 use Maatify\EventLogging\Facade\EventLoggingProvider;
 use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
@@ -16,12 +17,21 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
  *
  * Write the events of one customer to a CSV file, however many there are.
  *
- * To use it, copy the `use` lines and the function up to the line "Sample export". Check first that the administrator may
- * export these events. Then send the download like this, or as your framework does it:
+ * To use it, copy the `use` lines and the function up to the line "Sample export". In a file with a namespace, also import
+ * PDO and InvalidArgumentException. Check first that the administrator may export these events. Then answer the request like
+ * this, or as your framework does it. The download starts only when the file is complete, so a failure is never part of it:
  *
+ *     $file = fopen('php://temp', 'w+');
+ *     try {
+ *         example_export_customer_events($pdo, $provider, $adminId, $customerId, $file);
+ *     } catch (InvalidArgumentException | AuditTrailAdminQueryInvalidArgumentException) {
+ *         http_response_code(422);
+ *         exit('Choose a customer.');
+ *     }
  *     header('Content-Type: text/csv; charset=utf-8');
  *     header('Content-Disposition: attachment; filename="events.csv"');
- *     example_export_customer_events($pdo, $provider, $adminId, $customerId, fopen('php://output', 'w'));
+ *     rewind($file);
+ *     fpassthru($file);
  */
 
 /**
@@ -29,6 +39,7 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
  *
  * @param resource $file Open file that receives the lines.
  * @throws InvalidArgumentException When the customer ID is blank.
+ * @throws AuditTrailAdminQueryInvalidArgumentException When the customer ID is not valid, such as one that is too long.
  */
 function example_export_customer_events(PDO $pdo, EventLoggingProvider $logging, int $adminId, string $customerId, $file): void
 {

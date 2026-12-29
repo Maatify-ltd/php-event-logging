@@ -14,7 +14,7 @@ cd php-event-logging
 composer install
 ```
 
-**2. Create a database with the tables.** The user must be allowed to create both. With MariaDB, the command can be `mariadb` instead of `mysql`:
+**2. Create a database with the tables.** The user must be allowed to create both. With MariaDB, use the command `mariadb` if `mysql` is missing or cannot connect:
 
 ```bash
 mysql -h 127.0.0.1 -u your_user -p -e "CREATE DATABASE event_log CHARACTER SET utf8mb4"
@@ -608,7 +608,7 @@ A [report](#count-events-for-reports) needs `after` and `before`, and reads ever
 
 ### Export events
 
-Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values. Here, `$provider` has the [recorders](#create-the-recorders), `$file` is an open file such as `fopen('php://output', 'w')`, and `$customerId` comes from the request:
+Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values. Here, `$provider` has the [recorders](#create-the-recorders), `$file` is an open file such as `fopen('php://temp', 'w+')`, and `$customerId` comes from the request. [Example 24](../../examples/24-csv-export.php) also shows how to answer an invalid ID, and how to send the file when it is complete:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
