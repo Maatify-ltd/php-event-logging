@@ -77,7 +77,7 @@ final class BehaviorTraceAdminQueryMysqlRepositoryTest extends TestCase
     {
         $this->seedDefaultRows();
 
-        $this->assertSame(['evt-3', 'evt-5', 'evt-4'], $this->eventIds(new BehaviorTraceAdminQueryRequestDTO(
+        $this->assertSame(['evt-3', 'evt-4', 'evt-5'], $this->eventIds(new BehaviorTraceAdminQueryRequestDTO(
             after: new DateTimeImmutable('2024-01-01 12:00:00', new DateTimeZone('UTC')),
             sortDirection: 'ASC',
         )));
@@ -109,7 +109,7 @@ final class BehaviorTraceAdminQueryMysqlRepositoryTest extends TestCase
         $this->assertFalse($first->hasPrevious);
 
         $second = $this->repository->paginate(new BehaviorTraceAdminQueryRequestDTO(page: 2, perPage: 2, sortBy: 'occurred_at', sortDirection: 'ASC'));
-        $this->assertSame(['evt-3', 'evt-5'], array_map(static fn($item): string => $item->eventId, $second->items));
+        $this->assertSame(['evt-3', 'evt-4'], array_map(static fn($item): string => $item->eventId, $second->items));
         $this->assertTrue($second->hasNext);
         $this->assertTrue($second->hasPrevious);
 

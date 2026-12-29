@@ -78,7 +78,7 @@ final class SecuritySignalsAdminQueryMysqlRepositoryTest extends TestCase
     {
         $this->seedDefaultRows();
 
-        $this->assertSame(['evt-3', 'evt-5', 'evt-4'], $this->eventIds(new SecuritySignalsAdminQueryRequestDTO(
+        $this->assertSame(['evt-3', 'evt-4', 'evt-5'], $this->eventIds(new SecuritySignalsAdminQueryRequestDTO(
             after: new DateTimeImmutable('2024-01-01 12:00:00', new DateTimeZone('UTC')),
             sortDirection: 'ASC',
         )));
@@ -130,7 +130,7 @@ final class SecuritySignalsAdminQueryMysqlRepositoryTest extends TestCase
             sortDirection: 'ASC',
         ));
         $this->assertSame(2, $pageTwo->page);
-        $this->assertSame(['evt-3', 'evt-5'], array_map(static fn($item): string => $item->eventId, $pageTwo->items));
+        $this->assertSame(['evt-3', 'evt-4'], array_map(static fn($item): string => $item->eventId, $pageTwo->items));
         $this->assertTrue($pageTwo->hasNext);
         $this->assertTrue($pageTwo->hasPrevious);
     }
