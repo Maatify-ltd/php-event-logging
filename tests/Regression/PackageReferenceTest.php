@@ -80,9 +80,12 @@ final class PackageReferenceTest extends TestCase
             preg_match_all('/\bidx_\w+/', $code, $matches);
             $indexes = array_values(array_unique($matches[0]));
             sort($indexes);
-            $archive = method_exists(self::type("{$domain}\\Service\\{$domain}Archiver"), 'deleteArchived')
-                ? preg_replace('/_time$/', '_archive_time', array_values(preg_grep('/_time$/', $indexes) ?: []))
-                : [];
+            $archive = [];
+            foreach ($indexes as $index) {
+                if (str_ends_with($index, '_time') && method_exists(self::type("{$domain}\\Service\\{$domain}Archiver"), 'deleteArchived')) {
+                    $archive[] = substr($index, 0, -strlen('_time')) . '_archive_time';
+                }
+            }
             $expected[$domain] = [$indexes, $archive];
         }
 
