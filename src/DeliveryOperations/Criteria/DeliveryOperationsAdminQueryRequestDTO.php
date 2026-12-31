@@ -112,6 +112,8 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      * @throws DeliveryOperationsAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, an attempt number is negative, a range is reversed,
      *     or a metadata or null-state filter is not supported.
+     * @throws DeliveryOperationsAdminQueryInvalidArgumentException When `$contains` has an unknown field, or a value that is
+     *     neither text nor null.
      * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
      * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      */

@@ -68,6 +68,8 @@ final readonly class SecuritySignalsAdminQueryRequestDTO implements JsonSerializ
      *     means `DESC`.
      * @throws SecuritySignalsAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, or `$after` is later than `$before`.
+     * @throws SecuritySignalsAdminQueryInvalidArgumentException When `$contains` has an unknown field, or a value that is
+     *     neither text nor null.
      * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
      * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      */
