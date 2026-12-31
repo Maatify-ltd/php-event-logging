@@ -7,7 +7,7 @@ namespace Maatify\EventLogging\Common\Repository\Mysql;
 /**
  * Builds the text conditions of Admin Query: `search` over every text field of a domain, and `contains` per field.
  *
- * Text is matched as a part of the value, without regard to letter case or accents. Dates have their own range filters.
+ * Text is matched as a part of the value, as the Package Reference describes. Dates have their own range filters.
  *
  * @internal
  */
@@ -68,11 +68,11 @@ final class TextSearch
         ?string $largeColumn,
     ): string {
         $value = "CONVERT($column USING utf8mb4) COLLATE utf8mb4_unicode_ci";
-        $condition = "$value LIKE :$name ESCAPE '\\\\'";
+        $condition = "$value LIKE :$name ESCAPE '!'";
         if (in_array($column, self::JSON_COLUMNS, true)) {
             // The text in JSON has escapes. MySQL returns only the needed ones, and MariaDB keeps those of PHP.
-            $params[$name] = self::pattern(self::inJson($term, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-            $condition = "($condition OR $value LIKE :{$name}_written ESCAPE '\\\\')";
+            $params[$name] = self::pattern(self::inJson($term, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_LINE_TERMINATORS));
+            $condition = "($condition OR $value LIKE :{$name}_written ESCAPE '!')";
             $params[$name . '_written'] = self::pattern(self::inJson($term, 0));
         } else {
             $params[$name] = self::pattern($term);
@@ -86,9 +86,9 @@ final class TextSearch
         return substr(json_encode($term, $flags | JSON_THROW_ON_ERROR), 1, -1);
     }
 
-    /** `%` and `_` have no special meaning. */
+    /** `%` and `_` have no special meaning. The escape character `!` works in every SQL mode, unlike a backslash. */
     private static function pattern(string $term): string
     {
-        return '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+        return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%';
     }
 }

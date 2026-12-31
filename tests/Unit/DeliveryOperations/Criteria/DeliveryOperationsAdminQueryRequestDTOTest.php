@@ -343,8 +343,6 @@ final class DeliveryOperationsAdminQueryRequestDTOTest extends TestCase
         yield 'sort direction that is not UTF-8' => [
             static fn() => new DeliveryOperationsAdminQueryRequestDTO(sortDirection: "\xB1"),
             'sortDirection',
-            'search',
-            'contains',
         ];
         yield 'metadata value that is not UTF-8' => [
             static fn() => new DeliveryOperationsAdminQueryRequestDTO(metadataFilters: ['$.a' => "\xB1"]),

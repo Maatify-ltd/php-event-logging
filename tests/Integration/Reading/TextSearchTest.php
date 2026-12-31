@@ -105,6 +105,56 @@ final class TextSearchTest extends TestCase
         }
     }
 
+    #[DataProvider('domains')]
+    public function testEveryContainsEntryAndTheOtherFiltersMustMatch(string $domain): void
+    {
+        $this->start($domain);
+        $first = $domain === 'DeliveryOperations' ? 'operationType' : 'actorType';
+        $column = self::column($first);
+        $this->insert($domain, false, ['id' => 5, 'event_id' => 'both', $column => 'xx-left', 'correlation_id' => 'xx-right']);
+        $this->insert($domain, false, ['id' => 6, 'event_id' => 'one', $column => 'xx-left', 'correlation_id' => 'none']);
+        $this->insert($domain, false, ['id' => 7, 'event_id' => 'swapped', $column => 'xx-right', 'correlation_id' => 'xx-left']);
+
+        $contains = [$first => 'left', 'correlationId' => 'right'];
+        $this->assertSame(['both'], $this->ids($domain, ['contains' => $contains]));
+        $this->assertSame(['one', 'both'], $this->ids($domain, ['contains' => [$first => 'left']]));
+        $this->assertSame(['both'], $this->ids($domain, ['search' => 'right', 'contains' => [$first => 'left']]));
+        $this->assertSame(['one'], $this->ids($domain, ['search' => 'left', 'correlationId' => 'none']));
+        $this->assertSame([], $this->ids($domain, ['search' => 'right', 'correlationId' => 'none']));
+    }
+
+    /** A report counts the events of a page, also with the archive and with text in a large column. */
+    #[DataProvider('jsonDomains')]
+    public function testReportsCountWhatAPageFinds(string $domain, string $column): void
+    {
+        $this->start($domain);
+        $this->insert($domain, true, ['id' => 5, 'event_id' => 'old', $column => '{"k":"needle"}']);
+        $this->insert($domain, false, ['id' => 6, 'event_id' => 'new', $column => '{"k":"needle"}']);
+        $this->insert($domain, false, ['id' => 7, 'event_id' => 'other']);
+        $range = ['after' => new DateTimeImmutable('2024-01-01 00:00+00:00'), 'before' => new DateTimeImmutable('2024-01-02 00:00+00:00')];
+
+        foreach ([['search' => 'needle'], ['contains' => [$column => 'needle']]] as $filter) {
+            $this->assertCount(2, $this->ids($domain, $filter + $range, true));
+            $reports = self::reflect("$domain\\Repository\\Mysql\\{$domain}ReportMysqlRepository")->newInstance($this->pdo, true);
+            $this->assertTrue(method_exists($reports, 'summarize'));
+            $summary = $reports->summarize(self::criteria($domain)->newInstanceArgs($filter + $range));
+            $this->assertIsObject($summary);
+            $this->assertSame(2, get_object_vars($summary)['events']);
+        }
+    }
+
+    /** The one documented difference between the databases. */
+    #[DataProvider('jsonDomains')]
+    public function testOnlyMySqlIgnoresAccentsOfEscapedLettersInJson(string $domain, string $column): void
+    {
+        $this->start($domain);
+        $this->insert($domain, false, ['id' => 5, 'event_id' => 'match', $column => json_encode(['name' => 'café'], JSON_THROW_ON_ERROR)]);
+
+        $expected = MysqlTestDatabase::isMariaDb($this->connection()) ? [] : ['match'];
+        $this->assertSame($expected, $this->ids($domain, ['search' => 'cafe']));
+        $this->assertSame(['match'], $this->ids($domain, ['search' => 'café']));
+    }
+
     /** The host gives the range in its own time zone, and the reports count the same events as a page. */
     #[DataProvider('domains')]
     public function testSearchCombinesWithADateRangeOfAnyTimeZone(string $domain): void
