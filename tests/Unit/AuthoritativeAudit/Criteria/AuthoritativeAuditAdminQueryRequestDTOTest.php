@@ -45,6 +45,8 @@ final class AuthoritativeAuditAdminQueryRequestDTOTest extends TestCase
             'perPage' => null,
             'sortBy' => null,
             'sortDirection' => null,
+            'search' => null,
+            'contains' => null,
         ];
 
         $this->assertSame($expectedSerialization, $dto->jsonSerialize());
@@ -287,6 +289,8 @@ final class AuthoritativeAuditAdminQueryRequestDTOTest extends TestCase
             'perPage',
             'sortBy',
             'sortDirection',
+            'search',
+            'contains',
         ];
 
         $this->assertSame($expectedKeys, array_keys($serialized));

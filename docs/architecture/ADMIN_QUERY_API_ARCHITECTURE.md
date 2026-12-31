@@ -87,7 +87,7 @@ These filters must not be removed silently because of their cost. If a need for 
 
 ### Narrower filters in SecuritySignals and DiagnosticsTelemetry
 
-These domains do not filter by event ID, route name, metadata or free text. SecuritySignals also has no filter for the IP address or user agent, and DiagnosticsTelemetry has none for the duration. The values are still part of the returned events.
+These domains have no exact filter for event ID, route name or metadata. SecuritySignals also has none for the IP address or user agent, and DiagnosticsTelemetry has none for the duration. `search` and `contains` reach all these values, as [EL-DEC-028](../decisions/EL-DEC-028-TEXT-SEARCH.md) decided for all six domains.
 
 ### The earlier pagination wrapper stays removed
 

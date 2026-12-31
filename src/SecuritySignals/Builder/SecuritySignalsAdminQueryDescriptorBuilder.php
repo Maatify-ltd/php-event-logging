@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\SecuritySignals\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\EventLogging\SecuritySignals\Criteria\SecuritySignalsAdminQueryRequestDTO;
 use Maatify\EventLogging\SecuritySignals\Mapper\SecuritySignalsRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -105,6 +106,15 @@ final class SecuritySignalsAdminQueryDescriptorBuilder
             $where[] = 'occurred_at <= :before';
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            SecuritySignalsAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+        );
+        $where = [...$where, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         return [
             'whereSql' => $where === [] ? '' : ' WHERE ' . implode(' AND ', $where),

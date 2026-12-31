@@ -462,6 +462,21 @@ $page = $events->auditTrail()->paginate($request);
 
 **Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
 
+For a search box, use `search`, which finds a part of any field, or `contains` for chosen fields. Give a range of dates in the time zone of your user:
+
+```php
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+
+$request = new AuditTrailAdminQueryRequestDTO(
+    search: 'invoice',
+    contains: ['ipAddress' => '10.0.'],
+    after: new DateTimeImmutable('2027-01-01 00:00:00', $userTimeZone),
+    before: new DateTimeImmutable('2027-01-31 23:59:59.999999', $userTimeZone),
+);
+```
+
+These filters use no index, so keep the range of dates on a large table. See [Text search](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
+
 The other domains follow the same pattern with their own [filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query).
 
 ## Count events for reports

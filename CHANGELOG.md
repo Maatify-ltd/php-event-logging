@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added `search` and `contains` to the Admin Query request of all six domains. `search` finds events by a part of any field, and `contains` by a part of chosen fields. Reports use them too. Each request DTO lists its fields in `SEARCHABLE_FIELDS`, and its serialized form has the two new keys at the end. No schema change. See [Text search](EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
+
 ## [1.0.0-rc.1] - 2026-12-29
 
 If you use the package for the first time, start with the [Usage Guide](docs/guides/USAGE_GUIDE.md). Most entries say what is different from `maatify/event-logging` 1.0.0. Some entries matter only if you used an earlier state of the development branch.

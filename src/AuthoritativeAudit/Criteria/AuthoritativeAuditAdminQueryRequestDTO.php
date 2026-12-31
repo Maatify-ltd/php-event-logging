@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\AuthoritativeAudit\Criteria;
 
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use DateTimeImmutable;
 use JsonSerializable;
 use Maatify\EventLogging\AuthoritativeAudit\Exception\AuthoritativeAuditAdminQueryInvalidArgumentException;
@@ -23,6 +24,22 @@ use Maatify\EventLogging\Common\HostId;
  */
 final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSerializable
 {
+    /** Fields that `search` reads and `contains` accepts: every field of an event except its times. */
+    public const array SEARCHABLE_FIELDS = [
+        'id',
+        'eventId',
+        'actorType',
+        'actorId',
+        'action',
+        'targetType',
+        'targetId',
+        'riskLevel',
+        'ipAddress',
+        'userAgent',
+        'correlationId',
+        'changes',
+    ];
+
     public ?string $eventId;
     public ?string $actorType;
     public ?string $actorId;
@@ -36,6 +53,9 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
     public int|string|null $perPage;
     public ?string $sortBy;
     public ?string $sortDirection;
+    public ?string $search;
+    /** @var array<string, string>|null Field to text that it contains. */
+    public ?array $contains;
 
     /**
      * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
@@ -50,6 +70,8 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
      *     means `DESC`.
      * @throws AuthoritativeAuditAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, or `$after` is later than `$before`.
+     * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
+     * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      */
     public function __construct(
         ?string $eventId = null,
@@ -65,6 +87,8 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
         int|string|null $perPage = null,
         ?string $sortBy = null,
         ?string $sortDirection = null,
+        ?string $search = null,
+        ?array $contains = null,
     ) {
         $this->eventId = self::normalizeString($eventId, 36, 'eventId');
         $this->actorType = self::normalizeString($actorType, 32, 'actorType');
@@ -92,6 +116,19 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
 
         $this->page = $page;
         $this->perPage = $perPage;
+
+        $this->search = self::normalizeString(value: $search, field: 'search', maxLength: TextSearch::MAX_LENGTH);
+        $terms = [];
+        foreach ($contains ?? [] as $field => $term) {
+            if (!in_array($field, self::SEARCHABLE_FIELDS, true) || ($term !== null && !is_string($term))) {
+                throw AuthoritativeAuditAdminQueryInvalidArgumentException::invalidContainsFilter();
+            }
+            $term = self::normalizeString(value: $term, field: 'contains.' . $field, maxLength: TextSearch::MAX_LENGTH);
+            if ($term !== null) {
+                $terms[$field] = $term;
+            }
+        }
+        $this->contains = $terms === [] ? null : $terms;
     }
 
     /**
@@ -208,6 +245,8 @@ final readonly class AuthoritativeAuditAdminQueryRequestDTO implements JsonSeria
             'perPage' => $this->perPage,
             'sortBy' => $this->sortBy,
             'sortDirection' => $this->sortDirection,
+            'search' => $this->search,
+            'contains' => $this->contains,
         ];
     }
 

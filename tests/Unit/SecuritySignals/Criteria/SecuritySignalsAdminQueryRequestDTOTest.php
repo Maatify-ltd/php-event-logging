@@ -31,6 +31,8 @@ final class SecuritySignalsAdminQueryRequestDTOTest extends TestCase
             'perPage',
             'sortBy',
             'sortDirection',
+            'search',
+            'contains',
         ], array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $constructor->getParameters()));
 
         $dto = new SecuritySignalsAdminQueryRequestDTO();
@@ -67,6 +69,8 @@ final class SecuritySignalsAdminQueryRequestDTOTest extends TestCase
             'perPage',
             'sortBy',
             'sortDirection',
+            'search',
+            'contains',
         ], array_keys($serialized));
         $this->assertNull($serialized['actorType']);
         $this->assertNull($serialized['actorId']);

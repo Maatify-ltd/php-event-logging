@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\BehaviorTrace\Criteria;
 
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use DateTimeImmutable;
 use JsonSerializable;
 use Maatify\EventLogging\BehaviorTrace\Exception\BehaviorTraceAdminQueryInvalidArgumentException;
@@ -23,6 +24,23 @@ use Maatify\EventLogging\Common\HostId;
  */
 final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializable
 {
+    /** Fields that `search` reads and `contains` accepts: every field of an event except its times. */
+    public const array SEARCHABLE_FIELDS = [
+        'id',
+        'eventId',
+        'action',
+        'entityType',
+        'entityId',
+        'actorType',
+        'actorId',
+        'correlationId',
+        'requestId',
+        'routeName',
+        'ipAddress',
+        'userAgent',
+        'metadata',
+    ];
+
     public ?string $actorType;
     public ?string $actorId;
     public ?string $action;
@@ -36,6 +54,9 @@ final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializab
     public int|string|null $perPage;
     public ?string $sortBy;
     public ?string $sortDirection;
+    public ?string $search;
+    /** @var array<string, string>|null Field to text that it contains. */
+    public ?array $contains;
 
     /**
      * @param int|string|null $actorId ID of the actor. A float or a bool is not valid.
@@ -51,6 +72,8 @@ final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializab
      * @throws BehaviorTraceAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is not
      *     valid, the UTC year of a date is not from 0 to 9999, an ID is given without its type, or `$after` is later than
      *     `$before`.
+     * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
+     * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      */
     public function __construct(
         ?string $actorType = null,
@@ -66,6 +89,8 @@ final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializab
         int|string|null $perPage = null,
         ?string $sortBy = null,
         ?string $sortDirection = null,
+        ?string $search = null,
+        ?array $contains = null,
     ) {
         $this->actorType = self::normalizeNullableString($actorType, 'actorType', 32);
         $this->actorId = self::normalizeNullableId($actorId, 'actorId');
@@ -115,6 +140,19 @@ final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializab
         if ($this->entityId !== null && $this->entityType === null) {
             throw BehaviorTraceAdminQueryInvalidArgumentException::invalidId('entityId without entityType');
         }
+
+        $this->search = self::normalizeNullableString(value: $search, field: 'search', maxLength: TextSearch::MAX_LENGTH);
+        $terms = [];
+        foreach ($contains ?? [] as $field => $term) {
+            if (!in_array($field, self::SEARCHABLE_FIELDS, true) || ($term !== null && !is_string($term))) {
+                throw BehaviorTraceAdminQueryInvalidArgumentException::invalidContainsFilter();
+            }
+            $term = self::normalizeNullableString(value: $term, field: 'contains.' . $field, maxLength: TextSearch::MAX_LENGTH);
+            if ($term !== null) {
+                $terms[$field] = $term;
+            }
+        }
+        $this->contains = $terms === [] ? null : $terms;
     }
 
     /**
@@ -197,6 +235,8 @@ final readonly class BehaviorTraceAdminQueryRequestDTO implements JsonSerializab
             'perPage' => $this->perPage,
             'sortBy' => $this->sortBy,
             'sortDirection' => $this->sortDirection,
+            'search' => $this->search,
+            'contains' => $this->contains,
         ];
     }
 }
