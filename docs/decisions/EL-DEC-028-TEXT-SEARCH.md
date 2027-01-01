@@ -14,7 +14,7 @@ Admin Query filtered by exact values only, except the error message of DeliveryO
 
 ## Decision
 
-1. Every domain has `search`, which matches a part of any field of an event, and `contains`, which matches a part of one chosen field. Every field is offered, and the host decides which ones its users see.
+1. Every domain has `search`, which matches a part of any field of an event, and `contains`, which matches a part of one chosen field. Every field is offered.
 2. Dates are not text. They keep their range filters, which combine with both.
 3. The exact filters stay as they are.
 4. The host gives dates in any time zone. No time zone of a host is built in.
@@ -27,5 +27,5 @@ Admin Query filtered by exact values only, except the error message of DeliveryO
 ## Consequences
 
 - No index serves these filters, so the database reads every row that the other filters leave. The schema does not change.
-- `search` also reads the metadata and the payloads. A user who may search can learn from it what these contain, so the host decides who may search.
+- `search` also reads the metadata and the payloads.
 - The reports take the same filters.

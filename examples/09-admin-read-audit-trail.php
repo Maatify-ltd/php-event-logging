@@ -10,7 +10,7 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 /**
  * 09 - Read a Page of the AuditTrail
  *
- * Read one page of events with filters and totals, as an administrative screen needs it.
+ * Read one page of events with filters and totals, as an administrative screen needs it, and search them.
  * This is the normal way to read. Example 11 shows the cursor reads for large amounts of events.
  */
 
@@ -34,3 +34,11 @@ if ($page->filtered === 0) {
 foreach ($page->items as $event) {
     echo "- {$event->eventKey} at {$event->occurredAt->format(DATE_ATOM)}\n";
 }
+
+// A search box: `search` finds a part of any field, and `contains` a part of chosen fields. Both work with a range of dates.
+$found = $events->auditTrail()->paginate(new AuditTrailAdminQueryRequestDTO(
+    search: 'export',
+    contains: ['eventKey' => 'customer.'],
+    after: new DateTimeImmutable('-7 days'),
+));
+echo "The search for \"export\" in customer events of the last 7 days finds {$found->filtered} events.\n";

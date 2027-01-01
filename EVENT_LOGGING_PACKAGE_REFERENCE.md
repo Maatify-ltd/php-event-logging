@@ -518,7 +518,7 @@ All six requests also have these two filters. They combine with each other and w
 - Each text has at most 255 characters. It is trimmed, and blank text means no filter. An unknown field name and a value that is neither text nor null are rejected.
 - `%` and `_` have no special meaning. Text is compared as `errorMessageLike` compares it: letter case and accents that are part of their character are ignored, and separate marks count, such as Arabic diacritics. This also applies to IDs. Numbers are searched as text, so `5` also finds `15`.
 - `metadata` and `changes` are searched as stored JSON text, keys included, and MySQL puts its own blanks between the parts. Search for a part of one key or one value. MariaDB stores the text as PHP wrote it, with letters outside ASCII as escapes. There, letter case and accents are not ignored for these letters, so `cafe` does not find `café`, and a term such as `u06` can match an escape.
-- No index serves these filters. The database reads every row that the other filters leave, so give a date range on a large table. The host decides who may search, because `search` also reaches metadata and payloads.
+- No index serves these filters. The database reads every row that the other filters leave, so give a date range on a large table. `search` also reaches metadata and payloads.
 
 DeliveryOperations has these additional filters:
 
@@ -537,7 +537,7 @@ Rules for `metadataFilters`:
 - The path must exist, and its value must contain the filter value in the sense of the database's `JSON_CONTAINS()`. A scalar matches an equal scalar, or an array that has it as an element, directly or in a nested array. The text `'1'` does not match the number `1`, but `1.0` does. Text matches only the same characters, including letter case, accents and spaces, and not a part of a longer string.
 - The value null matches a JSON `null` that is stored at the path. It does not match a missing path or an event without metadata. SQL `NULL` in a column is a different state, which only `nullStateFilters` tests.
 
-Some of these columns have no index. The host decides who may run such a query on a large table.
+Some of these columns have no index.
 
 ### Page and order
 
@@ -570,7 +570,7 @@ The counts and the events are separate reads, so concurrent writes can make them
 - A missing date, an invalid `$top` or a trend of more than 1000 periods throws `{Domain}AdminQueryInvalidArgumentException` before any query.
 - Reports only read, and they use no transaction of their own. The totals and lists of a summary are separate reads, so the rule for [counts that must agree](#result) applies.
 - In AuthoritativeAudit, a report counts an event only after the [outbox worker](#outbox-worker) has copied it, like [every other read](#10-stored-events).
-- A report reads every matching event. The host decides which ranges it offers on a large table.
+- A report reads every matching event, so a long range on a large table takes time.
 
 **Summary.** A `{Domain}SummaryDTO` starts with two totals:
 

@@ -18,8 +18,8 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
  * Write the events of one customer to a CSV file, however many there are.
  *
  * To use it, copy the `use` lines and the function up to the line "Sample export". In a file with a namespace, also import
- * PDO and InvalidArgumentException. Check first that the administrator may export these events. Then answer the request like
- * this, or as your framework does it. The download starts only when the file is complete, so a failure is never part of it:
+ * PDO and InvalidArgumentException. Answer the request like this, or as your framework does it. The download starts only
+ * when the file is complete, so a failure is never part of it:
  *
  *     $file = fopen('php://temp', 'w+');
  *     try {
