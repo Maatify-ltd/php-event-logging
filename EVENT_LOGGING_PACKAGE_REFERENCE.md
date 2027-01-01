@@ -518,7 +518,7 @@ All six requests also have these two filters. They combine with each other and w
 - Each text has at most 255 characters. It is trimmed, and blank text means no filter. An unknown field name and a value that is neither text nor null are rejected.
 - `%` and `_` have no special meaning. Text is compared as `errorMessageLike` compares it: letter case and accents that are part of their character are ignored, and separate marks count, such as Arabic diacritics. This also applies to IDs. Numbers are searched as text, so `5` also finds `15`.
 - `metadata` and `changes` are searched as stored JSON text, keys included, and MySQL puts its own blanks between the parts. Search for a part of one key or one value. MariaDB stores the text as PHP wrote it, with letters outside ASCII as escapes. There, letter case and accents are not ignored for these letters, so `cafe` does not find `café`, and a term such as `u06` can match an escape.
-- No index serves these filters. The database reads every row that the other filters leave, so give a date range on a large table. The host decides who may search, because `search` also reaches metadata and payloads.
+- No index serves these filters. The database reads every row that the other filters leave, so give a date range on a large table. `search` also reaches metadata and payloads.
 
 DeliveryOperations has these additional filters:
 
