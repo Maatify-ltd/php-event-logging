@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - The DeliveryOperations filter `errorMessageLike` threw a storage exception when the SQL mode `NO_BACKSLASH_ESCAPES` was on.
+- The reports of all six domains counted too few `actors` on MariaDB when the SQL mode `EMPTY_STRING_IS_NULL` was on.
 
 ## [1.0.0-rc.1] - 2026-12-29
 
