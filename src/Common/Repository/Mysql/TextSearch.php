@@ -8,6 +8,7 @@ namespace Maatify\EventLogging\Common\Repository\Mysql;
  * Builds the text conditions of Admin Query: `search` over every text field of a domain, and `contains` per field.
  *
  * Text is matched as a part of the value, as the Package Reference describes. Dates have their own range filters.
+ * The DeliveryOperations filter `errorMessageLike` uses the same {@see self::pattern()}.
  *
  * @internal
  */
