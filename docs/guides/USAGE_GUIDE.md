@@ -608,12 +608,13 @@ Pass the values of the query string to the request object, which checks them:
 - **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on, as `example_text()` in example 20 does.
 - **Text and IDs of your application:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
 - **Integers and arrays:** In every domain, `contains` needs an array from field name to text, so reject anything else. In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
+- **Search:** Let only users who may search use `search` and `contains`. Both read fields that your screen may not show, such as the metadata or the IP address, so a user could learn their content. Example 20 has its own permission for this, and `example_terms()` there accepts only an array for `contains`.
 - **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on the days on which summer time starts or ends. In a few zones and past years, a day can still begin or end some hours too early or too late.
 - **Unknown names:** Reject them. A misspelled filter would otherwise be ignored, and the page would show more events than the user expects.
 - **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.
 - **Order:** Pass `ASC` or `DESC` as `sortDirection`. Events are always ordered by their time, so offer no other column.
 
-In DeliveryOperations, some filters have no index, such as `errorMessageLike` and `metadataFilters`. On a large table, offer them only to users who need them.
+`search` and `contains` use no index, and in DeliveryOperations some other filters have none either, such as `errorMessageLike` and `metadataFilters`. On a large table, offer them only to users who need them.
 
 ### Answer with a status code
 

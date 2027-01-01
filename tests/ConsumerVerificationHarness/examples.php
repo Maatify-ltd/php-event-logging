@@ -70,7 +70,7 @@ $expected = [
         'Only orders, asks for customers: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false',
         'No permission: 403 error="You may not read events."',
         'Unknown path: 404 error="There is nothing at this path."',
-        'Unknown filter: 422 error="Use only these names: from, to, actorType, actorId, eventKey, entityType, entityId, subjectType, subjectId, requestId, correlationId, page, perPage, direction."',
+        'Unknown filter: 422 error="Use only these names: from, to, actorType, actorId, eventKey, entityType, entityId, subjectType, subjectId, requestId, correlationId, search, contains, page, perPage, direction."',
         'Actor ID without its type: 422 error="The filters are not valid."',
         'Subject ID without its type: 422 error="The filters are not valid."',
         'Page as an array: 422 error="page must be a single value."',
@@ -87,6 +87,17 @@ $expected = [
         'Last possible day: 200 eventKey="customer.export" eventKey="customer.view" page=1 perPage=20 filtered=2 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
         'Report of the last possible day: 200 actors=0 offset=+04:00 days=1 eventsOfDays=0',
         'Last possible day in Bogota: 422 error="The filters are not valid."',
+        'Search in the metadata: 200 eventKey="customer.export" page=1 perPage=20 filtered=1 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Part of the event key: 200 eventKey="customer.view" page=1 perPage=20 filtered=1 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Search and a field that do not match together: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false total=2',
+        'Search inside the last 7 days: 200 eventKey="customer.export" page=1 perPage=20 filtered=1 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Report of 7 days with a search: 200 actors=1 value="customer.export" value="customer" offset=+04:00 days=7 eventsOfDays=1',
+        'Only orders, searches: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false',
+        'Blank search without permission: 200 eventKey="customer.export" eventKey="customer.view" page=1 perPage=20 filtered=2 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
+        'Search without permission: 403 error="You may not search events."',
+        'Part of a field without permission: 403 error="You may not search events."',
+        'Unknown field to search: 422 error="The filters are not valid."',
+        'Contains without a field: 422 error="contains must name a field, such as contains[eventKey]=view."',
         '2026-04-24 in Africa/Cairo: 2026-04-24T01:00:00.000000+03:00 to 2026-04-24T23:59:59.999999+03:00',
         '2026-10-29 in Africa/Cairo: 2026-10-29T00:00:00.000000+03:00 to 2026-10-29T23:59:59.999999+02:00',
         '2021-10-29 in Asia/Amman: 2021-10-29T00:00:00.000000+03:00 to 2021-10-29T23:59:59.999999+02:00',
@@ -253,6 +264,10 @@ try {
 
         harnessExpect($newRows, harnessAddedRows($pdo, $before), "rows stored by {$file}");
     }
+
+    // The search of example 09 finds only the export of example 04.
+    [, $output] = harnessRunExample('09-admin-read-audit-trail.php');
+    harnessExpect(true, str_contains($output, 'The search for "export" in the last 7 days finds 1 events.'), "search of example 09 ({$output})");
 
     [, $output] = harnessRunExample('24-csv-export.php');
     harnessExpect(1, preg_match('/\Atime,event,"actor type",actor\n(?:\S+,customer_events\.export,ADMIN,12\n){2}\S+,customer\.export,USER,42\n\S+,customer\.view,USER,42\nThe export is complete\.\z/', $output), "rows of the CSV export ({$output})");

@@ -34,33 +34,42 @@ use Maatify\EventLogging\Factory\EventLoggingProviderFactory;
 /** What the host knows about the administrator who sends the request. Each kind of access has its own method. */
 final readonly class ExampleAdmin
 {
-    private function __construct(public bool $mayReadEvents, public ?string $onlyEntityType, public DateTimeZone $zone) {}
+    private function __construct(
+        public bool $mayReadEvents,
+        public ?string $onlyEntityType,
+        public DateTimeZone $zone,
+        public bool $maySearch,
+    ) {}
 
     public static function withoutAccess(): self
     {
-        return new self(false, null, new DateTimeZone('UTC'));
+        return new self(false, null, new DateTimeZone('UTC'), false);
     }
 
-    /** @param DateTimeZone $zone The zone in which this administrator reads and writes dates. */
-    public static function forAllEvents(DateTimeZone $zone): self
+    /**
+     * @param DateTimeZone $zone The zone in which this administrator reads and writes dates.
+     * @param bool $maySearch Whether this administrator may search. A search also reads fields that the screen does not show.
+     */
+    public static function forAllEvents(DateTimeZone $zone, bool $maySearch = false): self
     {
-        return new self(true, null, $zone);
+        return new self(true, null, $zone, $maySearch);
     }
 
     /**
      * This administrator sees only the events of one entity type.
      *
      * @param DateTimeZone $zone The zone in which this administrator reads and writes dates.
+     * @param bool $maySearch Whether this administrator may search. A search also reads fields that the screen does not show.
      * @throws LogicException When the entity type is blank.
      */
-    public static function forEntityType(string $entityType, DateTimeZone $zone): self
+    public static function forEntityType(string $entityType, DateTimeZone $zone, bool $maySearch = false): self
     {
         // A blank filter restricts nothing, so this administrator would see all events.
         if (trim($entityType) === '') {
             throw new LogicException('The entity type must not be blank.');
         }
 
-        return new self(true, $entityType, $zone);
+        return new self(true, $entityType, $zone, $maySearch);
     }
 }
 
@@ -78,6 +87,24 @@ function example_text(array $query, string $name): ?string
     $value = $query[$name] ?? null;
     if ($value !== null && ! is_string($value)) {
         throw new ExampleBadRequest("$name must be a single value.");
+    }
+
+    return $value;
+}
+
+/**
+ * Returns the value of `?contains[field]=text`, or null when the name is missing. The request object checks the fields
+ * and their texts.
+ *
+ * @param array<mixed> $query The query string, such as $_GET.
+ * @return array<mixed>|null
+ * @throws ExampleBadRequest When the value is not an array.
+ */
+function example_terms(array $query, string $name): ?array
+{
+    $value = $query[$name] ?? null;
+    if ($value !== null && ! is_array($value)) {
+        throw new ExampleBadRequest("$name must name a field, such as {$name}[eventKey]=view.");
     }
 
     return $value;
@@ -140,7 +167,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
     try {
         // 2. Reject a name that you do not know. A misspelled filter would otherwise show more events than expected.
         $known = ['from', 'to', 'actorType', 'actorId', 'eventKey', 'entityType', 'entityId', 'subjectType', 'subjectId',
-            'requestId', 'correlationId', 'page', 'perPage', 'direction'];
+            'requestId', 'correlationId', 'search', 'contains', 'page', 'perPage', 'direction'];
         if (array_diff(array_keys($query), $known) !== []) {
             throw new ExampleBadRequest('Use only these names: ' . implode(', ', $known) . '.');
         }
@@ -164,10 +191,18 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
             page: example_text($query, 'page'),
             perPage: example_text($query, 'perPage'),
             sortDirection: example_text($query, 'direction'),
+            search: example_text($query, 'search'),
+            contains: example_terms($query, 'contains'),
         );
 
+        // 5. A search reads every field, also the ones that the screen does not show, such as the metadata. Without this
+        // check, a user could learn their content. Blank text is no filter, so the request object has null for it.
+        if (! $admin->maySearch && ($request->search !== null || $request->contains !== null)) {
+            return [403, ['error' => 'You may not search events.']];
+        }
+
         if ($path === '/events/report') {
-            // 5. A report reads every matching event, so limit the range.
+            // 6. A report reads every matching event, so limit the range.
             if ($from === null || $to === null || $to > $from->modify('+30 days')) {
                 throw new ExampleBadRequest('A report needs from and to, and at most 31 days.');
             }
@@ -180,7 +215,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
 
         $page = $events->paginate($request);
         $data = [
-            // 6. An event also has the IP address, the user agent and the metadata. Send only what the screen shows.
+            // 7. An event also has the IP address, the user agent and the metadata. Send only what the screen shows.
             'items' => array_map(static fn(AuditTrailViewDTO $event): array => [
                 'eventId' => $event->eventId,
                 'occurredAt' => $event->occurredAt->setTimezone($admin->zone)->format(DATE_ATOM),
@@ -198,7 +233,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
             'hasPrevious' => $page->hasPrevious,
         ];
         if ($admin->onlyEntityType === null) {
-            // 7. This number counts all events, so show it only to someone who may see all of them.
+            // 8. This number counts all events, so show it only to someone who may see all of them.
             $data['total'] = $page->total;
         }
 
@@ -208,7 +243,7 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
     } catch (AuditTrailAdminQueryInvalidArgumentException) {
         return [422, ['error' => 'The filters are not valid.']];
     } catch (EventLoggingExceptionInterface $e) {
-        // 8. The message can contain database details, so neither show it nor copy it into an ordinary log.
+        // 9. The message can contain database details, so neither show it nor copy it into an ordinary log.
         error_log('Reading events failed: ' . $e::class);
 
         return [500, ['error' => 'The events cannot be read now.']];
@@ -221,6 +256,8 @@ $events = EventLoggingProviderFactory::createReader(example_pdo())->auditTrail()
 $zone = new DateTimeZone('Asia/Dubai');
 $all = ExampleAdmin::forAllEvents($zone);
 $onlyOrders = ExampleAdmin::forEntityType('order', $zone);
+$searcher = ExampleAdmin::forAllEvents($zone, maySearch: true);
+$orderSearcher = ExampleAdmin::forEntityType('order', $zone, maySearch: true);
 $bogota = new DateTimeZone('America/Bogota');
 $today = new DateTimeImmutable('today', $zone);
 $range = static function (int $days, DateTimeZone $zone): array {
@@ -261,6 +298,17 @@ $requests = [
     'Last possible day' => ['/events', ['to' => '9999-12-31'], $all],
     'Report of the last possible day' => ['/events/report', ['from' => '9999-12-31', 'to' => '9999-12-31'], $all],
     'Last possible day in Bogota' => ['/events', ['to' => '9999-12-31'], ExampleAdmin::forAllEvents($bogota)],
+    'Search in the metadata' => ['/events', ['search' => 'csv'], $searcher],
+    'Part of the event key' => ['/events', ['contains' => ['eventKey' => 'view']], $searcher],
+    'Search and a field that do not match together' => ['/events', ['search' => 'csv', 'contains' => ['eventKey' => 'view']], $searcher],
+    'Search inside the last 7 days' => ['/events', ['search' => 'export'] + $range(7, $zone), $searcher],
+    'Report of 7 days with a search' => ['/events/report', ['search' => 'csv'] + $range(7, $zone), $searcher],
+    'Only orders, searches' => ['/events', ['search' => 'customer'], $orderSearcher],
+    'Blank search without permission' => ['/events', ['search' => ' ', 'contains' => ['eventKey' => '']], $all],
+    'Search without permission' => ['/events', ['search' => 'csv'], $all],
+    'Part of a field without permission' => ['/events', ['contains' => ['eventKey' => 'view']], $all],
+    'Unknown field to search' => ['/events', ['contains' => ['password' => 'x']], $searcher],
+    'Contains without a field' => ['/events', ['contains' => 'view'], $searcher],
 ];
 
 $failed = false;

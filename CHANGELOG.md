@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Added `search` and `contains` to the Admin Query request of all six domains. `search` finds events by a part of any field, and `contains` by a part of chosen fields. Reports use them too. Each request DTO lists its fields in `SEARCHABLE_FIELDS`, and its serialized form has the two new keys at the end. No schema change. See [Text search](EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
+- Examples 09 and 20 show a search. Example 20 asks for a separate permission for it.
 
 ## [1.0.0-rc.1] - 2026-12-29
 
