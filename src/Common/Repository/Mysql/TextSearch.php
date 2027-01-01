@@ -91,7 +91,8 @@ final class TextSearch
 
     private static function inJson(string $term, int $flags): string
     {
-        // The request objects accept only valid UTF-8. The substitute keeps a PHP exception from leaving the package.
+        // Without JSON_THROW_ON_ERROR no PHP exception leaves the package, and the substitute keeps the result a string.
+        // The request objects accept only valid UTF-8, so nothing is substituted.
         return substr((string) json_encode($term, $flags | JSON_INVALID_UTF8_SUBSTITUTE), 1, -1);
     }
 

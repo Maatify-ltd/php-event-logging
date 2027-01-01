@@ -9,7 +9,6 @@ use Maatify\EventLogging\Common\DTO\TrendPointDTO;
 use Maatify\EventLogging\Common\Enum\TrendIntervalEnum;
 use Maatify\EventLogging\Tests\Integration\Support\EventRows;
 use Maatify\EventLogging\Tests\Integration\Support\MysqlTestDatabase;
-use PDO;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
