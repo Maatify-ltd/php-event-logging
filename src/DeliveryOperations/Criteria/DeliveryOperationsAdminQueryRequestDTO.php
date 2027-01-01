@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Maatify\EventLogging\DeliveryOperations\Criteria;
 
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\HostId;
 use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsAdminQueryInvalidArgumentException;
@@ -21,6 +22,28 @@ use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsAdminQue
  */
 final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSerializable
 {
+    /** Fields that `search` reads and `contains` accepts: every field of an event except its times. */
+    public const array SEARCHABLE_FIELDS = [
+        'id',
+        'eventId',
+        'channel',
+        'operationType',
+        'actorType',
+        'actorId',
+        'targetType',
+        'targetId',
+        'status',
+        'attemptNo',
+        'deliveryId',
+        'correlationId',
+        'requestId',
+        'provider',
+        'providerMessageId',
+        'errorCode',
+        'errorMessage',
+        'metadata',
+    ];
+
     public readonly int|string|null $page;
     public readonly int|string|null $perPage;
     public readonly ?string $sortBy;
@@ -53,6 +76,9 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
     public readonly ?\DateTimeImmutable $before;
     /** @var array<string, bool>|null */
     public readonly ?array $nullStateFilters;
+    public readonly ?string $search;
+    /** @var array<string, string>|null Field to text that it contains. */
+    public readonly ?array $contains;
 
     /**
      * @param int|string|null $page Page number, starting at 1. The repository normalizes it.
@@ -86,6 +112,10 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      * @throws DeliveryOperationsAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, an attempt number is negative, a range is reversed,
      *     or a metadata or null-state filter is not supported.
+     * @throws DeliveryOperationsAdminQueryInvalidArgumentException When `$contains` has an unknown field, or a value that is
+     *     neither text nor null.
+     * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
+     * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      */
     public function __construct(
         int|string|null $page = null,
@@ -118,6 +148,8 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
         ?\DateTimeImmutable $after = null,
         ?\DateTimeImmutable $before = null,
         ?array $nullStateFilters = null,
+        ?string $search = null,
+        ?array $contains = null,
     ) {
         $this->page = $page;
         $this->perPage = $perPage;
@@ -223,6 +255,19 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
 
         self::validateNullStateFilters($nullStateFilters ?? []);
         $this->nullStateFilters = $nullStateFilters;
+
+        $this->search = self::normalizeString(value: $search, field: 'search', maxLength: TextSearch::MAX_LENGTH);
+        $terms = [];
+        foreach ($contains ?? [] as $field => $term) {
+            if (!in_array($field, self::SEARCHABLE_FIELDS, true) || ($term !== null && !is_string($term))) {
+                throw DeliveryOperationsAdminQueryInvalidArgumentException::invalidContainsFilter();
+            }
+            $term = self::normalizeString(value: $term, field: 'contains.' . $field, maxLength: TextSearch::MAX_LENGTH);
+            if ($term !== null) {
+                $terms[$field] = $term;
+            }
+        }
+        $this->contains = $terms === [] ? null : $terms;
     }
 
     /**
@@ -359,6 +404,8 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
             'after' => $this->after?->format(DateTimeFormat::SERIALIZED),
             'before' => $this->before?->format(DateTimeFormat::SERIALIZED),
             'nullStateFilters' => $this->nullStateFilters,
+            'search' => $this->search,
+            'contains' => $this->contains,
         ];
     }
 

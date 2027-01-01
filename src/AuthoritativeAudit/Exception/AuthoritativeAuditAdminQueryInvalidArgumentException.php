@@ -57,4 +57,10 @@ final class AuthoritativeAuditAdminQueryInvalidArgumentException extends Invalid
     {
         return new self('Invalid AuthoritativeAudit Admin Query date range: a trend can have at most ' . $max . ' periods');
     }
+
+    /** `contains` names a field that cannot be searched, or has a value that is not text. */
+    public static function invalidContainsFilter(): self
+    {
+        return new self('Invalid AuthoritativeAudit Admin Query contains filter');
+    }
 }

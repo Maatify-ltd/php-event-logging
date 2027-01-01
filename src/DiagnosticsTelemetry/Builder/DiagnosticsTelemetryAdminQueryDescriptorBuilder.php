@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\DiagnosticsTelemetry\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\EventLogging\DiagnosticsTelemetry\Criteria\DiagnosticsTelemetryAdminQueryRequestDTO;
 use Maatify\EventLogging\DiagnosticsTelemetry\Mapper\DiagnosticsTelemetryRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -95,6 +96,15 @@ final class DiagnosticsTelemetryAdminQueryDescriptorBuilder
             $conditions[] = 'occurred_at <= :before';
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            DiagnosticsTelemetryAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+        );
+        $conditions = [...$conditions, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         $whereSql = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 

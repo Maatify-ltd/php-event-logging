@@ -53,6 +53,7 @@ This document lists every Markdown file that the package owns and what each one 
 | `./docs/decisions/EL-DEC-025-EXTRA-SECRET-KEYS.md` | Current | Names of secrets that a host adds |
 | `./docs/decisions/EL-DEC-026-SQUASH-EVERY-MERGE.md` | Current | Every merge into `main` is a squash merge |
 | `./docs/decisions/EL-DEC-027-GATE-BEFORE-EVERY-RELEASE.md` | Current | The release gate applies before every release |
+| `./docs/decisions/EL-DEC-028-TEXT-SEARCH.md` | Current | Text search over every field of an event |
 | `./docs/audits/DOCUMENTATION_INVENTORY.md` | Current | This list, which `AGENTS.md` §5 requires |
 | `./docs/blueprints/PRE_RC_RELEASE_CLOSURE_SEQUENCE.md` | Current | The finished work before the first release, and the gate list of a release |
 

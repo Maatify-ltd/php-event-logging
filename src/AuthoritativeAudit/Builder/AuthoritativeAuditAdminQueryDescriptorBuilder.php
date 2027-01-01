@@ -8,6 +8,7 @@ use Maatify\EventLogging\AuthoritativeAudit\Criteria\AuthoritativeAuditAdminQuer
 use Maatify\EventLogging\AuthoritativeAudit\Mapper\AuthoritativeAuditRowMapper;
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 
 /**
@@ -99,6 +100,16 @@ final class AuthoritativeAuditAdminQueryDescriptorBuilder
             $conditions[] = 'occurred_at <= :before';
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            AuthoritativeAuditAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+            'changes',
+        );
+        $conditions = [...$conditions, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         $whereSql = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 

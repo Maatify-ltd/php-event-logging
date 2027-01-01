@@ -612,6 +612,7 @@ class ArchitectureTest extends TestCase
             'Common/Repository/Mysql/OwnTransaction',
             'Common/Repository/Mysql/RowReader',
             'Common/Repository/Mysql/StatementExecutor',
+            'Common/Repository/Mysql/TextSearch',
             'Common/RequestContext',
             'Common/SecretKeyName',
             'Common/TextLimiter',

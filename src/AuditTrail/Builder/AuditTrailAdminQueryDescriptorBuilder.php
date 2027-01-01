@@ -8,6 +8,7 @@ use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
 use Maatify\EventLogging\AuditTrail\Mapper\AuditTrailRowMapper;
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
 
 /**
@@ -123,6 +124,15 @@ final class AuditTrailAdminQueryDescriptorBuilder
             $conditions[] = 'occurred_at <= :before';
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            AuditTrailAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+        );
+        $conditions = [...$conditions, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         $whereSql = $conditions === []
             ? ''

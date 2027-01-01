@@ -499,11 +499,26 @@ Cursor reads are therefore not exactly-once processing or complete incremental d
 
 The constructor of the request throws `{Domain}AdminQueryInvalidArgumentException` for invalid filters:
 
-- Text is compared as in [cursor reads](#8-cursor-reads), except in the DeliveryOperations filters `errorMessageLike` and `metadataFilters`.
+- Text is compared as in [cursor reads](#8-cursor-reads), except in [`search` and `contains`](#text-search) and the DeliveryOperations filters `errorMessageLike` and `metadataFilters`.
 - Text is trimmed, and blank text means no filter. Text that is longer than its column or not valid UTF-8 is rejected.
 - An ID that is not [valid](#host-identifiers), a reversed range and a date whose UTC year is below 0 or above 9999 are rejected. `after` and `before` are inclusive and may be equal.
 - In AuditTrail and BehaviorTrace, an ID filter requires its type filter. In the other domains the two are independent.
 - The indexes for actors, entities, subjects and targets start with the type. Pass the type with the ID. With the ID alone, the database can read many more rows, at worst the whole table, also in `find()` and in the [reports](#reports). If you search large tables by an ID alone, add your own index on the ID column and `occurred_at`, to the archive table too if you read it.
+
+#### Text search
+
+All six requests also have these two filters. They combine with each other and with the other filters, such as `after` and `before`.
+
+| Filter | Meaning |
+|---|---|
+| `search` | Text that at least one field of the event contains |
+| `contains` | Array from field name to the text that this field contains. All entries must match |
+
+- The fields are every [field of an event](#fields-of-an-event) of the domain except its times. `{Domain}AdminQueryRequestDTO::SEARCHABLE_FIELDS` lists their names. Times have the range filters.
+- Each text has at most 255 characters. It is trimmed, and blank text means no filter. An unknown field name and a value that is neither text nor null are rejected.
+- `%` and `_` have no special meaning. Text is compared as `errorMessageLike` compares it: letter case and accents that are part of their character are ignored, and separate marks count, such as Arabic diacritics. This also applies to IDs. Numbers are searched as text, so `5` also finds `15`.
+- `metadata` and `changes` are searched as stored JSON text, keys included, and MySQL puts its own blanks between the parts. Search for a part of one key or one value. MariaDB stores the text as PHP wrote it, with letters outside ASCII as escapes. There, letter case and accents are not ignored for these letters, so `cafe` does not find `café`, and a term such as `u06` can match an escape.
+- No index serves these filters. The database reads every row that the other filters leave, so give a date range on a large table. The host decides who may search, because `search` also reaches metadata and payloads.
 
 DeliveryOperations has these additional filters:
 
@@ -814,7 +829,7 @@ The package does not provide:
 
 - a generic logger, recorder, repository or table, or anything that works across domains. The exceptions are only types: a [request context](#request-context) gives several domains the same request data, the [reports](#reports) share the types of their counts and periods, and the [archivers](#archiving-and-retention) share the type of their result;
 - controllers, routes, middleware, permissions, user interfaces, exports or translated text. It does not find out who the actor is, and knows no names behind IDs;
-- dashboards, free-text search, arbitrary filters, analysis across systems or orchestration that is specific to one host;
+- dashboards, search across domains, arbitrary filters or expressions, analysis across systems or orchestration that is specific to one host;
 - a scheduler that runs the outbox worker, the delivery retries or an archiver, or a retention period. The host sets the period;
 - sending a message. The [retries](#delivery-retries) only tell the host what to send and when.
 

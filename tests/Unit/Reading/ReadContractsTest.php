@@ -271,7 +271,7 @@ final class ReadContractsTest extends TestCase
                 if ((string) $parameter->getType() !== '?string') {
                     continue;
                 }
-                $limit = ['sortBy' => 64, 'sortDirection' => 4, 'errorMessageLike' => 128][$field] ?? null;
+                $limit = ['sortBy' => 64, 'sortDirection' => 4, 'errorMessageLike' => 128, 'search' => 255][$field] ?? null;
                 if ($limit === null) {
                     self::assertSame(1, preg_match('/^\s+' . self::column($field) . ' (?:VAR)?CHAR\((\d+)\)/m', $schema, $column), "$domain $field");
                     $limit = (int) $column[1];
@@ -443,7 +443,7 @@ final class ReadContractsTest extends TestCase
     /** Returns a value that no other field of the same object has, apart from boolean fields. */
     private static function valueFor(ReflectionParameter $parameter, int $position): mixed
     {
-        $fixed = ['sortBy' => 'occurred_at', 'sortDirection' => 'ASC', 'metadataFilters' => ['$.a' => $position], 'nullStateFilters' => ['actorId' => true]];
+        $fixed = ['sortBy' => 'occurred_at', 'sortDirection' => 'ASC', 'metadataFilters' => ['$.a' => $position], 'nullStateFilters' => ['actorId' => true], 'contains' => ['eventId' => 'part']];
         if (isset($fixed[$parameter->getName()])) {
             return $fixed[$parameter->getName()];
         }

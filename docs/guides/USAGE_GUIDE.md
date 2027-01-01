@@ -462,6 +462,21 @@ $page = $events->auditTrail()->paginate($request);
 
 **Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
 
+For a search box, use `search`, which finds a part of any field, or `contains` for chosen fields. Give a range of dates in the time zone of your user:
+
+```php
+use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
+
+$request = new AuditTrailAdminQueryRequestDTO(
+    search: 'invoice',
+    contains: ['ipAddress' => '10.0.'],
+    after: new DateTimeImmutable('2027-01-01 00:00:00', $userTimeZone),
+    before: new DateTimeImmutable('2027-01-31 23:59:59.999999', $userTimeZone),
+);
+```
+
+`search` also reads metadata and payloads, so check who may search. These filters use no index, so keep the range of dates on a large table. See [Text search](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
+
 The other domains follow the same pattern with their own [filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query).
 
 ## Count events for reports
@@ -592,7 +607,7 @@ Pass the values of the query string to the request object, which checks them:
 
 - **Types:** PHP turns `?page[]=1` into an array, and an argument of the wrong type throws PHP's `TypeError`. Accept only text before you pass a value on, as `example_text()` in example 20 does.
 - **Text and IDs of your application:** Pass them as text. The request trims them, and blank text means no filter. In AuditTrail and BehaviorTrace, an ID needs its type, such as `entityId` with `entityType`.
-- **Integers and arrays:** In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
+- **Integers and arrays:** In every domain, `contains` needs an array from field name to text, so reject anything else. In DeliveryOperations, `id`, `attemptNoMin` and `attemptNoMax` need an integer, and `metadataFilters` and `nullStateFilters` need an array. Check and convert these values yourself, and reject text that is not a number.
 - **Dates:** Read them yourself, in the time zone of the user. `before` is inclusive, so pass the last moment of the last day and not its midnight. `example_day()` and `example_end_of_day()` in example 20 do both, also on the days on which summer time starts or ends. In a few zones and past years, a day can still begin or end some hours too early or too late.
 - **Unknown names:** Reject them. A misspelled filter would otherwise be ignored, and the page would show more events than the user expects.
 - **Page:** Pass `page` and `perPage` as text or an integer. An invalid value becomes 1 or 20, and a page has at most 200 events. A page after the last one returns the first, so stop at `hasNext` and do not wait for an empty page.

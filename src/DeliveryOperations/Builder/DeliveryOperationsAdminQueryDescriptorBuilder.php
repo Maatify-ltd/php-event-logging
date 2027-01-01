@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\DeliveryOperations\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\EventLogging\DeliveryOperations\Criteria\DeliveryOperationsAdminQueryRequestDTO;
 use Maatify\EventLogging\DeliveryOperations\Mapper\DeliveryOperationsRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -210,6 +211,16 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
                 }
             }
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            DeliveryOperationsAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+            'metadata',
+        );
+        $conditions = [...$conditions, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         $whereSql = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
 

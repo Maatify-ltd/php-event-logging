@@ -6,6 +6,7 @@ namespace Maatify\EventLogging\BehaviorTrace\Builder;
 
 use Maatify\EventLogging\Common\DateTimeFormat;
 use Maatify\EventLogging\Common\Repository\Mysql\EventTables;
+use Maatify\EventLogging\Common\Repository\Mysql\TextSearch;
 use Maatify\EventLogging\BehaviorTrace\Criteria\BehaviorTraceAdminQueryRequestDTO;
 use Maatify\EventLogging\BehaviorTrace\Mapper\BehaviorTraceRowMapper;
 use Maatify\PhpPersistence\Pagination\Criteria\PdoPaginationQueryDescriptor;
@@ -110,6 +111,15 @@ final class BehaviorTraceAdminQueryDescriptorBuilder
             $where[] = 'occurred_at <= :before';
             $params['before'] = DateTimeFormat::toUtcStorage($request->before);
         }
+
+        [$textConditions, $textParams] = TextSearch::build(
+            BehaviorTraceAdminQueryRequestDTO::SEARCHABLE_FIELDS,
+            $request->search,
+            $request->contains,
+            $this->tables,
+        );
+        $where = [...$where, ...$textConditions];
+        $params = [...$params, ...$textParams];
 
         $whereClause = $where === [] ? '' : ' WHERE ' . implode(' AND ', $where);
 

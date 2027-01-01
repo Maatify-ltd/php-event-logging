@@ -27,7 +27,7 @@ final class ReadFilterTest extends TestCase
     /** Parameters that are not filters, and filters that have their own tests. */
     private const array SKIPPED = [
         'cursorOccurredAt', 'cursorId', 'limit', 'page', 'perPage', 'sortBy', 'sortDirection',
-        'errorMessageLike', 'metadataFilters', 'nullStateFilters',
+        'errorMessageLike', 'metadataFilters', 'nullStateFilters', 'search', 'contains',
     ];
 
     /** Columns of the filters that are the two ends of a range. */

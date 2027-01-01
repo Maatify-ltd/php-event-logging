@@ -90,7 +90,7 @@ final class DeliveryOperationsAdminQueryRequestDTOTest extends TestCase
             'targetId', 'status', 'attemptNoMin', 'attemptNoMax', 'deliveryId', 'correlationId',
             'requestId', 'provider', 'providerMessageId', 'errorCode', 'errorMessageLike',
             'metadataFilters', 'scheduledAfter', 'scheduledBefore', 'completedAfter',
-            'completedBefore', 'after', 'before', 'nullStateFilters',
+            'completedBefore', 'after', 'before', 'nullStateFilters', 'search', 'contains',
         ];
         $this->assertEquals($expectedKeys, array_keys($json));
     }

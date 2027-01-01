@@ -57,4 +57,10 @@ final class SecuritySignalsAdminQueryInvalidArgumentException extends InvalidArg
     {
         return new self('Invalid SecuritySignals Admin Query date range: a trend can have at most ' . $max . ' periods');
     }
+
+    /** `contains` names a field that cannot be searched, or has a value that is not text. */
+    public static function invalidContainsFilter(): self
+    {
+        return new self('Invalid SecuritySignals Admin Query contains filter');
+    }
 }
