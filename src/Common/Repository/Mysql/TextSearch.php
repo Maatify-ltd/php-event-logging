@@ -58,7 +58,14 @@ final class TextSearch
         return strtolower((string) preg_replace('/[A-Z]/', '_$0', $field));
     }
 
-    /** @param array<string, string> $params */
+    /**
+     * Returns the condition that finds `$term` in one column, and adds its parameters to `$params`.
+     *
+     * A JSON column has two parameters, one for each form in which a database keeps the term.
+     *
+     * @param string $name Name of the parameter in `$params`.
+     * @param array<string, string> $params
+     */
     private static function match(
         string $column,
         string $name,
@@ -86,8 +93,12 @@ final class TextSearch
         return substr(json_encode($term, $flags | JSON_THROW_ON_ERROR), 1, -1);
     }
 
-    /** `%` and `_` have no special meaning. The escape character `!` works in every SQL mode, unlike a backslash. */
-    private static function pattern(string $term): string
+    /**
+     * Returns the `LIKE` pattern that finds `$term` as a part of a value, for a condition with `ESCAPE '!'`.
+     *
+     * `%` and `_` have no special meaning. The escape character `!` works in every SQL mode, unlike a backslash.
+     */
+    public static function pattern(string $term): string
     {
         return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%';
     }

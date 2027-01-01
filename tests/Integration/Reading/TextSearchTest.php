@@ -84,6 +84,25 @@ final class TextSearchTest extends TestCase
         $this->assertSame(['match'], $this->ids($domain, ['search' => '_%\\']));
     }
 
+    /** A backslash escapes nothing in this SQL mode, so no condition may rely on it. */
+    #[DataProvider('domains')]
+    public function testTextFiltersWorkWhenABackslashEscapesNothing(string $domain): void
+    {
+        $this->start($domain);
+        $this->connection()->exec("SET SESSION sql_mode = CONCAT(@@sql_mode, ',NO_BACKSLASH_ESCAPES')");
+        $values = ['id' => 5, 'event_id' => 'match', 'user_agent_or_type' => 'a!_%\\b'];
+        if ($domain === 'DeliveryOperations') {
+            $values['error_message'] = 'a!_%\\b';
+        }
+        $this->insert($domain, false, $values);
+        $this->insert($domain, false, ['id' => 6, 'event_id' => 'other', 'user_agent_or_type' => 'aXYZb']);
+
+        $this->assertSame(['match'], $this->ids($domain, ['search' => '!_%\\']));
+        if ($domain === 'DeliveryOperations') {
+            $this->assertSame(['match'], $this->ids($domain, ['errorMessageLike' => '!_%\\']));
+        }
+    }
+
     /** MariaDB keeps the escapes that JSON was written with, and MySQL does not. */
     #[DataProvider('jsonDomains')]
     public function testTextInJsonIsFoundAsTheHostWroteIt(string $domain, string $column): void

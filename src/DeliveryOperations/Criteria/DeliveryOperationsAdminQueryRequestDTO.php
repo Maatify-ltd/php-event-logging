@@ -13,7 +13,8 @@ use Maatify\EventLogging\DeliveryOperations\Exception\DeliveryOperationsAdminQue
  * Filters, page and sort order of one admin page of delivery operations.
  *
  * Text is trimmed, and blank text means no filter. Text that is longer than its column or not
- * valid UTF-8 is rejected. The sort fields have their own limits.
+ * valid UTF-8 is rejected. The sort fields have their own limits. `search` and `contains` have their own limit of
+ * 255 characters, whatever the length of the column.
  *
  * The sort key and direction fall back separately: an unsupported key becomes `occurred_at` and an unsupported
  * direction becomes `DESC`. An unsupported key with `ASC` therefore returns the oldest events first.
@@ -109,13 +110,12 @@ final readonly class DeliveryOperationsAdminQueryRequestDTO implements \JsonSeri
      * @param array<string, bool>|null $nullStateFilters Field name with true to require null, or false to require a
      *     value. The fields are `actorType`, `actorId`, `targetType`, `targetId`, `deliveryId`, `scheduledAt`,
      *     `completedAt`, `correlationId`, `requestId`, `provider`, `providerMessageId`, `errorCode` and `errorMessage`.
+     * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
+     * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
      * @throws DeliveryOperationsAdminQueryInvalidArgumentException When text is too long or not valid UTF-8, an ID is
      *     not valid, the UTC year of a date is not from 0 to 9999, an attempt number is negative, a range is reversed,
      *     or a metadata or null-state filter is not supported.
-     * @throws DeliveryOperationsAdminQueryInvalidArgumentException When `$contains` has an unknown field, or a value that is
-     *     neither text nor null.
-     * @param string|null $search Text that any of {@see self::SEARCHABLE_FIELDS} contains.
-     * @param array<array-key, mixed>|null $contains Field of {@see self::SEARCHABLE_FIELDS} to text that it contains.
+     *     It is also thrown when `$contains` has an unknown field, or a value that is neither text nor null.
      */
     public function __construct(
         int|string|null $page = null,

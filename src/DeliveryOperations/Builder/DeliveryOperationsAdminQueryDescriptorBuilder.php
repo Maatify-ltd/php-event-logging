@@ -133,9 +133,8 @@ final class DeliveryOperationsAdminQueryDescriptorBuilder
             $params['error_code'] = $request->errorCode;
         }
         if ($request->errorMessageLike !== null) {
-            $conditions[] = "error_message LIKE :error_message_like ESCAPE '\\\\'";
-            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $request->errorMessageLike);
-            $params['error_message_like'] = '%' . $escaped . '%';
+            $conditions[] = "error_message LIKE :error_message_like ESCAPE '!'";
+            $params['error_message_like'] = TextSearch::pattern($request->errorMessageLike);
         }
 
         if ($request->scheduledAfter !== null) {
