@@ -251,7 +251,7 @@ try {
         putenv($name . '=' . harnessEnvironment("EVENT_LOGGING_TEST_MYSQL_{$suffix}"));
     }
 
-    harnessExpect([0, "Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 04 to record some."], harnessRunExample('09-admin-read-audit-trail.php'), 'example 09 without events');
+    harnessExpect([0, "Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 04 to record some.\nThe search for \"export\" in the last 7 days finds 0 events."], harnessRunExample('09-admin-read-audit-trail.php'), 'example 09 without events');
 
     foreach ($expected as $file => [$text, $newRows]) {
         $before = harnessRowCounts($pdo);
