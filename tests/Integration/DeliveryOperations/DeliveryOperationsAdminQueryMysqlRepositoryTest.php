@@ -431,6 +431,7 @@ final class DeliveryOperationsAdminQueryMysqlRepositoryTest extends TestCase
             'backslash' => ['a\\b', 'xa\\bx', 'xabx'],
             'percent' => ['a%b', 'xa%bx', 'xa-bx'],
             'underscore' => ['a_b', 'xa_bx', 'xa-bx'],
+            'exclamation' => ['a!b', 'xa!bx', 'xabx'],
         ];
     }
 

@@ -8,6 +8,7 @@ namespace Maatify\EventLogging\Common\Repository\Mysql;
  * Builds the text conditions of Admin Query: `search` over every text field of a domain, and `contains` per field.
  *
  * Text is matched as a part of the value, as the Package Reference describes. Dates have their own range filters.
+ * The DeliveryOperations filter `errorMessageLike` uses the same {@see self::pattern()}.
  *
  * @internal
  */
@@ -58,7 +59,14 @@ final class TextSearch
         return strtolower((string) preg_replace('/[A-Z]/', '_$0', $field));
     }
 
-    /** @param array<string, string> $params */
+    /**
+     * Returns the condition that finds `$term` in one column, and adds its parameters to `$params`.
+     *
+     * A JSON column has two parameters, one for each form in which a database keeps the term.
+     *
+     * @param string $name Name of the parameter in `$params`.
+     * @param array<string, string> $params
+     */
     private static function match(
         string $column,
         string $name,
@@ -83,11 +91,17 @@ final class TextSearch
 
     private static function inJson(string $term, int $flags): string
     {
-        return substr(json_encode($term, $flags | JSON_THROW_ON_ERROR), 1, -1);
+        // Without JSON_THROW_ON_ERROR no PHP exception leaves the package, and the substitute keeps the result a string.
+        // The request objects accept only valid UTF-8, so nothing is substituted.
+        return substr((string) json_encode($term, $flags | JSON_INVALID_UTF8_SUBSTITUTE), 1, -1);
     }
 
-    /** `%` and `_` have no special meaning. The escape character `!` works in every SQL mode, unlike a backslash. */
-    private static function pattern(string $term): string
+    /**
+     * Returns the `LIKE` pattern that finds `$term` as a part of a value, for a condition with `ESCAPE '!'`.
+     *
+     * `%` and `_` have no special meaning. The escape character `!` works in every SQL mode, unlike a backslash.
+     */
+    public static function pattern(string $term): string
     {
         return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%';
     }

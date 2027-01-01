@@ -51,9 +51,10 @@ final class BehaviorTraceReportMysqlRepository implements BehaviorTraceReportInt
         }
 
         try {
-            // COUNT(DISTINCT) skips a row with a null, and an ID is never empty text.
+            // COUNT(DISTINCT) skips a row with a null, so a space stands for a missing ID: MariaDB can read '' as null, and an ID
+            // is never blank.
             $totals = new RowReader($this->rows(
-                "COUNT(*) AS events, COUNT(DISTINCT actor_type, COALESCE(actor_id, '')) AS actors",
+                "COUNT(*) AS events, COUNT(DISTINCT actor_type, COALESCE(actor_id, ' ')) AS actors",
                 $request,
             )[0] ?? []);
 

@@ -66,6 +66,20 @@ final class TextFilterTest extends TestCase
         $this->assertSame(['eventId' => $text], $kept['contains']);
     }
 
+    /** A new field of an event must be searchable too, so the list cannot fall behind the DTO. */
+    #[DataProvider('domains')]
+    public function testEveryFieldOfAnEventExceptItsTimesIsSearchable(string $domain): void
+    {
+        $fields = [];
+        foreach (self::reflect("$domain\\DTO\\{$domain}ViewDTO")->getProperties() as $property) {
+            if (! str_contains((string) $property->getType(), 'DateTime')) {
+                $fields[] = $property->getName();
+            }
+        }
+
+        $this->assertEqualsCanonicalizing($fields, self::reflect("$domain\\Criteria\\{$domain}AdminQueryRequestDTO")->getConstant('SEARCHABLE_FIELDS'));
+    }
+
     #[DataProvider('domains')]
     public function testTextReachesTheSqlOnlyAsParameters(string $domain): void
     {

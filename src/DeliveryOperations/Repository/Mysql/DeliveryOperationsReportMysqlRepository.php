@@ -54,9 +54,9 @@ final class DeliveryOperationsReportMysqlRepository implements DeliveryOperation
         try {
             // COUNT(DISTINCT) skips a row with a null, so an event without a type and ID has no actor. The first value also
             // keeps an event without a type apart from one whose type is blank, which the collation treats as empty text.
-            // An ID is never blank.
+            // An ID is never blank. A space stands for a missing value, because MariaDB can read '' as null.
             $totals = new RowReader($this->rows(
-                "COUNT(*) AS events, COUNT(DISTINCT IF(actor_type IS NULL AND actor_id IS NULL, NULL, actor_type IS NULL), COALESCE(actor_type, ''), COALESCE(actor_id, '')) AS actors",
+                "COUNT(*) AS events, COUNT(DISTINCT IF(actor_type IS NULL AND actor_id IS NULL, NULL, actor_type IS NULL), COALESCE(actor_type, ' '), COALESCE(actor_id, ' ')) AS actors",
                 $request,
             )[0] ?? []);
 
