@@ -41,4 +41,4 @@ $found = $events->auditTrail()->paginate(new AuditTrailAdminQueryRequestDTO(
     contains: ['eventKey' => 'customer.'],
     after: new DateTimeImmutable('-7 days'),
 ));
-echo "The search for \"export\" in the last 7 days finds {$found->filtered} events.\n";
+echo "The search for \"export\" in customer events of the last 7 days finds {$found->filtered} events.\n";

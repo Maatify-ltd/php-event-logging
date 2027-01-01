@@ -195,8 +195,9 @@ function example_admin_endpoint(string $path, array $query, ExampleAdmin $admin,
             contains: example_terms($query, 'contains'),
         );
 
-        // 5. A search reads every field, also the ones that the screen does not show, such as the metadata. Without this
-        // check, a user could learn their content. Blank text is no filter, so the request object has null for it.
+        // 5. `search` and `contains` also read fields that the screen does not show, such as the metadata. Without this
+        // check, a user could learn their content. Blank text is no filter, so the request object has null for it. These
+        // filters use no index, so on a large table also require from and to for them, as a report does.
         if (! $admin->maySearch && ($request->search !== null || $request->contains !== null)) {
             return [403, ['error' => 'You may not search events.']];
         }
@@ -306,6 +307,7 @@ $requests = [
     'Only orders, searches' => ['/events', ['search' => 'customer'], $orderSearcher],
     'Blank search without permission' => ['/events', ['search' => ' ', 'contains' => ['eventKey' => '']], $all],
     'Search without permission' => ['/events', ['search' => 'csv'], $all],
+    'Report with a search without permission' => ['/events/report', ['search' => 'csv'] + $range(7, $zone), $all],
     'Part of a field without permission' => ['/events', ['contains' => ['eventKey' => 'view']], $all],
     'Unknown field to search' => ['/events', ['contains' => ['password' => 'x']], $searcher],
     'Contains without a field' => ['/events', ['contains' => 'view'], $searcher],

@@ -475,7 +475,7 @@ $request = new AuditTrailAdminQueryRequestDTO(
 );
 ```
 
-`search` also reads metadata and payloads, so check who may search. These filters use no index, so keep the range of dates on a large table. See [Text search](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
+`search` and `contains` also read metadata and payloads, so check who may use them. These filters use no index, so keep the range of dates on a large table. See [Text search](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#text-search).
 
 The other domains follow the same pattern with their own [filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#9-admin-query).
 
@@ -688,7 +688,7 @@ try {
 
 **Result:** The file has the events that were visible at the first read, newest first. The AuditTrail has an event that says who exported them, and the file contains this event as well.
 
-**Boundary:** AuditTrail recording never throws, so the export continues when its own event is not stored. Do not start the export inside another transaction, because the database then rejects the isolation level. `find()` has [fewer filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) than a page in some domains, such as DeliveryOperations. Reject an export that uses one of the others, or it contains more events than the screen.
+**Boundary:** AuditTrail recording never throws, so the export continues when its own event is not stored. Do not start the export inside another transaction, because the database then rejects the isolation level. In every domain, `find()` has no `search` and no `contains`, and in some domains, such as DeliveryOperations, it has [fewer other filters](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) too. Reject an export that uses a filter which `find()` does not have, or it contains more events than the screen.
 
 ## Retry failed deliveries
 

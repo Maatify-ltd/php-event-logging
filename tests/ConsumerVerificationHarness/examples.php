@@ -95,6 +95,7 @@ $expected = [
         'Only orders, searches: 200 page=1 perPage=20 filtered=0 totalPages=0 hasNext=false hasPrevious=false',
         'Blank search without permission: 200 eventKey="customer.export" eventKey="customer.view" page=1 perPage=20 filtered=2 totalPages=1 hasNext=false hasPrevious=false total=2 offset=+04:00 fields=eventId,occurredAt,eventKey,actorType,actorId,entityType,entityId',
         'Search without permission: 403 error="You may not search events."',
+        'Report with a search without permission: 403 error="You may not search events."',
         'Part of a field without permission: 403 error="You may not search events."',
         'Unknown field to search: 422 error="The filters are not valid."',
         'Contains without a field: 422 error="contains must name a field, such as contains[eventKey]=view."',
@@ -251,7 +252,7 @@ try {
         putenv($name . '=' . harnessEnvironment("EVENT_LOGGING_TEST_MYSQL_{$suffix}"));
     }
 
-    harnessExpect([0, "Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 04 to record some.\nThe search for \"export\" in the last 7 days finds 0 events."], harnessRunExample('09-admin-read-audit-trail.php'), 'example 09 without events');
+    harnessExpect([0, "Found 0 events (page 1 of 0, 0 of 0 events match).\nRun example 04 to record some.\nThe search for \"export\" in customer events of the last 7 days finds 0 events."], harnessRunExample('09-admin-read-audit-trail.php'), 'example 09 without events');
 
     foreach ($expected as $file => [$text, $newRows]) {
         $before = harnessRowCounts($pdo);
@@ -267,7 +268,7 @@ try {
 
     // The search of example 09 finds only the export of example 04.
     [, $output] = harnessRunExample('09-admin-read-audit-trail.php');
-    harnessExpect(true, str_contains($output, 'The search for "export" in the last 7 days finds 1 events.'), "search of example 09 ({$output})");
+    harnessExpect(true, str_contains($output, 'The search for "export" in customer events of the last 7 days finds 1 events.'), "search of example 09 ({$output})");
 
     [, $output] = harnessRunExample('24-csv-export.php');
     harnessExpect(1, preg_match('/\Atime,event,"actor type",actor\n(?:\S+,customer_events\.export,ADMIN,12\n){2}\S+,customer\.export,USER,42\n\S+,customer\.view,USER,42\nThe export is complete\.\z/', $output), "rows of the CSV export ({$output})");
