@@ -129,7 +129,7 @@ You need:
 | Get the readers | [Get the readers](#get-the-readers) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php) |
 | Show or search events on a screen | [Read pages](#read-pages) | [09-admin-read-audit-trail.php](../../examples/09-admin-read-audit-trail.php), [10-admin-read-authoritative-audit.php](../../examples/10-admin-read-authoritative-audit.php) |
 | Show counts and charts on a dashboard | [Count events for reports](#count-events-for-reports) | [17-audit-trail-report.php](../../examples/17-audit-trail-report.php) |
-| Build an endpoint with permissions, filters and errors | [Show events in your application](#show-events-in-your-application) | [20-admin-endpoint.php](../../examples/20-admin-endpoint.php) |
+| Build an endpoint with filters and errors | [Show events in your application](#show-events-in-your-application) | [20-admin-endpoint.php](../../examples/20-admin-endpoint.php) |
 | Write an export to a CSV file | [Export events](#export-events) | [24-csv-export.php](../../examples/24-csv-export.php) |
 | Export or migrate large amounts of events | [Read by cursor](#read-by-cursor) | [11-cursor-pagination.php](../../examples/11-cursor-pagination.php) |
 | Archive or delete old events | [Archive and delete old events](#archive-and-delete-old-events) | [18-archive.php](../../examples/18-archive.php) |
@@ -460,7 +460,7 @@ $page = $events->auditTrail()->paginate($request);
 
 **Result:** `$page->items` holds the events, newest first. Each event has [these fields](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#fields-of-an-event), such as `$event->eventKey` and `$event->occurredAt`. In AuthoritativeAudit, the payload is in `$event->changes`. `$page->filtered`, `$page->totalPages`, `$page->hasNext` and `$page->hasPrevious` describe the pages. The result can be passed to `json_encode()`.
 
-**Boundary:** Check the user's permissions before you query. Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
+**Boundary:** Reads throw a storage exception when the database fails. The message contains database details, so do not show it to users. [Show events in your application](#show-events-in-your-application) has the details.
 
 For a search box, use `search`, which finds a part of any field, or `contains` for chosen fields. Give a range of dates in the time zone of your user:
 
@@ -575,31 +575,9 @@ Do not use cursor reads where every event must be processed exactly once.
 
 ## Show events in your application
 
-The package has no screens, routes or permissions. This section shows what your application adds around `paginate()`, `summarize()` and `trend()`. [Example 20](../../examples/20-admin-endpoint.php) is an endpoint for pages and reports without a framework, and its first lines say how to copy it.
+The package has no screens or routes. This section shows what your application adds around `paginate()`, `summarize()` and `trend()`. [Example 20](../../examples/20-admin-endpoint.php) is an endpoint for pages and reports without a framework, and its first lines say how to copy it.
 
 The reader decides which events a screen can show. To include archived events, [create it with `includeArchive`](#archive-and-delete-old-events). AuthoritativeAudit events appear only after the [outbox worker](#make-authoritative-audit-events-readable) has copied them.
-
-### Check who may read
-
-Check the permission before you call a reader, because the package does not know your users. When someone may see only some of the events, set that filter yourself, and do not take it from the request:
-
-```php
-use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;
-
-if (trim($user->allowedEntityType ?? '') === '') { // Your own user object
-    throw new LogicException('The user has no entity type.');
-}
-
-$request = new AuditTrailAdminQueryRequestDTO(
-    entityType: $user->allowedEntityType,
-    entityId: $entityId, // From the request
-);
-$page = $events->auditTrail()->paginate($request);
-```
-
-**Result:** The user can narrow the events further, but not replace your filter.
-
-**Boundary:** A filter that is null or blank does not restrict anything, so make sure that your value is neither. Types are [compared](../../EVENT_LOGGING_PACKAGE_REFERENCE.md#8-cursor-reads) without letter case and accents, so do not use types such as `customer` and `CUSTOMER` for different permissions. Do not show `$page->total` to such a user, because it counts the events that they may not see. `$page->filtered` counts only the matching ones. Use the same filter for reports.
 
 ### Read the query string
 
@@ -620,7 +598,6 @@ Pass the values of the query string to the request object, which checks them:
 
 | What happens | Answer |
 |---|---|
-| The user has no permission | 403, before any query |
 | `{Domain}AdminQueryInvalidArgumentException`, or your own check of a value fails | 422 or 400. The filters are not valid |
 | Any other `EventLoggingExceptionInterface` | 500 with a general text |
 
@@ -642,7 +619,7 @@ A [report](#count-events-for-reports) needs `after` and `before`, and reads ever
 
 ### Export events
 
-Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same permission and filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values. Here, `$provider` has the [recorders](#create-the-recorders), `$file` is an open file such as `fopen('php://temp', 'w+')`, and `$customerId` comes from the request. [Example 24](../../examples/24-csv-export.php) also shows how to answer an invalid ID, and how to send the file when it is complete:
+Read an export [by cursor](#read-by-cursor), in one `REPEATABLE READ` transaction, with the same filters as the screen. `find()` compares text as you give it, and blank text is a filter there. So create the request of the screen first, and pass on its checked values. Here, `$provider` has the [recorders](#create-the-recorders), `$file` is an open file such as `fopen('php://temp', 'w+')`, and `$customerId` comes from the request. [Example 24](../../examples/24-csv-export.php) also shows how to answer an invalid ID, and how to send the file when it is complete:
 
 ```php
 use Maatify\EventLogging\AuditTrail\Criteria\AuditTrailAdminQueryRequestDTO;

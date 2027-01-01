@@ -101,7 +101,7 @@ example_require_no_reports($logger);
 // In your application, cron does this every minute. Without it, the change of the role cannot be read.
 AuthoritativeAuditFactory::createOutboxWorker($pdo, $clock)->run();
 
-// The screens of your administrators. Check who may read before you call a reader.
+// The screens of your administrators.
 $events = EventLoggingProviderFactory::createReader($pdo);
 
 // A filter takes text, so pass the value of an enum.
